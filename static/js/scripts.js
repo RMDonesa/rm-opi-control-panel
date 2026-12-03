@@ -1735,16 +1735,7 @@ document.addEventListener("DOMContentLoaded", function() {
     };
     const tabTriggers = window.tabTriggers;
 
-    let resizeTimeout;
-    window.addEventListener('resize', () => {
-        clearTimeout(resizeTimeout);
-        resizeTimeout = setTimeout(() => {
-            const cctvTab = document.getElementById('cctv-tab');
-            if (cctvTab && !cctvTab.classList.contains('hidden')) {
-                renderCctvFrames();
-            }
-        }, 250);
-    });
+    // CCTV grid is not rebuilt on resize: CSS reflows it, and a rebuild restarted every stream.
 
     Object.entries(tabTriggers).forEach(([id, func]) => {
         const btn = document.querySelector(`[onclick="showTab('${id}')"]`);
@@ -3942,8 +3933,15 @@ function destroyAllCctvStreams() {
 }
 window.addEventListener('pagehide', destroyAllCctvStreams);
 
-function closeCctvModal() {
-    destroyAllCctvStreams();
+// Pause (keep the grid warm for a quick reopen); destroy only when asked, e.g. the 30-min timeout.
+function parkCctvStreams(destroy) {
+    if (destroy || !window.cctvPlayer) { destroyAllCctvStreams(); return; }
+    if (cctvTimeoutTimer) { clearTimeout(cctvTimeoutTimer); cctvTimeoutTimer = null; }
+    window.cctvPlayer.pauseAll();
+}
+
+function closeCctvModal(destroy) {
+    parkCctvStreams(destroy === true);
     const cctvTab = document.getElementById('cctv-tab');
     if (cctvTab) cctvTab.classList.add('hidden');
     showTab('member-panel-tab');
@@ -3954,13 +3952,13 @@ function openCctvConsoleWithTimeout() {
     // Clear any lingering timeout states first
     if (cctvTimeoutTimer) clearTimeout(cctvTimeoutTimer);
 
-    // 1. Render and map camera streams actively
-    loadAutomatedCctvGrid();
+    // 1. Resume the paused grid if it is still there, else render and map camera streams
+    if (!(window.cctvPlayer && window.cctvPlayer.resumeGrid())) loadAutomatedCctvGrid();
 
     // 2. Enforce human tolerance safety watch: Auto-close after 30 minutes (1800000ms)
     cctvTimeoutTimer = setTimeout(() => {
         alert("⏱️ CCTV Session Timeout: Streams closed automatically after 30 minutes to preserve system resources.");
-        closeCctvModal();
+        closeCctvModal(true);
     }, 1800000); 
 }
 
@@ -5431,7 +5429,7 @@ if (typeof showTab === 'function') {
     const origShowTab = showTab;
     showTab = function(tabId) {
         if (tabId !== 'cctv-tab') {
-            destroyAllCctvStreams();
+            parkCctvStreams(false);
             const cctvTab = document.getElementById('cctv-tab');
             if (cctvTab) cctvTab.classList.add('hidden');
         }
@@ -5583,103 +5581,7 @@ function forceAutoplayCctvIframe(iframe) {
 }
 
 
-function attachCctvHls(video) {
-    if (!video) return;
-    const url = video.getAttribute('data-hls-src');
-    if (!url) return;
-
-    const card = video.closest('.cctv-card') || video.parentElement;
-    if (card) {
-        let loader = card.querySelector('.cctv-loading-watermark');
-        if (!loader) {
-            loader = document.createElement('div');
-            loader.className = 'cctv-loading-watermark absolute top-0 left-0 right-0 h-[calc(100%-3rem)] z-10 flex flex-col items-center justify-center pointer-events-none select-none transition-opacity duration-300 bg-black/40';
-            loader.innerHTML = '<div class="px-3 py-1.5 rounded-lg bg-gray-900/80 border border-teal-500/30 backdrop-blur-sm flex flex-col items-center gap-1 shadow-lg"><div class="flex items-center gap-2 text-[11px] font-mono font-bold tracking-wider text-teal-300"><span class="inline-block w-2 h-2 rounded-full bg-teal-400 animate-ping"></span><span>LOADING STREAM <span class="cctv-load-pct text-white">0%</span></span></div><div class="w-32 h-1 bg-gray-800 rounded-full overflow-hidden"><div class="cctv-load-bar h-full bg-teal-400 transition-all duration-150" style="width: 0%"></div></div></div>';
-            card.appendChild(loader);
-        }
-        loader.style.opacity = '1';
-        loader.classList.remove('hidden');
-
-        if (video._loadTimer) clearInterval(video._loadTimer);
-        let pct = 5;
-        const pctEl = loader.querySelector('.cctv-load-pct');
-        const barEl = loader.querySelector('.cctv-load-bar');
-        const setPct = (v) => {
-            if (pctEl) pctEl.textContent = Math.round(v) + '%';
-            if (barEl) barEl.style.width = Math.round(v) + '%';
-        };
-        setPct(pct);
-
-        const statusLabel = loader ? loader.querySelector('.cctv-load-pct').parentElement.previousElementSibling : null;
-        video._loadTimer = setInterval(() => {
-            if (pct < 60) pct += 8;
-            else if (pct < 85) pct += 3;
-            else if (pct < 90) pct += 1;
-            else if (statusLabel) statusLabel.textContent = 'BUFFERING...';
-            setPct(Math.min(pct, 90));
-        }, 200);
-
-        const finishLoad = () => {
-            if (video._loadTimer) {
-                clearInterval(video._loadTimer);
-                video._loadTimer = null;
-            }
-            if (statusLabel) statusLabel.textContent = 'LOADING STREAM';
-            setPct(100);
-            setTimeout(() => {
-                loader.style.opacity = '0';
-                setTimeout(() => loader.classList.add('hidden'), 300);
-            }, 150);
-        };
-
-        if (video._onFinishLoad) {
-            video.removeEventListener('playing', video._onFinishLoad);
-            video.removeEventListener('loadeddata', video._onFinishLoad);
-            video.removeEventListener('canplay', video._onFinishLoad);
-        }
-        video._onFinishLoad = finishLoad;
-        if (video.readyState >= 3) {
-            finishLoad();
-        } else {
-            video.addEventListener('playing', finishLoad, { once: true });
-            video.addEventListener('loadeddata', finishLoad, { once: true });
-            video.addEventListener('canplay', finishLoad, { once: true });
-        }
-    }
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = url;
-        video.play().catch(() => {});
-    } else if (window.Hls && Hls.isSupported()) {
-        if (video._hls) { video._hls.destroy(); }
-        const hls = new Hls({
-            lowLatencyMode: true,
-            liveSyncDurationCount: 1,
-            liveMaxLatencyDurationCount: 3,
-            maxBufferLength: 4,
-            xhrSetup: function(xhr) {
-                xhr.withCredentials = true;
-            }
-        });
-        hls.on(Hls.Events.ERROR, function(event, data) {
-            if (data.fatal) {
-                if (statusLabel) statusLabel.textContent = 'RETRYING STREAM...';
-                if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-                    setTimeout(() => { try { hls.loadSource(url); hls.startLoad(); } catch (e) {} }, 900);
-                } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-                    try { hls.recoverMediaError(); } catch (e) {}
-                } else {
-                    setTimeout(() => { try { hls.loadSource(url); hls.startLoad(); } catch (e) {} }, 1500);
-                }
-            }
-        });
-        hls.loadSource(url);
-        hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            video.play().catch(() => {});
-        });
-        video._hls = hls;
-    }
-}
+// attachCctvHls lives in static/js/cctv-player.js (per-tile watchdog + retries).
 
 
 // =====================================================================
