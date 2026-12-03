@@ -148,19 +148,8 @@ input, textarea { caret-color: var(--line); }
   white-space: nowrap; cursor: pointer;
   transition: color .15s ease-out;
 }
-#control-panel .tab-link::before {
-  content: ""; width: 9px; height: 9px; border-radius: 50%;
-  border: 2px solid var(--c); background: var(--ground); flex: none;
-}
-#control-panel .tab-link::after {
-  content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px;
-  border-radius: 3px 3px 0 0; background: var(--c); transform: scaleX(0);
-  transition: transform .2s cubic-bezier(.2, .8, .2, 1);
-}
 #control-panel .tab-link:hover { color: var(--ink-2); }
 #control-panel .tab-link.active { color: var(--ink); }
-#control-panel .tab-link.active::before { background: var(--c); }
-#control-panel .tab-link.active::after { transform: scaleX(1); }
 .line-group[data-line="power"]   .tab-link { --c: var(--line-power); }
 .line-group[data-line="network"] .tab-link { --c: var(--line-network); }
 .line-group[data-line="safety"]  .tab-link { --c: var(--line-safety); }

@@ -1,0 +1,146 @@
+/* Page layer for the tabs that kept their old Tailwind look.
+   Any tab with class "pg" gets the theme's button + box vocabulary here,
+   without touching its IDs or the JS that fills it. Hotlines has its own
+   markup below. */
+
+/* ---------- Shared page head ---------- */
+.pg__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 16px; }
+.pg__head h2 { margin: 0; }
+.pg__hint { color: var(--ink-3); font-size: 13px; margin: 0; }
+.pg > h2, .pg h2.text-center, .pg h3.text-center { text-align: left !important; }
+.pg > h2 { margin-bottom: 16px !important; }
+
+/* ---------- Boxes: quiet ground wells with hairline rules ---------- */
+.pg [class*="bg-gray-900"], .pg .bg-slate-800, .pg .bg-slate-900 {
+  background: var(--ground) !important; border-color: var(--rule) !important; border-radius: var(--r-md) !important;
+}
+.pg .bg-gray-700 { background: var(--panel-2) !important; border-color: var(--rule) !important; }
+.pg [class*="border-gray-6"], .pg [class*="border-gray-7"] { border-color: var(--rule) !important; }
+.pg label.hover\:bg-gray-800:hover { background: var(--panel-2) !important; }
+.pg [class*="hover:scale"]:hover { scale: none; }
+
+/* ---------- Buttons: one vocabulary ---------- */
+.pg button:not(.dial):not(.hl-cat):not(.btn):not([role="switch"]) {
+  transition: background-color .15s ease-out, border-color .15s ease-out, color .15s ease-out, transform .1s ease-out;
+}
+/* Primary actions (old blue/teal/indigo/green/purple fills) */
+.pg button[class*="bg-blue-6"], .pg button[class*="bg-blue-7"],
+.pg button[class*="bg-teal-6"], .pg button[class*="bg-indigo-6"],
+.pg button[class*="bg-green-6"], .pg button[class*="bg-emerald-6"],
+.pg button[class*="bg-purple-6"], .pg button[class*="bg-sky-6"] {
+  background: var(--panel-2) !important; color: var(--ink) !important;
+  border: 1px solid color-mix(in oklab, var(--line) 60%, var(--rule-strong)) !important;
+  border-radius: var(--r-sm) !important; text-transform: none; letter-spacing: 0;
+}
+.pg button[class*="bg-blue-6"]:hover, .pg button[class*="bg-blue-7"]:hover,
+.pg button[class*="bg-teal-6"]:hover, .pg button[class*="bg-indigo-6"]:hover,
+.pg button[class*="bg-green-6"]:hover, .pg button[class*="bg-emerald-6"]:hover,
+.pg button[class*="bg-purple-6"]:hover, .pg button[class*="bg-sky-6"]:hover {
+  background: color-mix(in oklab, var(--line) 14%, var(--panel-2)) !important; border-color: var(--line) !important;
+}
+/* Destructive / alarm actions (old red/rose fills): outlined in red */
+.pg button[class*="bg-red-5"], .pg button[class*="bg-red-6"], .pg button[class*="bg-red-7"], .pg button[class*="bg-rose-6"] {
+  background: color-mix(in oklab, var(--bad) 10%, var(--panel-2)) !important;
+  color: color-mix(in oklab, var(--bad) 55%, white) !important;
+  border: 1px solid color-mix(in oklab, var(--bad) 55%, transparent) !important;
+  border-radius: var(--r-sm) !important; text-transform: none; letter-spacing: 0;
+}
+.pg button[class*="bg-red-5"]:hover, .pg button[class*="bg-red-6"]:hover, .pg button[class*="bg-red-7"]:hover, .pg button[class*="bg-rose-6"]:hover {
+  background: color-mix(in oklab, var(--bad) 22%, var(--panel-2)) !important; border-color: var(--bad) !important;
+}
+/* Caution actions (old amber/orange/yellow fills): outlined in amber */
+.pg button[class*="bg-amber-5"], .pg button[class*="bg-amber-6"], .pg button[class*="bg-orange-5"],
+.pg button[class*="bg-orange-6"], .pg button[class*="bg-yellow-5"], .pg button[class*="bg-yellow-6"] {
+  background: color-mix(in oklab, var(--warn) 10%, var(--panel-2)) !important;
+  color: color-mix(in oklab, var(--warn) 60%, white) !important;
+  border: 1px solid color-mix(in oklab, var(--warn) 50%, transparent) !important;
+  border-radius: var(--r-sm) !important;
+}
+.pg button[class*="bg-amber-5"]:hover, .pg button[class*="bg-amber-6"]:hover, .pg button[class*="bg-orange-5"]:hover,
+.pg button[class*="bg-orange-6"]:hover, .pg button[class*="bg-yellow-5"]:hover, .pg button[class*="bg-yellow-6"]:hover {
+  background: color-mix(in oklab, var(--warn) 20%, var(--panel-2)) !important; border-color: var(--warn) !important;
+}
+.pg button:active:not(:disabled) { transform: translateY(1px); }
+
+/* Logs and status text: calmer than terminal green */
+.pg pre, .pg #unraid-status-log { color: var(--ink-2) !important; font-size: 12px; }
+
+/* ---------- Unraid: scripts become a ruled list ---------- */
+#unraid-scripts-list { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px !important; }
+#unraid-scripts-list > button { flex-direction: row !important; justify-content: flex-start !important; gap: 10px; padding: 12px 14px !important; text-align: left; font-weight: 600 !important; }
+#unraid-scripts-list > button > span:first-child { font-size: 0 !important; margin: 0 !important; width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
+
+/* ---------- Hotlines ---------- */
+.dial-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 20px; }
+@media (min-width: 640px) { .dial-grid { grid-template-columns: repeat(4, 1fr); } }
+.dial {
+  --c: var(--line-safety);
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 12px 14px; min-height: 96px; text-align: left; cursor: pointer;
+  background: color-mix(in oklab, var(--c) 9%, var(--ground));
+  border: 1px solid color-mix(in oklab, var(--c) 40%, var(--rule)); border-radius: var(--r-md);
+  color: var(--ink);
+  transition: border-color .2s ease-out, background-color .2s ease-out, transform .12s ease-out;
+}
+.dial[data-line="network"] { --c: var(--line-network); }
+.dial:hover { border-color: var(--c); background: color-mix(in oklab, var(--c) 16%, var(--ground)); }
+.dial:active { transform: scale(.97); }
+.dial__label { font-size: 12px; font-weight: 700; color: color-mix(in oklab, var(--c) 55%, white); }
+.dial__num { font-size: 32px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.dial__sub { font-size: 12px; color: var(--ink-3); }
+/* Sheen sweeps across the tile on hover */
+.dial::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%);
+  transform: translateX(-100%); transition: transform .6s ease-out;
+}
+.dial:hover::after { transform: translateX(100%); }
+/* 911 keeps a slow beacon ring so it is the first thing the eye finds */
+.dial:first-child::before {
+  content: ""; position: absolute; top: 12px; right: 12px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--c); box-shadow: 0 0 0 0 color-mix(in oklab, var(--c) 60%, transparent);
+  animation: beacon 2.2s ease-out infinite;
+}
+@keyframes beacon { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--c) 60%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+
+.hl-cats { border-top: 1px solid var(--rule); }
+.hl-cat {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 14px 4px; background: none; border: 0; border-bottom: 1px solid var(--rule);
+  color: var(--ink); text-align: left; cursor: pointer;
+  transition: background-color .2s ease-out, padding .2s ease-out;
+}
+.hl-cat__text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hl-cat__text b { font-size: 15px; font-weight: 700; }
+.hl-cat__text b::after {
+  content: ""; display: block; height: 2px; width: 24px; margin-top: 4px; border-radius: 2px; background: var(--c);
+  transition: width .3s cubic-bezier(.2, .8, .2, 1);
+}
+.hl-cat__text small { font-size: 13px; color: var(--ink-3); }
+.hl-cat__go { font-size: 24px; line-height: 1; color: var(--ink-3); transition: transform .2s ease-out, color .2s ease-out; }
+.hl-cat:hover { background: color-mix(in oklab, var(--c) 6%, transparent); padding-left: 10px; }
+.hl-cat:hover .hl-cat__text b::after { width: 56px; }
+.hl-cat:hover .hl-cat__go { transform: translateX(4px); color: var(--c); }
+
+.hl-detail__head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.hl-detail__head h3 { margin: 0; }
+.hl-detail__head p { margin: 2px 0 0; color: var(--ink-3); font-size: 13px; }
+.hl-back { align-self: flex-start; min-height: 40px; padding: 0 12px 0 6px; }
+/* Cards built by showHotlineDetails() */
+#hotline-detail-list > div { background: none !important; border: 0 !important; border-top: 1px solid var(--rule) !important; border-radius: 0 !important; padding: 16px 0 !important; margin: 0 !important; }
+#hotline-detail-list > div > .absolute { display: none; }
+#hotline-detail-list > div > .flex.flex-col { border-color: var(--rule) !important; padding-left: 0 !important; }
+#hotline-detail-list h4 { font-weight: 700; letter-spacing: 0; }
+#hotline-detail-list [onclick^="confirmDial"] {
+  background: var(--ground) !important; border: 1px solid var(--rule) !important; border-radius: var(--r-md) !important;
+  transition: border-color .2s ease-out, transform .12s ease-out;
+}
+#hotline-detail-list [onclick^="confirmDial"]:hover { border-color: var(--line) !important; }
+#hotline-detail-list [class*="text-teal-3"] { color: var(--ink-3) !important; }
+#hotline-detail-list .uppercase { text-transform: none; letter-spacing: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dial:first-child::before { animation: none; }
+  .dial::after { display: none; }
+}
