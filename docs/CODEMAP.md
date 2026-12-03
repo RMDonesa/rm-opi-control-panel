@@ -9,7 +9,7 @@ Then, for example, read app.py lines 1947-2010 only. Never read app.py (5.6k lin
 
 ## Where things live
 - **Backend:** `app.py`, one Flask file in numbered sections (`# 7. ... SOLAR ENGINE`). Helper modules: `sems_client.py` (GoodWe SEMS API), `net_monitor.py`.
-- **Frontend:** `templates/index.html`. Each tab is a `<div id="<name>-tab" class="tab">`. Logic is in `static/js/scripts.js` (plus `static/js/powerline.js`). Styling is Tailwind classes inline, with custom styles in `static/css/custom.css`. Never edit `tailwind.min.css`, `chart.min.js` or `qrcode.min.js`.
+- **Frontend:** `templates/index.html`. Each tab is a `<div id="<name>-tab" class="tab">`. Logic is in `static/js/scripts.js` (plus `static/js/powerline.js`, `static/js/nav.js`, `static/js/cctv-player.js`). Styling is Tailwind classes inline, with custom styles in `static/css/custom.css`. Never edit `tailwind.min.css`, `chart.min.js` or `qrcode.min.js`.
 - **App shell:** `showTab()`, `initHashTabRouter()`, `navigateTabs()`, `setupSwipeTabNavigation()`. Polling loops start in `runDashboardInitialization()`. PWA: `static/sw.js`, `static/manifest.json`.
 - **Cron scripts on the host** (not the web app): `hotspot_sync.py`, `generate_daily_codes.py`, `backup_to_nas.sh`, `py/make_backup.py`.
 - **Runtime data** (gitignored, on the Pi only, never read): `config/`, `tuya/`, `mikrotik/`, `solar/`, `data/`, `logs/`, `timelapse/`.
@@ -30,7 +30,7 @@ Search terms are starting points for `grep -n`. ⚠ = controls real hardware: as
 | NAS (Unraid) ⚠ | `nas-tab` | §5: `/nas/*`, `/nas_status`, `/nas/lifepo4_shutdown` | `sendNasCommand`, `updateNasStatus`, `updateDiskStatus`, `wakeDisk`, `toggleWorkMode` | `config/nas_state.json`, `config/nas_lifepo4_shutdown.json` |
 | Unraid scripts | `unraid-tab` | `/unraid/scripts`, `/unraid/run_script` | `loadUnraidScripts`, `runUnraidScript` | — |
 | Backups | `backup-tab` | `/rclone_status`; `backup_to_nas.sh`, `py/make_backup.py` | `updateBackupStatus`, `triggerManualBackup` | — |
-| CCTV | `cctv-tab` | §8: `/cctv/<path>`, `/api/cctv_tuya/*` | `loadAutomatedCctvGrid`, `renderCctvFrames`, `attachCctvHls`, `fireCctvOverlayAction`, `sendPtzCmd` | `tuya/cctv_tuya_mappings.json` |
+| CCTV | `cctv-tab` | §8: `/cctv/<path>` (proxy to NAS :8888), `/api/cctv_tuya/*` | `loadAutomatedCctvGrid`, `renderCctvFrames`, `fireCctvOverlayAction`, `sendPtzCmd`, `parkCctvStreams`; player in `cctv-player.js` (`attachCctvHls`, watchdog, `window.cctvPlayer`, playlist warm-up) | `tuya/cctv_tuya_mappings.json` |
 | 3D printers and Tapo cam ⚠ | `printers-tab` | `/api/printers/*`; §13.5 `/api/camera/*`; threads `_printer_monitor_worker`, `_elegoo_mqtt_worker` | `fetchPrinterStatus`, `savePrinterRule` (each defined **twice**; the later one wins), `initCam3dTab`, `triggerCam3dTimelapse` | `config/printer_*.json`, `timelapse/` |
 | MikroTik router ⚠ | `mikrotik-tab` | §6: `/mikrotik_*`, `/api/mikrotik/*`, `/mikrotik_backups`, `/upload_backup_to_mt` | `loadMikroTikScripts`, `runMikroTikScript`, `updateMTInfo`, `loadBackups`, `toggleMikrotikRouter` | `mikrotik/` |
 | Hotspot IoT enrollment ⚠ | `enroll-devices-tab` | "MIKROTIK MAIN-HOTSPOT IOT ENROLLMENT": `/api/hotspot/*` | `startHotspotEnrollScan`, `pollHotspotEnrollCandidates`, `confirmHotspotEnroll`, `renderEnrollRow` | `mikrotik/mikrotik_data/` |

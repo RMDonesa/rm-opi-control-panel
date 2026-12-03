@@ -1,21 +1,22 @@
 # Session Handoff
 - **Date:** 2026-12-03
-- **Current branch:** main (feat/ui-refresh and chore/deploy-skill-pull merged and deleted, local + GitHub)
+- **Current branch:** feat/cctv-reliable-streams (already fast-forwarded into `main` at c72e44b and pushed; this handoff commit is on the feature branch only)
 - **Last AI used:** Claude Code (desktop app), Opus 5.5
 - **Completed & verified:**
-  - UI redesign "metro line" (Impeccable skill; direction recorded in `.impeccable/surfaces/templates-index-html.md`, product facts in `PRODUCT.md`).
-  - New `static/css/theme.css` (Overpass font, palette, one colour per house system, re-points Tailwind v4 colour vars so all tabs inherit) and `static/css/home.css`.
-  - New grouped tab bar + sticky top bar; Home (member panel) and Solar tab rebuilt around a live "power line" (solar/battery/house/grid) driven by `static/js/powerline.js` (reads DOM only, loading/stale states).
-  - Relays restyled with CSS only. No relay, alarm or backend JS changed. Emoji removed from headings.
-  - Checked in a static local preview with fake data at 375px and 1280px; Impeccable detector clean on reworked parts.
-  - Deployed: Pi on bc4071f, container restarted, `/`, new CSS/JS/fonts return 200, no log errors.
-  - deploy-opi skill now pulls `origin main`; Pi `main` now tracks `origin/main`. Main pushed at 9629546.
-- **Files modified:** templates/index.html, static/css/theme.css, static/css/home.css, static/js/powerline.js, static/fonts/*, PRODUCT.md, .impeccable/surfaces/, .agents/skills/deploy-opi/SKILL.md, HANDOFF.md
+  - CCTV "stuck at 90%" fixed. Cause: the % was a fake timer capped at 90 until the first frame, and the old hls.js error handler read a block-scoped `statusLabel`, threw ReferenceError on every fatal error and never retried.
+  - New `static/js/cctv-player.js` replaces `attachCctvHls`: real load stages, 12 s no-progress watchdog rebuilds only that tile, 4 retries with backoff, then STREAM UNAVAILABLE + Retry button.
+  - Leaving the tab or hiding the page pauses streams; reopening reuses the grid (`window.cctvPlayer.resumeGrid`). Only the 30-min timeout destroys it (`closeCctvModal(true)`).
+  - Background warm-up: after dashboard init, playlist-only pings every 45 s while the user is active (skipped on saveData/2G, aborted after 5 s). No video preloaded (Pi proxies all bytes; mobile data).
+  - Removed full grid rebuild on window resize.
+  - Tested in local preview with a fake server (404, hung playlist, hung segment): per-tile retries, error state, real click on Retry, zero requests while closed, grid reuse, 375px layout.
+  - Deployed: Pi on c72e44b, container restarted, `/`, new JS and `/cctv/cam_49_low/index.m3u8` return 200, no log errors.
+- **Files modified:** static/js/cctv-player.js (new), static/js/scripts.js, templates/index.html, docs/CODEMAP.md, docs/CODEMAP.generated.md, HANDOFF.md
 - **Not verified / risks:**
-  - Real signed-in view with live inverter data not checked by an AI (user should eyeball Home + Solar on phone).
-  - Other tabs (NAS, Printers, Alerts, Hotlines, MikroTik, etc.) inherit fonts/colours but keep old saturated buttons and cramped text (~159 detector findings there).
-  - Chart.js colours unchanged. No light mode. DESIGN.md not written; Impeccable finish review skipped (token budget).
-  - `.claude/launch.json` is a local preview config pointing at a temp folder; not committed.
+  - Not tested with real cameras by an AI; user should open CCTV several times on phone (LAN + mobile data) and watch for "RETRYING (n/4)".
+  - Warm-up keeps NAS HLS muxers + camera RTSP sessions open while any dashboard is active.
+  - Prebuilt tailwind.min.css lacks `z-30` and `pointer-events-auto`; the new player uses inline styles instead.
+  - In the preview the CCTV tab did not cover the top nav (likely from today's theme), not investigated.
+  - `/cctv` proxy targets NAS port 8888 (MediaMTX-style), not go2rtc 1984; unchanged.
 - **Current bug / blocker:** none
-- **Exact next step:** restyle the remaining tabs to the theme (start with Hotlines + Alerts, then NAS), reusing `.btn`, `.chip`, `.home__head`, ruled rows from home.css; then run `/impeccable document` to write DESIGN.md.
-- **Suggested model for next step:** Sonnet 5.5 (routine CSS/HTML); Opus 5.5 only if a tab needs restructuring.
+- **Exact next step:** user checks CCTV on phone; if a camera keeps failing, read the browser console `[CCTV] ... -> rebuild (reason)` lines and tune `STALL_MS`/`MAX_RETRIES` in cctv-player.js.
+- **Suggested model for next step:** Sonnet 5.5 (tuning/CSS); Opus 5.5 if streams still fail on real hardware.
