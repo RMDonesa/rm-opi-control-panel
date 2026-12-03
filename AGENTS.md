@@ -2,6 +2,7 @@
 - **Local Hardware:** Orange Pi Zero 3 + NAS (`10.0.100.5` running `go2rtc`—never modify `go2rtc` ports).
 - **Domain:** `rmdonesa.com` (n8n + Flask webhooks).
 - **Safety Rule:** Never hardcode API keys or passwords. Output compiled/encrypted builds to `dist/` (ignored in `.gitignore`) so `main` stays unencrypted and reversible.
+- **Secrets Rule:** Never read, print or commit .env or anything in tuya/, mikrotik/, config/.
 - **Coding Style:** Keep files modular (under 250 lines). Explain all changes clearly.
 
 ## Hardware safety

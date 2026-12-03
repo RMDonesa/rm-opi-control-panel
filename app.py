@@ -1,0 +1,5564 @@
+import os
+import sys
+import time
+import json
+import csv
+import base64
+import socket
+import logging
+import atexit
+import re
+import ipaddress
+import threading
+import subprocess
+from logging.handlers import RotatingFileHandler
+from datetime import datetime, timedelta
+from collections import deque
+from functools import lru_cache
+from threading import Thread, Timer
+
+# Third-party integrations
+import psutil
+import paramiko
+import wiringpi
+import tinytuya
+import requests
+import fastdotcom
+from gtts import gTTS
+import cv2
+from flask import Flask, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
+from werkzeug.middleware.proxy_fix import ProxyFix
+from sems_client import DirectSEMS
+from librouteros import connect
+
+# Custom module imports
+from net_monitor import load_net_monitor_config, save_net_monitor_config, start_net_monitor
+
+# ==============================================================================
+# 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
+# ==============================================================================
+
+BASE_DIR = '/home/orangepi/flask'
+
+# Initialize WiringPi
+try:
+    wiringpi.wiringPiSetup()
+except Exception as e:
+    print(f"[WARN] WiringPi init skipped/failed: {e}")
+
+# MikroTik connection details
+MT_ROUTERS = {
+    "home": "10.0.100.1",
+    "redtop": "10.0.0.1"
+}
+MT_HOST = MT_ROUTERS["home"]
+MT_USER = os.environ.get("MT_USER")
+MT_PASS = os.environ.get("MT_PASS")
+
+# --- GOOGLE OAUTH SECURITY WHITELIST ---
+GOOGLE_CLIENT_ID = "***REMOVED***"
+
+WHITELISTED_USERS = {
+    "***REMOVED***": "admin",
+    "***REMOVED***": "member",
+    "***REMOVED***": "member",
+    "***REMOVED***": "member",
+    "***REMOVED***": "member",
+    "***REMOVED***": "member",
+    "***REMOVED***": "member"
+}
+
+# Create a global flag to pause the solar thread
+SOLAR_POLLING_ACTIVE = True
+
+def get_api(target="home"):
+    host = MT_ROUTERS.get(target, MT_ROUTERS["home"])
+    return connect(username=MT_USER, password=MT_PASS, host=host)
+
+# Relay pin mappings using wPi numbers
+relay_pins = {    
+    1: 3,   # GPIO 2 for PH2 (wPi pin 3)
+    2: 4,   # GPIO 3 for PH3 (wPi pin 4)
+    3: 6,   # GPIO 11 for PC11 (wPi pin 6)
+    4: 9,   # GPIO 15 for PC15 (wPi pin 9)
+    5: 10,  # GPIO 14 for PC14 (wPi pin 10)
+    6: 13,  # GPIO 7 for PC7 (wPi pin 13)
+    7: 15,  # GPIO 9 for PH9 (wPi pin 15)
+    8: 16,  # GPIO 10 for PC10 (wPi pin 16)
+}
+
+CONFIG_FILE = os.path.join(BASE_DIR, 'config/battery_config.json')
+
+# Start the monitoring thread with proper wiringpi and relay_pins
+start_net_monitor(relay_pins, wiringpi)
+
+# Set the direction to OUTPUT for each relay pin and turn them OFF initially
+for pin in relay_pins.values():
+    wiringpi.pinMode(pin, wiringpi.OUTPUT)
+    wiringpi.digitalWrite(pin, wiringpi.HIGH)  # HIGH = OFF for active-low relays
+
+# Cleanup function to release GPIO lines
+def cleanup_gpio():
+    print("GPIO cleanup completed.")
+
+# Register cleanup function to be called on exit
+atexit.register(cleanup_gpio)
+
+# Global layout variables maps
+battery_settings = {}
+
+# ==============================================================================
+# 2. FLASK APP CONFIGURATION & SYSTEM LOGGER
+# ==============================================================================
+
+BASE_DIR = '/home/orangepi/flask'
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, 'templates'),
+    static_folder=os.path.join(BASE_DIR, 'static')
+)
+
+@app.after_request
+def add_cors_headers(response):
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With'
+    return response
+
+
+# Enforce explicit header fixing loops to catch upstream proxy configurations
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+app.config['SECRET_KEY'] = os.environ.get("FLASK_SECRET_KEY")
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=365)  # 1 Year duration
+app.config['SESSION_COOKIE_NAME'] = 'opi_session'
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = False  # Set to True if always accessed via HTTPS (opi.rmdonesa.com)
+
+@app.before_request
+def enforce_proxy_host_fallback():
+    if request.headers.get('X-Forwarded-Host') == 'None' or not request.headers.get('X-Forwarded-Host'):
+        request.environ['HTTP_HOST'] = 'opi.rmdonesa.com'
+        request.environ['SERVER_NAME'] = 'opi.rmdonesa.com'
+
+# Set up a rotating file handler
+handler = logging.handlers.RotatingFileHandler(os.path.join(BASE_DIR, 'logs/error.logs'), maxBytes=10**6, backupCount=3)
+
+# Configure logging with the handler
+logging.basicConfig(handlers=[handler], level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger()
+
+# --- REFERENCE LINE: LOGGER HIJACK STARTS HERE ---
+class LoggerWriter:
+    def __init__(self, level):
+        self.level = level
+    def write(self, message):
+        if message.strip():
+            self.level(message.strip())
+    def flush(self):
+        pass
+
+sys.stdout = LoggerWriter(logger.info)
+sys.stderr = LoggerWriter(logger.error)
+# --- REFERENCE LINE: LOGGER HIJACK ENDS HERE ---
+
+# Path to the fan settings file
+FAN_SETTINGS_FILE = os.path.join(BASE_DIR, "config/fan_settings.json")
+INV_FAN_SETTINGS_FILE = os.path.join(BASE_DIR, "config/inverter_fan_settings.json")
+
+def load_inv_fan_settings():
+    default_cfg = {
+        "device_id": "",
+        "dp": 1,
+        "min_temp": 40,
+        "max_temp": 50,
+        "fan_on_time": 10,
+        "fan_off_time": 5,
+        "fan_enabled": True
+    }
+    if os.path.exists(INV_FAN_SETTINGS_FILE):
+        try:
+            with open(INV_FAN_SETTINGS_FILE, 'r') as f:
+                data = json.load(f)
+                default_cfg.update(data)
+                return default_cfg
+        except Exception:
+            return default_cfg
+    return default_cfg
+
+def save_inv_fan_settings(settings):
+    with open(INV_FAN_SETTINGS_FILE, 'w') as f:
+        json.dump(settings, f, indent=4)
+
+inv_fan_is_on = False
+
+def monitor_inverter_fan():
+    global inv_fan_is_on, solar_live_data
+    while True:
+        cfg = load_inv_fan_settings()
+        dev_id = cfg.get("device_id")
+        dp = int(cfg.get("dp", 1))
+
+        if not cfg.get("fan_enabled", True) or not dev_id:
+            time.sleep(15)
+            continue
+
+        inv_temp = float(solar_live_data.get("inv_temp", 0.0) or 0.0)
+        
+        if inv_temp > 0.0:
+            if inv_temp >= cfg["max_temp"] and not inv_fan_is_on:
+                trigger_inv_tuya_device(dev_id, dp, True)
+                inv_fan_is_on = True
+                on_mins = int(cfg.get("fan_on_time", 10))
+                if on_mins > 0:
+                    time.sleep(on_mins * 60)
+                    trigger_inv_tuya_device(dev_id, dp, False)
+                    inv_fan_is_on = False
+                    cooldown = int(cfg.get("fan_off_time", 5))
+                    if cooldown > 0:
+                        time.sleep(cooldown * 60)
+            elif inv_temp <= cfg["min_temp"] and inv_fan_is_on:
+                trigger_inv_tuya_device(dev_id, dp, False)
+                inv_fan_is_on = False
+
+        time.sleep(15)
+
+def trigger_inv_tuya_device(device_id, dp, state):
+    try:
+        with open(DEVICES_FILE) as f:
+            devices = json.load(f)
+        device = next((d for d in devices if d['id'] == device_id), None)
+        if not device or 'ip' not in device or 'key' not in device:
+            logger.error(f"[TUYA] Device {device_id} missing IP/key")
+            return False
+        for attempt in range(1, 4):
+            try:
+                dev = tinytuya.OutletDevice(device_id, device['ip'], device['key'])
+                dev.set_version(float(device.get('version', 3.3)))
+                dev.set_socketTimeout(3)
+                dev.set_status(state, dp)
+                time.sleep(0.4)
+                st = dev.status()
+                dps = st.get('dps', {}) if isinstance(st, dict) else {}
+                if str(dp) in dps and bool(dps[str(dp)]) == bool(state):
+                    return True
+            except Exception as inner_e:
+                logger.warning(f"[TUYA] Attempt {attempt}/3 failed for {device_id}: {inner_e}")
+                time.sleep(0.5)
+        logger.error(f"[TUYA] Could not verify state={state} on {device_id} dp={dp} after 3 attempts")
+        return False
+    except Exception as e:
+        logger.error(f"[INV FAN TUYA] Failed command: {e}")
+        return False
+file_not_found_logged = False
+
+def load_fan_settings():
+    global file_not_found_logged
+    
+    if os.path.exists(FAN_SETTINGS_FILE):
+        try:
+            with open(FAN_SETTINGS_FILE, 'r') as file:
+                data = json.load(file)
+                if "fan_enabled" not in data:
+                    data["fan_enabled"] = True
+                return data
+        except (json.JSONDecodeError, KeyError) as e:
+            print(f"Error loading or decoding {FAN_SETTINGS_FILE}: {str(e)}")
+            return {
+                "min_temp": 30,
+                "max_temp": 70,
+                "fan_on_time": 5,
+                "fan_off_time": 10,
+                "fan_enabled": True
+            }
+    else:
+        if not file_not_found_logged:
+            print(f"{FAN_SETTINGS_FILE} does not exist. Returning default settings.")
+            file_not_found_logged = True  
+        return {
+            "min_temp": 30,
+            "max_temp": 70,
+            "fan_on_time": 5,
+            "fan_off_time": 10,
+            "fan_enabled": True
+        }
+
+def save_fan_settings(settings):
+    with open(FAN_SETTINGS_FILE, 'w') as file:
+        json.dump(settings, file)
+
+current_cpu_temp = None
+
+cpu_fan_on_until = 0.0
+cpu_fan_off_until = 0.0
+
+def monitor_fan():
+    global current_cpu_temp, cpu_fan_on_until, cpu_fan_off_until
+    while True:
+        try:
+            fan_settings = load_fan_settings()
+            pin = relay_pins.get(7)
+            now = time.time()
+
+            if not fan_settings.get("fan_enabled", True):
+                cpu_fan_on_until = 0.0
+                cpu_fan_off_until = 0.0
+                if pin is not None:
+                    wiringpi.digitalWrite(pin, wiringpi.HIGH)
+                time.sleep(5)
+                continue
+
+            cpu_temp = None
+            try:
+                temps = psutil.sensors_temperatures()
+                if 'cpu_thermal' in temps and temps['cpu_thermal']:
+                    cpu_temp = temps['cpu_thermal'][0].current
+                else:
+                    for entries in temps.values():
+                        if entries:
+                            cpu_temp = entries[0].current
+                            break
+            except Exception:
+                cpu_temp = None
+
+            if cpu_temp is not None:
+                current_cpu_temp = cpu_temp
+                max_t = float(fan_settings.get("max_temp", 52))
+                min_t = float(fan_settings.get("min_temp", 45))
+                on_mins = float(fan_settings.get("fan_on_time", 0) or 0)
+                off_mins = float(fan_settings.get("fan_off_time", 0) or 0)
+
+                if pin is not None:
+                    is_low = (wiringpi.digitalRead(pin) == wiringpi.LOW)
+                    if is_low and cpu_fan_on_until > 0 and now >= cpu_fan_on_until:
+                        wiringpi.digitalWrite(pin, wiringpi.HIGH)
+                        cpu_fan_on_until = 0.0
+                        if off_mins > 0:
+                            cpu_fan_off_until = now + (off_mins * 60.0)
+                        logger.info(f"[CPU FAN] Relay 7 OFF after on-time ({cpu_temp:.1f}°C)")
+                    elif cpu_temp >= max_t and now >= cpu_fan_off_until and not is_low:
+                        wiringpi.digitalWrite(pin, wiringpi.LOW)
+                        if on_mins > 0:
+                            cpu_fan_on_until = now + (on_mins * 60.0)
+                        logger.info(f"[CPU FAN] Relay 7 ON ({cpu_temp:.1f}°C >= {max_t}°C)")
+                    elif cpu_temp <= min_t and is_low and cpu_fan_on_until == 0.0:
+                        wiringpi.digitalWrite(pin, wiringpi.HIGH)
+                        logger.info(f"[CPU FAN] Relay 7 OFF ({cpu_temp:.1f}°C <= {min_t}°C)")
+        except Exception as e:
+            logger.error(f"[CPU FAN] Loop error: {e}")
+
+        time.sleep(10)
+
+# ==============================================================================
+# 3. CORE TELEMETRY PARSERS & INFRASTRUCTURE DATA LOADER CONFIGS
+# ==============================================================================
+
+NAS_STATE_FILE = os.path.join(BASE_DIR, "config/nas_state.json")
+
+def get_nas_work_mode():
+    if os.path.exists(NAS_STATE_FILE):
+        try:
+            with open(NAS_STATE_FILE, 'r') as f:
+                return json.load(f).get('work_mode', False)
+        except Exception:
+            return False
+    return False
+
+def set_nas_work_mode(state):
+    try:
+        with open(NAS_STATE_FILE, 'w') as f:
+            json.dump({'work_mode': state}, f)
+    except Exception as e:
+        print(f"Error saving NAS state: {e}")
+
+def get_cached_cpu_temp():
+    try:
+        return psutil.sensors_temperatures()['cpu_thermal'][0].current
+    except (KeyError, IndexError) as e:
+        logger.error("Error fetching CPU temperature: %s", e)
+        return None
+
+def get_system_resources():
+    cpu_usage = psutil.cpu_percent(interval=None)  
+    memory = psutil.virtual_memory()
+    memory_usage = memory.percent  
+    disk = psutil.disk_usage('/')
+    disk_usage = disk.percent  
+    try:
+        cpu_temp = psutil.sensors_temperatures()['cpu_thermal'][0].current
+    except (KeyError, IndexError):
+        cpu_temp = None  
+    swap = psutil.swap_memory()
+    swap_usage = swap.percent
+    network = psutil.net_io_counters()
+    bytes_sent = network.bytes_sent
+    bytes_recv = network.bytes_recv
+    uptime_seconds = time.time() - psutil.boot_time()
+    uptime = str(time.strftime("%H:%M:%S", time.gmtime(uptime_seconds)))
+
+    return {
+        "cpu_usage": cpu_usage,
+        "memory_usage": memory_usage,
+        "disk_usage": disk_usage,
+        "cpu_temp": cpu_temp,
+        "swap_usage": swap_usage,
+        "bytes_sent": bytes_sent,
+        "bytes_recv": bytes_recv,
+        "uptime": uptime
+    }
+
+# --- BATTERY DISPATCH TIMERS ---
+
+def save_battery_settings():
+    try:
+        serializable = {
+            bid: {"cutoff_time": data.get("cutoff_time", 0)} 
+            for bid, data in battery_settings.items()
+        }
+        with open(CONFIG_FILE, 'w') as f:
+            json.dump(serializable, f)
+        print(f"Saved battery settings to {CONFIG_FILE}")
+    except Exception as e:
+        print(f"Error saving battery settings: {e}")
+
+def load_battery_settings():
+    if not os.path.exists(CONFIG_FILE):
+        print("No battery config found, using defaults.")
+        return
+    try:
+        with open(CONFIG_FILE, 'r') as f:
+            config = json.load(f)
+            for bid in battery_settings:
+                if str(bid) in config:
+                    loaded_time = config[str(bid)].get("cutoff_time", 0)
+                    battery_settings[bid]["cutoff_time"] = int(loaded_time)
+                    print(f"Loaded Battery {bid}: {loaded_time}s")
+    except Exception as e:
+        print(f"Error loading battery settings: {e}")
+
+load_battery_settings()
+
+def log_event(message):
+    print(message)
+
+def start_charger(bid):
+    s = battery_settings[bid]
+    relay_pin = s["relay"]
+    if s["cutoff_time"] <= 0:
+        log_event(f"Battery {bid}: Time is 0, ignoring start.")
+        return
+    wiringpi.digitalWrite(relay_pin, wiringpi.LOW) 
+    log_event(f"Battery {bid} started. Relay ON.")
+    threading.Thread(target=timer_thread, args=(bid,), daemon=True).start()
+
+def stop_charger(bid):
+    relay_pin = battery_settings[bid]["relay"]
+    wiringpi.digitalWrite(relay_pin, wiringpi.HIGH) 
+    battery_settings[bid]["countdown"] = 0
+    log_event(f"Battery {bid} stopped manually.")
+
+def timer_thread(bid):
+    s = battery_settings[bid]
+    relay_pin = s["relay"]
+    duration = s["cutoff_time"]
+    end_time = datetime.now() + timedelta(seconds=duration)
+    log_event(f"Battery {bid} Timer: Counting down {duration}s")
+    time.sleep(0.5) 
+
+    while datetime.now() < end_time:
+        if wiringpi.digitalRead(relay_pin) == 1: 
+            log_event(f"Battery {bid}: Relay detected OFF. Stopping timer.")
+            s["countdown"] = 0
+            return
+        remaining = int((end_time - datetime.now()).total_seconds())
+        s["countdown"] = remaining
+        time.sleep(1)
+
+    wiringpi.digitalWrite(relay_pin, wiringpi.HIGH) 
+    s["countdown"] = 0
+    log_event(f"Battery {bid} Timer: Finished.")
+
+def wake_on_lan(mac):
+    mac_bytes = bytes.fromhex(mac.replace(':', '').replace('-', ''))
+    magic_packet = b'\xff' * 6 + mac_bytes * 16
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        s.sendto(magic_packet, ('255.255.255.255', 9))
+
+# --- APP SETTINGS LOAD/SAVE FILTERS ---
+APP_SETTINGS_FILE = os.path.join(BASE_DIR, 'config/app_settings.json')
+DEFAULT_APP_SETTINGS = {
+    "member_tabs": ["systemResourcesTab", "member-panel-tab"], 
+    "admin_default_tab": "systemResourcesTab",
+    "member_default_tab": "member-panel-tab", 
+    "member_tuya_devices": [] 
+}
+
+def load_app_settings():
+    if os.path.exists(APP_SETTINGS_FILE):
+        try:
+            with open(APP_SETTINGS_FILE, 'r') as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return DEFAULT_APP_SETTINGS
+
+def save_app_settings(settings):
+    with open(APP_SETTINGS_FILE, 'w') as f:
+        json.dump(settings, f, indent=4)
+
+# ==============================================================================
+# 4. FLASK ROUTINGS MODULE & WEB HANDLERS (All Dashboard Endpoints Restored)
+# ==============================================================================
+
+@app.route('/')
+def home():
+    fan_settings = load_fan_settings()
+    fan_disabled = not fan_settings["fan_enabled"]
+    return render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled)
+
+@app.route('/save_fan_settings', methods=['POST'])
+def save_fan_settings_route():
+    try:
+        settings = request.get_json(silent=True)
+        save_fan_settings(settings)
+        return jsonify({"status": "success", "message": "Fan settings saved successfully."}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Error saving fan settings: {str(e)}"}), 500
+
+@app.route('/restart', methods=['POST'])
+def restart():
+    try:
+        def do_reboot():
+            import time
+            try:
+                _flush_jw_ram_on_exit()
+                os.sync()
+            except Exception:
+                pass
+            time.sleep(1)
+            try:
+                with open('/proc/sys/kernel/sysrq', 'w') as f: f.write('1\n')
+                with open('/proc/sysrq-trigger', 'w') as f: f.write('b\n')
+            except Exception:
+                os.system('reboot -f || reboot')
+        import threading
+        threading.Thread(target=do_reboot, daemon=True).start()
+        return jsonify({'message': 'Restarting Orange Pi...'})
+    except Exception as e:
+        return jsonify({'message': str(e)}), 500
+
+@app.route('/system_resources', methods=['GET'])
+def system_resources():
+    try:
+        resources = get_system_resources()
+        return jsonify({'status': 'success', 'data': resources})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+DEVICES_FILE = os.path.join(BASE_DIR, 'tuya/devices.json')
+
+@app.route('/load_devices', methods=['GET'])
+def load_devices():
+    if not os.path.exists(DEVICES_FILE):
+        with open(DEVICES_FILE, 'w') as f:
+            json.dump([], f)
+    with open(DEVICES_FILE, 'r') as f:
+        devices = json.load(f)
+    return jsonify(devices)
+
+@app.route('/run_wizard', methods=['GET'])
+def run_wizard():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access Denied: Admin authorization required'}), 403
+    try:
+        api_key = os.environ.get("TUYA_API_KEY")
+        api_secret = os.environ.get("TUYA_API_SECRET")
+        region = "us"  
+        cmd = f"python3 -m tinytuya wizard -key {api_key} -secret {api_secret} -region {region} -device scan -device-file {DEVICES_FILE} -y"
+        logger.debug(f"Running command: {cmd}")
+        result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+        if result.returncode != 0:
+            return jsonify({'status': 'error', 'message': result.stderr}), 500
+        return jsonify({'status': 'success', 'message': 'Wizard completed and saved to devices.json', 'output': result.stdout})
+    except Exception as e:
+        logger.exception("Exception running wizard")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/send_tuya_command', methods=['POST'])
+def send_tuya_command():
+    data = request.get_json(silent=True)
+    device_id = data.get('device_id')
+    dps = data.get('dps', {})
+    if not device_id or not dps:
+        return jsonify({'message': 'Missing device_id or dps'}), 400
+    with open(DEVICES_FILE) as f:
+        devices = json.load(f)
+    device = next((d for d in devices if d['id'] == device_id), None)
+    if not device or 'ip' not in device or 'key' not in device:
+        return jsonify({'message': 'Device IP or key not found'}), 404
+    dev = tinytuya.OutletDevice(device_id, device['ip'], device['key'])
+    dev.set_version(float(device.get('version', 3.3)))
+    for dp_str, val in dps.items():
+        dev.set_status(val, int(dp_str))
+    return jsonify({'message': f'Set {dps} OK'})
+
+@app.route('/command', methods=['GET'])
+def handle_command():
+    try:
+        device_id = request.args.get('device_id')
+        local_key = request.args.get('local_key')
+        device_ip = request.args.get('device_ip')
+        dp = int(request.args.get('dp'))
+        state = request.args.get('state').lower() == 'true'
+
+        if not all([device_id, local_key, device_ip]):
+            return jsonify({'status': 'error', 'message': 'Missing parameters'}), 400
+
+        # High-speed pre-check: verify device port 6668 is open on the LAN
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(0.3)  # Fast 300ms hardware ping
+                if sock.connect_ex((device_ip, 6668)) != 0:
+                    return jsonify({'status': 'error', 'message': f'Hardware device offline or unreachable at {device_ip}'}), 502
+        except Exception as net_err:
+            return jsonify({'status': 'error', 'message': f'Network check failed: {str(net_err)}'}), 502
+
+        device = tinytuya.OutletDevice(device_id, device_ip, local_key)
+        device.set_socketTimeout(0.4)  # Aggressive 400ms timeout for version mismatch drop hops
+
+        success = False
+        last_error = "Unknown communication failure"
+        versions_to_try = [3.5, 3.4, 3.3, 3.1]
+
+        for v in versions_to_try:
+            try:
+                device.set_version(v)
+                payload = device.set_status(state, dp)
+                
+                if payload and 'Error' not in str(payload):
+                    logger.info(f"Successfully commanded device {device_id} using protocol version {v}")
+                    success = True
+                    break
+            except Exception as loop_err:
+                last_error = str(loop_err)
+                continue
+
+        if success:
+            return jsonify({'status': 'success', 'message': f'Device {device_id} set DP{dp} successfully.'}), 200
+        else:
+            return jsonify({'status': 'error', 'message': f'All protocol versions failed. Last error: {last_error}'}), 500
+
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': f'Exception occurred: {str(e)}'}), 500
+
+@app.route('/toggle_relay', methods=['POST'])
+def relay_control():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    try:
+        data = request.form
+        relay = int(data.get('relay'))
+        state = data.get('state') == 'true'
+        if relay not in relay_pins:
+            return jsonify(success=False, error="Invalid relay number"), 400
+        pin = relay_pins[relay]
+
+        if state:
+            wiringpi.digitalWrite(pin, wiringpi.LOW)
+            if relay == jw_state["relay_num"]:
+                if jw_state["mode"] == "timer" and jw_state["countdown"] <= 0:
+                    jw_state["countdown"] = jw_state["timer_sec"]
+                    threading.Thread(target=jw_timer_thread, daemon=True).start()
+                log_event("James Watt System Started via Manual UI.")
+            for bid, settings in battery_settings.items():
+                if settings["relay"] == pin:
+                    start_charger(bid)
+                    break
+        else:
+            wiringpi.digitalWrite(pin, wiringpi.HIGH) 
+            if relay == jw_state["relay_num"]:
+                jw_state["countdown"] = 0
+        return jsonify(success=True, relay=relay, state=state)
+    except Exception as e:
+        return jsonify(success=False, error=f"Exception: {str(e)}"), 500
+
+@app.route('/get_cpu_temp', methods=['GET'])
+def get_cpu_temp():
+    try:
+        cpu_temp = get_cached_cpu_temp()
+        if cpu_temp is not None:
+            return jsonify({"cpu_temp": cpu_temp}), 200
+        return jsonify({"error": "Unable to get CPU temperature."}), 500
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/control_relay', methods=['GET'])
+def control_relay():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access Denied: Admin authorization required'}), 403
+    try:
+        relay = int(request.args.get('relay'))
+        turn = request.args.get('turn').lower()
+        if relay not in relay_pins:
+            return jsonify(success=False, error="Invalid relay number"), 400
+        pin = relay_pins[relay]
+
+        if turn == 'on':
+            if relay == jw_state["relay_num"]:
+                wiringpi.digitalWrite(pin, wiringpi.LOW)
+                if jw_state["mode"] == "timer" and jw_state["countdown"] <= 0:
+                    jw_state["countdown"] = jw_state["timer_sec"]
+                    threading.Thread(target=jw_timer_thread, daemon=True).start()
+                return jsonify(success=True, relay=relay, state="on", note="Charger ON")
+
+            battery_found = False
+            for bid, settings in battery_settings.items():
+                if settings["relay"] == pin:
+                    battery_found = True
+                    if settings["cutoff_time"] > 0:
+                        start_charger(bid)
+                        return jsonify(success=True, message=f"Battery {bid} timer started.")
+                    return jsonify(success=False, message=f"Battery {bid} ignored: Time is 0."), 400
+            if not battery_found:
+                wiringpi.digitalWrite(pin, wiringpi.LOW)
+        elif turn == 'off':
+            wiringpi.digitalWrite(pin, wiringpi.HIGH)
+            if relay == jw_state["relay_num"]:
+                jw_state["countdown"] = 0
+        else:
+            return jsonify(success=False, error="Invalid turn value"), 400
+        return jsonify(success=True, relay=relay, state=turn)
+    except Exception as e:
+        return jsonify(success=False, error=f"Exception: {str(e)}"), 500
+
+@app.route('/relay_status', methods=['GET'])
+def relay_status():
+    try:
+        status = {}
+        for relay, pin in relay_pins.items():
+            state = wiringpi.digitalRead(pin)
+            status[relay] = 'ON' if state == wiringpi.LOW else 'OFF'
+        return jsonify(success=True, relays=status)
+    except Exception as e:
+        return jsonify(success=False, error=str(e)), 500
+
+@app.route('/battery/<int:bid>/start', methods=["POST"])
+def start_battery(bid):
+    if bid in battery_settings:
+        start_charger(bid)
+        return jsonify({"status": "started"})
+    return jsonify({"error": "Invalid ID"}), 400
+
+@app.route('/battery/<int:bid>/stop', methods=["POST"])
+def stop_battery(bid):
+    if bid in battery_settings:
+        stop_charger(bid)
+        return jsonify({"status": "stopped"})
+    return jsonify({"error": "Invalid ID"}), 400
+
+@app.route('/battery/<int:bid>/status')
+def battery_status(bid):
+    if bid not in battery_settings:
+        return jsonify({"error": "Invalid ID"}), 400
+    s = battery_settings[bid]
+    is_on = (wiringpi.digitalRead(s["relay"]) == 0)
+    return jsonify({
+        "is_active": is_on,
+        "cutoff_time": s["cutoff_time"],
+        "countdown": s.get("countdown", 0)
+    })
+
+@app.route('/battery/<int:bid>/set', methods=["POST"])
+def set_battery_settings(bid):
+    if bid in battery_settings:
+        data = request.get_json(silent=True)
+        battery_settings[bid]["cutoff_time"] = int(data.get("cutoff_time", 0))
+        save_battery_settings()
+        return jsonify({"message": "Saved"})
+    return jsonify({"error": "Invalid ID"}), 400
+
+@app.route('/get_fan_settings', methods=['GET'])
+def get_fan_settings():
+    try:
+        cfg = dict(load_fan_settings())
+        relay_7_on = False
+        try:
+            pin7 = relay_pins.get(7)
+            if pin7 is not None:
+                relay_7_on = (wiringpi.digitalRead(pin7) == wiringpi.LOW)
+        except Exception:
+            pass
+        cfg["relay_7_on"] = relay_7_on
+        return jsonify(cfg), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/get_inv_fan_settings', methods=['GET'])
+def get_inv_fan_settings():
+    try:
+        return jsonify(load_inv_fan_settings()), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/save_inv_fan_settings', methods=['POST'])
+def save_inv_fan_settings_route():
+    try:
+        cfg = request.get_json(silent=True)
+        save_inv_fan_settings(cfg)
+        return jsonify({"status": "success", "message": "Inverter fan settings saved."}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/inv_fan_state', methods=['GET'])
+def get_inv_fan_state():
+    actual_on = inv_fan_is_on
+    try:
+        cfg = load_inv_fan_settings()
+        dev_id = cfg.get("device_id")
+        dp_str = str(cfg.get("dp", 1))
+        if dev_id and os.path.exists(DEVICES_FILE):
+            with open(DEVICES_FILE, 'r', encoding='utf-8') as f:
+                devices = json.load(f)
+            device = next((d for d in devices if d.get('id') == dev_id), None)
+            if device and device.get('ip') and device.get('key'):
+                dev = tinytuya.OutletDevice(dev_id, device['ip'], device['key'])
+                dev.set_version(float(device.get('version', 3.3)))
+                dev.set_socketTimeout(1.5)
+                st = dev.status()
+                dps = st.get('dps', {}) if isinstance(st, dict) else {}
+                if dp_str in dps:
+                    actual_on = bool(dps[dp_str])
+    except Exception:
+        pass
+    return jsonify({
+        "status": "success",
+        "is_on": actual_on,
+        "inv_temp": solar_live_data.get("inv_temp", "--")
+    })
+
+@app.route('/battery_settings', methods=['GET'])
+def get_all_battery_settings():
+    return jsonify(battery_settings)
+
+@app.route('/battery_settings', methods=['POST'])
+def update_all_battery_settings():
+    try:
+        data = request.get_json(silent=True)
+        for bid_str, settings in data.items():
+            bid = int(bid_str)
+            if bid in battery_settings:
+                battery_settings[bid]["cutoff_time"] = int(settings.get("cutoff_time", 0))
+        save_battery_settings()
+        return jsonify({"status": "success", "message": "All battery settings updated."})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/login', methods=['POST'])
+def google_oauth_login():
+    try:
+        data = request.get_json(silent=True) or {}
+        if data.get('check_session') == True:
+            if session.get('user_role') in ['admin', 'member']:
+                session.permanent = True  # Keep refreshing cookie expiry
+                return jsonify({
+                    "success": True, 
+                    "role": session['user_role'], 
+                    "email": session.get('user_email')
+                }), 200
+            else:
+                return jsonify({"success": False, "message": "No valid server profile mapped"}), 401
+            
+        token = data.get('credential')
+        if not token:
+            return jsonify({"success": False, "message": "Missing authentication credentials token"}), 400
+
+        idinfo = id_token.verify_oauth2_token(token, google_requests.Request(), GOOGLE_CLIENT_ID)
+        if idinfo['iss'] not in ['accounts.google.com', 'https://accounts.google.com']:
+            return jsonify({"success": False, "message": "Invalid token security issuer"}), 401
+
+        user_email = idinfo.get('email', '').lower().strip()
+        if user_email in WHITELISTED_USERS:
+            assigned_role = WHITELISTED_USERS[user_email]
+            session['user_role'] = assigned_role
+            session['user_email'] = user_email
+            session.permanent = True  
+            return jsonify({
+                "success": True, 
+                "role": assigned_role, 
+                "email": user_email
+            }), 200
+        return jsonify({"success": False, "message": "Email profile excluded from authorization map"}), 403
+    except ValueError:
+        return jsonify({"success": False, "message": "Signature verification failed"}), 401
+    except Exception as e:
+        logger.error(f"Login pipeline critical exception: {str(e)}")
+        return jsonify({"success": False, "message": "Internal processing engine failure"}), 500
+
+@app.route('/logout', methods=['POST'])
+def backend_logout():
+    session.clear()
+    
+    resp = make_response(jsonify({"status": "success"}))
+    
+    # Force delete the session cookie on the browser
+    resp.delete_cookie(app.config.get('SESSION_COOKIE_NAME', 'session'))
+    
+    # Prevent caching of auth states
+    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    resp.headers['Pragma'] = 'no-cache'
+    resp.headers['Expires'] = '0'
+    
+    return resp
+
+@app.route('/api/app_settings', methods=['GET', 'POST'])
+def handle_app_settings():
+    if request.method == 'POST' and session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access Denied: Administrative role required'}), 403
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'status': 'error', 'message': 'Access Denied: Session expired'}), 401
+    if request.method == 'POST':
+        try:
+            new_settings = request.get_json(silent=True)
+            save_app_settings(new_settings)
+            return jsonify({"status": "success", "message": "Settings saved successfully."})
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    return jsonify(load_app_settings())
+
+# ==============================================================================
+# 5. UNRAID CORE NODES & SYSTEM BACKUP MANAGEMENT (NAS Endpoints Restored)
+# ==============================================================================
+
+NAS_IP = os.environ.get("NAS_IP", "10.0.100.5")
+NAS_USER = os.environ.get("NAS_USER", "root")
+NAS_SSH_KEY = os.environ.get("NAS_SSH_KEY", "/home/orangepi/.ssh/id_rsa")
+NAS_MAC = os.environ.get("NAS_MAC", "***REMOVED***")
+
+@app.route('/nas/control', methods=['POST'])
+def nas_control():
+    data = request.get_json(silent=True)
+    action = data.get('action')
+    cmd_map = {
+        "restart_gui": '/etc/rc.d/rc.php-fpm restart && /etc/rc.d/rc.nginx restart',
+        "restart_docker": '/etc/rc.d/rc.docker restart',
+        "stop_array": '/usr/local/emhttp/bin/emhttp_event stop_array',
+        "reboot": 'reboot',
+        "shutdown": 'poweroff',
+        "soft_shutdown": "nohup bash -c '/etc/rc.d/rc.docker stop ; /usr/local/emhttp/bin/emhttp_event stop_array ; sleep 10 ; /etc/rc.d/rc.autofan stop 2>/dev/null ; killall autofan 2>/dev/null ; for d in /sys/class/hwmon/hwmon*; do if [ -f \"$d/pwm3_enable\" ]; then echo 1 > \"$d/pwm3_enable\"; echo 255 > \"$d/pwm3\"; fi; done ; sleep 2400 ; poweroff' > /dev/null 2>&1 &",
+        "cancel_shutdown": "killall sleep ; /etc/rc.d/rc.autofan start ; /usr/local/emhttp/bin/emhttp_event start_array ; /etc/rc.d/rc.docker start"
+    }
+    try:
+        if action == "wake":
+            wake_on_lan(NAS_MAC)
+            return jsonify({"status": "success", "message": "Magic Packet Sent to NAS"})
+        if action in cmd_map:
+            remote_cmd = cmd_map[action]
+            ssh = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=5", "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", remote_cmd]
+            subprocess.Popen(ssh) 
+            return jsonify({"status": "success", "message": f"Command '{action}' sent to NAS"})
+        return jsonify({"status": "error", "message": "Invalid Action"}), 400
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/nas/health', methods=['GET'])
+def nas_health_check():
+    nas_ip = "10.0.100.5"
+    services = {
+        "Unraid GUI":    (nas_ip, 880),
+        "Nginx Proxy":   (nas_ip, 80),
+        "Jellyfin":      ("10.0.100.6", 8096),
+        "Immich":        (nas_ip, 8080),
+        "SMB Shares":    (nas_ip, 445)
+    }
+    results = {}
+    for name, (ip, port) in services.items():
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(0.5)
+        try:
+            result = sock.connect_ex((ip, port))
+            results[name] = "online" if result == 0 else "offline"
+        except Exception:
+            results[name] = "offline"
+        finally:
+            sock.close()
+    return jsonify({"status": "success", "data": results})
+
+@app.route('/nas_status')
+def nas_status():
+    response = os.system("ping -c 1 -W 1 10.0.100.5 > /dev/null 2>&1")
+    return jsonify({"status": "online" if response == 0 else "offline"}), 200
+
+@app.route('/nas/disk_status', methods=['GET'])
+def nas_disk_status():
+    status = {"1": "unknown", "2": "unknown"}
+    # Single SSH command queries both drives simultaneously
+    cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=3", "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", "hdparm -C /dev/sdb /dev/sdc"]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        out = result.stdout.lower()
+        
+        # Parse sdb
+        if "/dev/sdb:" in out:
+            sdb_section = out.split("/dev/sdb:")[1].split("/dev/sdc:")[0]
+            if "active" in sdb_section or "idle" in sdb_section:
+                status["1"] = "active"
+            elif "standby" in sdb_section or "sleep" in sdb_section:
+                status["1"] = "standby"
+                
+        # Parse sdc
+        if "/dev/sdc:" in out:
+            sdc_section = out.split("/dev/sdc:")[1]
+            if "active" in sdc_section or "idle" in sdc_section:
+                status["2"] = "active"
+            elif "standby" in sdc_section or "sleep" in sdc_section:
+                status["2"] = "standby"
+    except Exception as e:
+        logger.error(f"[NAS DISK] SSH status check error: {e}")
+    return jsonify({"status": "success", "data": status})
+
+@app.route('/nas/wake_disk', methods=['POST'])
+def nas_wake_disk():
+    data = request.json
+    target = data.get('target')
+    commands = []
+    if target in ['1', 'both']:
+        commands.append("dd if=/dev/sdb count=1 of=/dev/null 2>/dev/null")
+    if target in ['2', 'both']:
+        commands.append("dd if=/dev/sdc count=1 of=/dev/null 2>/dev/null")
+    if not commands:
+        return jsonify({"status": "error", "message": "Invalid target"})
+    remote_cmd = " ; ".join(commands)
+    cmd = f"ssh -o StrictHostKeyChecking=no -i {NAS_SSH_KEY} {NAS_USER}@{NAS_IP} '{remote_cmd}'"
+    try:
+        subprocess.Popen(cmd, shell=True) 
+        return jsonify({"status": "success", "message": "Wake command sent"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)})
+
+@app.route('/nas/work_mode', methods=['POST'])
+def nas_work_mode():
+    data = request.get_json(silent=True)
+    enable_work = data.get('state', False)
+    if enable_work:
+        remote_cmd = (
+            "echo performance > /sys/module/pcie_aspm/parameters/policy ; "
+            "echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor > /dev/null ; "
+            "docker ps -a -q | xargs --no-run-if-empty -I {} docker update --cpuset-cpus '1,2,3' {} ; "
+            "kill $(cat /tmp/nas_awake.pid 2>/dev/null) 2>/dev/null ; "
+            "nohup bash -c 'echo $$ > /tmp/nas_awake.pid; while true; do dd if=/dev/sdb count=1 of=/dev/null 2>/dev/null; dd if=/dev/sdc count=1 of=/dev/null 2>/dev/null; sleep 1800; done' >/dev/null 2>&1 &"
+        )
+        msg = "WORK MODE ON: SMB Prioritized, Disks Locked Awake."
+    else:
+        remote_cmd = (
+            "echo powersave > /sys/module/pcie_aspm/parameters/policy ; "
+            "echo powersave | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor > /dev/null ; "
+            "docker ps -a -q | xargs --no-run-if-empty -I {} docker update --cpuset-cpus '0,1,2,3' {} ; "
+            "kill $(cat /tmp/nas_awake.pid 2>/dev/null) 2>/dev/null ; rm -f /tmp/nas_awake.pid"
+        )
+        msg = "ECO MODE ON: Power saving active, Unraid Spindown Timer Restored."
+    ssh_cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", remote_cmd]
+    try:
+        subprocess.run(ssh_cmd, check=True, capture_output=True)
+        set_nas_work_mode(enable_work)
+        return jsonify({"status": "success", "message": msg})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/nas/work_mode/status', methods=['GET'])
+def nas_work_mode_status():
+    return jsonify({"status": "success", "state": get_nas_work_mode()})
+
+TUYA_GUI_FILE = os.path.join(BASE_DIR, 'tuya/tuya_gui_devices.json')
+
+@app.route('/get_tuya_gui_devices', methods=['GET'])
+def get_tuya_gui_devices():
+    try:
+        with open(TUYA_GUI_FILE) as f: data = json.load(f)
+    except FileNotFoundError: data = []
+    return jsonify(data)
+
+@app.route('/save_tuya_gui_devices', methods=['POST'])
+def save_tuya_gui_devices():
+    with open(TUYA_GUI_FILE, 'w') as f: json.dump(request.get_json(silent=True), f, indent=4)
+    return jsonify({"success": True})
+
+# ==============================================================================
+# 6. MIKROTIK CORE CONTROLLERS & DHCP BRIDGES (Networking Paths Restored)
+# ==============================================================================
+
+@app.route("/mikrotik_scripts", methods=["GET"])
+def mikrotik_scripts():
+    target = request.args.get("target", "home")
+    api = None
+    try:
+        api = get_api(target)
+        raw_scripts = list(api('/system/script/print'))
+        priority_scripts = []
+        other_scripts = []
+        exclude_keywords = ["Sales", "TotalSales", "exclude"]
+        
+        for s in raw_scripts:
+            name = s.get('name', 'Unknown')
+            source = s.get('source', '')
+            comment = s.get('comment', '') or ''
+            
+            if any(keyword in comment for keyword in exclude_keywords):
+                continue
+                
+            script_data = {"name": name, "source": source, "comment": comment}
+            
+            match = re.search(r'Script[_\s-]?(\d+)', comment, re.IGNORECASE)
+            if match:
+                script_data["rank"] = int(match.group(1))
+                priority_scripts.append(script_data)
+            else:
+                other_scripts.append(script_data)
+
+        priority_scripts.sort(key=lambda x: (x["rank"], x["name"].lower()))
+        other_scripts.sort(key=lambda x: x["name"].lower())
+
+        return jsonify({
+            "status": "success",
+            "target": target,
+            "priority_scripts": priority_scripts,
+            "other_scripts": other_scripts
+        })
+    except Exception as e:
+        logger.error(f"MikroTik [{target}] Script Error: {e}") 
+        return jsonify({"status": "error", "message": str(e)}), 500
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+@app.route("/mikrotik_run_script", methods=["POST"])
+def mikrotik_run_script():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    try:
+        data = request.get_json(silent=True) or {}
+        script_name = data.get("name")
+        target = data.get("target", "home")
+        target_ip = MT_ROUTERS.get(target, MT_ROUTERS["home"])
+
+        if not script_name: return jsonify({"status": "error", "message": "No script name provided"}), 400
+        
+        client = paramiko.SSHClient()
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        try:
+            client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=10)
+            command = f'/system script run "{script_name}"'
+            _, _, stderr = client.exec_command(command)
+            error = stderr.read().decode().strip()
+            client.close()
+            if error: return jsonify({"status": "error", "message": f"Router Error: {error}"})
+            return jsonify({"status": "success", "message": f"Script '{script_name}' executed on {target.upper()}."})
+        except Exception as ssh_err: return jsonify({"status": "error", "message": f"SSH Connection Failed: {str(ssh_err)}"}), 500
+    except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+
+# MikroTik Hotspot Profile Pairing Map: {profile: opposite_profile}
+HOTSPOT_PROFILE_MAP = {
+    "home_bypassed": "home_bypassed_non_heavy",
+    "home_bypassed_non_heavy": "home_bypassed",
+    "RM_Profile": "RM_Profile_heavy",
+    "RM_Profile_heavy": "RM_Profile",
+    "RM_Profile_PC": "RM_Profile_PC_non_heavy",
+    "RM_Profile_PC_non_heavy": "RM_Profile_PC"
+}
+
+# Set of profiles considered "stable"
+HOTSPOT_STABLE_PROFILES = {
+    "home_bypassed_non_heavy",
+    "RM_Profile",
+    "RM_Profile_PC_non_heavy"
+}
+
+def get_hotspot_user_for_client(client_ip):
+    client_ip = str(ipaddress.ip_address(client_ip))
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=5)
+        # NOTE: The hotspot host table tracks two address fields per client:
+        #   - "address"    : the client's original DHCP-leased IP.
+        #   - "to-address" : the address the HotSpot may translate/reassign the
+        #                    client to internally (can differ from "address").
+        # request.remote_addr (client_ip) usually matches "address" for LAN-local
+        # requests, but can match "to-address" instead whenever the HotSpot has
+        # translated the client onto a different address. Match against EITHER
+        # field so the lookup keeps working in both scenarios instead of relying
+        # solely on the original DHCP-leased "address".
+        _, stdout, stderr = client.exec_command(
+            f'/ip hotspot host print detail where (address="{client_ip}" or to-address="{client_ip}")'
+        )
+        host_output = stdout.read().decode().strip()
+        host_error = stderr.read().decode().strip()
+        if host_error:
+            raise RuntimeError(host_error)
+
+        mac_match = re.search(r"mac-address=([0-9A-Fa-f:]{17})", host_output)
+        if not mac_match:
+            raise LookupError("This device was not found in the MikroTik hotspot host list.")
+        mac_address = mac_match.group(1)
+        mac_upper = mac_address.upper()
+        mac_lower = mac_address.lower()
+
+        # Try matching by name (upper, lower, or mac-address attribute)
+        cmd = f'/ip hotspot user print detail where name="{mac_upper}" or name="{mac_lower}" or mac-address="{mac_upper}" or mac-address="{mac_lower}"'
+        _, stdout, stderr = client.exec_command(cmd)
+        user_output = stdout.read().decode().strip()
+        user_error = stderr.read().decode().strip()
+        if user_error:
+            raise RuntimeError(user_error)
+
+        profile_match = re.search(r"(?:^|\s)profile=([^\s]+)", user_output)
+        if not profile_match:
+            # Fallback to checking active sessions if user table entry is dynamic/voucher
+            _, stdout_act, _ = client.exec_command(
+                f'/ip hotspot active print detail where mac-address="{mac_upper}" or mac-address="{mac_lower}"'
+            )
+            act_output = stdout_act.read().decode().strip()
+            profile_match = re.search(r"(?:^|\s)profile=([^\s]+)", act_output)
+
+        if not profile_match:
+            raise LookupError(f"No hotspot user matching MAC {mac_address} (IP: {client_ip}) was found.")
+        return client, mac_address, profile_match.group(1)
+    except Exception:
+        client.close()
+        raise
+
+def is_pldt_active():
+    """Returns True if PLDT is the currently active/online ISP."""
+    try:
+        if os.path.exists(ISP_FILE):
+            with open(ISP_FILE, 'r') as f:
+                st = json.load(f)
+            return st.get("PLDT") == "online"
+    except Exception as e:
+        logger.error(f"[ISP CHECK] Error reading {ISP_FILE}: {e}")
+    return False
+
+
+# In-memory map of authenticated session/user to local LAN IP
+CLIENT_LAN_IP_MAP = {}
+
+@app.route('/api/stamp_lan_ip', methods=['GET', 'POST'])
+def api_stamp_lan_ip():
+    # Only accept private LAN addresses
+    real_ip = request.remote_addr
+    if real_ip and (real_ip.startswith("10.") or real_ip.startswith("192.168.") or real_ip.startswith("172.")):
+        session_id = session.get('user_id') or session.get('email') or request.cookies.get('session')
+        if session_id:
+            CLIENT_LAN_IP_MAP[session_id] = real_ip
+        session['local_lan_ip'] = real_ip
+        return jsonify({'status': 'success', 'lan_ip': real_ip})
+    return jsonify({'status': 'ignored', 'remote_addr': real_ip}), 400
+
+@app.route('/api/hotspot/profile', methods=['GET', 'POST'])
+def hotspot_profile():
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'status': 'error', 'message': 'Authentication required'}), 401
+
+    user_email = session.get('email') or session.get('user_email')
+    if not user_email:
+        return jsonify({'status': 'error', 'message': 'No Google account associated with current session'}), 400
+
+    devices_file = os.path.join(os.path.dirname(__file__), 'config', 'user_devices.json')
+    user_macs = []
+    if os.path.exists(devices_file):
+        try:
+            with open(devices_file, 'r') as df:
+                mappings = json.load(df)
+                user_macs = mappings.get(user_email, [])
+        except Exception as e:
+            logger.error(f'[HOTSPOT] Error reading {devices_file}: {e}')
+
+    if not user_macs:
+        return jsonify({
+            'status': 'error',
+            'message': f'No devices registered for {user_email}. Add them to user_devices.json.'
+        }), 404
+
+    pldt_online = is_pldt_active()
+    if request.method == 'POST' and pldt_online:
+        return jsonify({
+            'status': 'error',
+            'message': 'Profile switching is disabled while PLDT is active.'
+        }), 403
+
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=5)
+
+        device_profiles = {}
+        for mac in user_macs:
+            m_u = mac.upper()
+            m_l = mac.lower()
+            cmd = f'/ip hotspot user print detail where name="{m_u}" or name="{m_l}"'
+            _, stdout, _ = client.exec_command(cmd)
+            user_out = stdout.read().decode().strip()
+            prof_match = re.search(r'(?:^|\s)profile=([^\s]+)', user_out)
+            if not prof_match:
+                cmd_act = f'/ip hotspot active print detail where mac-address="{m_u}" or mac-address="{m_l}"'
+                _, stdout_act, _ = client.exec_command(cmd_act)
+                prof_match = re.search(r'(?:^|\s)profile=([^\s]+)', stdout_act.read().decode().strip())
+            if prof_match:
+                device_profiles[mac] = prof_match.group(1)
+
+        if not device_profiles:
+            return jsonify({
+                'status': 'error',
+                'message': 'None of your registered devices were found on MikroTik hotspot.'
+            }), 404
+
+        first_mac = user_macs[0]
+        current_profile = device_profiles.get(first_mac, list(device_profiles.values())[0])
+
+        if request.method == 'POST':
+            batch = []
+            updated_profiles = {}
+            for mac, cur_p in device_profiles.items():
+                target = HOTSPOT_PROFILE_MAP.get(cur_p)
+                if not target:
+                    logger.warning(f'[HOTSPOT] No paired profile mapped for {cur_p} on {mac}')
+                    continue
+                m_u = mac.upper()
+                m_l = mac.lower()
+                batch.append(f'/ip hotspot user set [find name="{m_u}" or name="{m_l}"] profile={target}')
+                batch.append(f'/ip hotspot host remove [find where mac-address="{m_u}" or mac-address="{m_l}"]')
+                updated_profiles[mac] = target
+
+            if batch:
+                _, stdout, stderr = client.exec_command('; '.join(batch))
+                stdout.read()
+                err = stderr.read().decode().strip()
+                if err:
+                    logger.warning(f'[HOTSPOT] MikroTik batch warning: {err}')
+                device_profiles = updated_profiles
+                current_profile = device_profiles.get(first_mac, list(device_profiles.values())[0])
+
+        return jsonify({
+            'status': 'success',
+            'profile': current_profile,
+            'stable': current_profile in HOTSPOT_STABLE_PROFILES,
+            'device_count': len(user_macs),
+            'email': user_email,
+            'enabled': not pldt_online,
+            'pldt_active': pldt_online
+        })
+    except Exception as e:
+        logger.error(f'[HOTSPOT] MikroTik operation error: {e}')
+        return jsonify({'status': 'error', 'message': f'MikroTik error: {str(e)}'}), 502
+    finally:
+        client.close()
+
+@app.route("/mikrotik_info", methods=["GET"])
+def mikrotik_info():
+    target = request.args.get("target", "home")
+    api = None
+    try:
+        api = get_api(target)
+        res = list(api("/system/resource/print"))[0]
+        users = list(api("/user/active/print")) 
+        return jsonify({
+            "uptime": res.get("uptime", "N/A"),
+            "cpu_load": res.get("cpu-load", "0"),
+            "free_memory": res.get("free-memory", "0"),
+            "users": len(users)
+        })
+    except Exception as e: 
+        return jsonify({"uptime": "Error", "cpu_load": "0", "free_memory": "0", "users": "0", "error": str(e)})
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+@app.route("/mikrotik_command", methods=["POST"])
+def mikrotik_command():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    try:
+        data = request.get_json(silent=True) or {}
+        raw_command = data.get("command", "").strip()
+        target = data.get("target", "home")
+        target_ip = MT_ROUTERS.get(target, MT_ROUTERS["home"])
+
+        if not raw_command: return jsonify({"status": "error", "message": "No command provided"}), 400
+        client = paramiko.SSHClient()
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        try:
+            client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=5)
+            _, stdout, stderr = client.exec_command(raw_command)
+            output = stdout.read().decode().strip()
+            error = stderr.read().decode().strip()
+            client.close()
+            full_output = output
+            if error: full_output += f"\n[Stderr]: {error}"
+            return jsonify({"status": "success", "response": full_output or "Done (No output returned)"})
+        except Exception as ssh_err: return jsonify({"status": "error", "message": f"SSH Connection Failed: {str(ssh_err)}"}), 500
+    except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+
+
+# --- Router Backups SFTP Manager ---
+BACKUP_DIR = os.path.join(BASE_DIR, 'mikrotik')
+
+@app.route('/mikrotik_backups', methods=['GET'])
+def list_backups():
+    if not os.path.exists(BACKUP_DIR): return jsonify({"status": "error", "message": "Backup directory not found"})
+    files = []
+    try:
+        for f in os.listdir(BACKUP_DIR):
+            full_path = os.path.join(BACKUP_DIR, f)
+            if os.path.isfile(full_path):
+                files.append({"name": f, "size": f"{round(os.path.getsize(full_path) / 1024, 2)} KB", "date": datetime.fromtimestamp(os.path.getmtime(full_path)).strftime('%Y-%m-%d %H:%M:%S'), "timestamp": os.path.getmtime(full_path)})
+        files.sort(key=lambda x: x['timestamp'], reverse=True)
+        return jsonify({"status": "success", "files": files})
+    except Exception as e: return jsonify({"status": "error", "message": str(e)})
+
+@app.route('/download_backup/<path:filename>')
+def download_backup(filename):
+    return send_from_directory(BACKUP_DIR, filename, as_attachment=True)
+
+@app.route('/upload_backup_to_mt', methods=['POST'])
+def upload_backup_to_mt():
+    try:
+        filename = request.get_json(silent=True).get('filename')
+        local_path = os.path.join(BACKUP_DIR, filename)
+        if not os.path.exists(local_path): return jsonify({"status": "error", "message": "File local mismatch"})
+        ssh = paramiko.SSHClient()
+        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=10)
+        sftp = ssh.open_sftp()
+        sftp.put(local_path, f"/{filename}")
+        sftp.close()
+        ssh.close()
+        return jsonify({"status": "success", "message": f"Uploaded {filename} successfully."})
+    except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+
+# --- RCLONE SYNC SYSTEM WORKERS ---
+REMOTE_LOG_PATHS = {
+    "Dropbox": "/mnt/cache_drive/appdata/rclone/logs/dropbox.log",
+    "OneDrive": "/mnt/cache_drive/appdata/rclone/logs/onedrive.log",
+    "Google Drive": "/mnt/cache_drive/appdata/rclone/logs/gdrive.log"
+}
+
+def check_sync_log(service_name, remote_path):
+    status = {"service": service_name, "is_running": False, "last_message": "Connecting...", "status_text": "Offline", "status_color": "text-gray-500", "last_update": "N/A"}
+    try:
+        check_proc = subprocess.run(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", f"pgrep -f 'rclone.*{service_name}'"], capture_output=True, timeout=5)
+        if check_proc.returncode == 0:
+            status["is_running"] = True
+            status["status_text"] = "Syncing..."
+            status["status_color"] = "text-blue-400 animate-pulse"
+        cmd = f"stat -c '%y' '{remote_path}' && echo '---SPLIT---' && tail -n 20000 '{remote_path}'"
+        result = subprocess.run(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", cmd], capture_output=True, text=True, timeout=5)
+        if result.returncode == 0:
+            parts = result.stdout.split('---SPLIT---')
+            status["last_update"] = parts[0].strip()[:19]
+            log_content = parts[1].strip() if len(parts) > 1 else "Log empty"
+            status["last_message"] = log_content
+            if not status["is_running"]:
+                if "Bisync successful" in log_content: status["status_text"], status["status_color"] = "Success", "text-green-500"
+                elif any(err in log_content for err in ["aborted", "Error", "Failed"]): status["status_text"], status["status_color"] = "Error", "text-red-500"
+                else: status["status_text"], status["status_color"] = "Idle", "text-gray-400"
+        else: status["last_message"] = "Log missing on server"
+    except Exception as e: status["last_message"] = f"SSH Error: {e}"
+    return status
+
+@app.route('/rclone_status')
+def get_rclone_status():
+    results = []
+    for name, path in REMOTE_LOG_PATHS.items(): results.append(check_sync_log(name, path))
+    return jsonify({"status": "success", "data": results})
+    
+# --- MIKROTIK USER SCRIPT INTERFACES ---
+@app.route('/unraid/scripts', methods=['GET'])
+def list_unraid_scripts():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", "ls -1 /boot/config/plugins/user.scripts/scripts"]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        if result.returncode == 0: return jsonify({"status": "success", "scripts": [s.strip() for s in result.stdout.split('\n') if s.strip()]})
+        return jsonify({"status": "error", "message": result.stderr.strip()})
+    except Exception as e: return jsonify({"status": "error", "message": str(e)})
+
+@app.route('/unraid/run_script', methods=['POST'])
+def run_unraid_script():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    try:
+        script_name = request.json.get('script_name')
+        if not script_name: return jsonify({"status": "error", "message": "Missing variable script name"})
+        subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", f"nohup bash \"/boot/config/plugins/user.scripts/scripts/{script_name}/script\" > /dev/null 2>&1 &"])
+        return jsonify({"status": "success", "message": f"Started {script_name}"})
+    except Exception as e: return jsonify({"status": "error", "message": str(e)})
+
+@app.route('/restart_flask', methods=['POST'])
+def restart_flask():
+    try:
+        def do_exit():
+            import time
+            try:
+                _flush_jw_ram_on_exit()
+                os.sync()
+            except Exception:
+                pass
+            time.sleep(1)
+            os._exit(0)
+        import threading
+        threading.Thread(target=do_exit, daemon=True).start()
+        return jsonify({'status': 'success', 'message': 'Restarting Flask server...'})
+    except Exception as e: return jsonify({'status': 'error', 'message': str(e)}), 500
+
+# ==============================================================================
+# 7. INDEPENDENT SOLIS/GOODWE SOLAR ENGINE & JAMES WATT (All Graphs Restored)
+# ==============================================================================
+
+JW_SETTINGS_FILE = os.path.join(BASE_DIR, 'solar/james_watt_settings.json')
+JW_LOG_FILE = os.path.join(BASE_DIR, 'solar/james_watt_history.csv')
+
+# Separate state object
+jw_state = {
+    "mode": "timer",        
+    "target_v": 28.5,       
+    "target_soc": 85,       
+    "timer_sec": 3600,      
+    "countdown": 0,         
+    "relay_num": 5,         
+    "bms_mac": "***REMOVED***",
+    "thread_running": False,
+    "auto_charge_enabled": False,
+    "auto_charge_soc": 50,
+    "auto_charge_start": "09:00",
+    "auto_charge_end": "15:00",
+    "is_charging": False,
+    "voltage_cutoff_date": "",
+    "discharge_switch": "",
+    "discharge_target_soc": 50,
+    "is_discharging": False
+}
+
+def load_jw_config():
+    if os.path.exists(JW_SETTINGS_FILE):
+        try:
+            with open(JW_SETTINGS_FILE, 'r') as f:
+                saved_data = json.load(f)
+                saved_data["relay_num"] = 5
+                jw_state.update(saved_data)
+                print("JW Config Loaded Successfully.")
+        except Exception as e:
+            print(f"Error loading JW config: {e}")
+
+    # Ensure clean CSV header with no trailing empty lines
+    if not os.path.exists(JW_LOG_FILE):
+        with open(JW_LOG_FILE, 'w') as f:
+            f.write("timestamp,v,c,soc,temp\n")
+    else:
+        # Sanitize on startup: remove empty/corrupt lines
+        try:
+            with open(JW_LOG_FILE, 'r') as f:
+                clean_lines = [line.replace('\x00', '').strip() for line in f if line.replace('\x00', '').strip()]
+            if not clean_lines:
+                clean_lines = ["timestamp,v,c,soc,temp"]
+            with open(JW_LOG_FILE, 'w') as f:
+                f.write("\n".join(clean_lines) + "\n")
+        except Exception as e:
+            logger.error(f"[JW CSV SANITIZE] Error: {e}")
+
+load_jw_config()
+
+def jw_timer_thread():
+    if jw_state.get("thread_running"): return
+    jw_state["thread_running"] = True
+    pin = relay_pins[jw_state["relay_num"]]
+    try:
+        while jw_state["countdown"] > 0:
+            if wiringpi.digitalRead(pin) == wiringpi.HIGH: 
+                jw_state["countdown"] = 0
+                break
+            time.sleep(1)
+            jw_state["countdown"] -= 1
+            if jw_state["countdown"] <= 0:
+                wiringpi.digitalWrite(pin, wiringpi.HIGH) 
+                log_event(f"James Watt: Timer Finished. Relay {jw_state['relay_num']} OFF.")
+    finally: jw_state["thread_running"] = False
+
+@app.route('/jw/flush', methods=['POST', 'GET'])
+def jw_flush_ram():
+    if request.remote_addr not in ('127.0.0.1', '::1') and session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    _flush_jw_ram_on_exit()
+    return jsonify({'status': 'success', 'flushed': len(getattr(jw_realtime_update, 'ram_lines', []))})
+
+@app.route('/jw/settings', methods=['GET', 'POST'])
+def handle_jw_settings():
+    if request.method == 'GET':
+        if session.get('user_role') not in ['admin', 'member']: return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+        return jsonify(jw_state)
+    if request.method == 'POST':
+        if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Access Denied'}), 403
+        jw_state.update(request.json or {})
+        keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
+        with open(JW_SETTINGS_FILE, 'w') as f: json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, f, indent=4)
+        return jsonify({"status": "success"})
+
+JW_MAX_LOG_LINES = 1000
+
+@app.route('/bms/update', methods=['GET', 'POST'])
+def jw_realtime_update():
+    # Safely parse JSON, form POST, or GET query params from ESP32
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or request.form.to_dict() or request.args.to_dict() or {}
+    else:
+        data = request.args.to_dict() or {}
+
+    try:
+        v = float(data.get('v') or data.get('voltage') or data.get('volts') or 0.0)
+    except (ValueError, TypeError):
+        v = 0.0
+    try:
+        c = float(data.get('c') or data.get('current') or data.get('amps') or 0.0)
+    except (ValueError, TypeError):
+        c = 0.0
+    try:
+        soc = int(float(data.get('soc') or data.get('battery') or 0))
+    except (ValueError, TypeError):
+        soc = 0
+    try:
+        t = float(data.get('t') or data.get('temp') or data.get('temperature') or 0.0)
+    except (ValueError, TypeError):
+        t = 0.0
+
+    # Only append if valid telemetry was received
+    if v > 0.0:
+        jw_state["last_bms_ts"] = time.time()
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        new_line = f"{ts},{v},{c},{soc},{t}"
+
+        if not hasattr(jw_realtime_update, "ram_lines"):
+            try:
+                with open(JW_LOG_FILE, 'r') as f:
+                    jw_realtime_update.ram_lines = [l.replace('\x00', '').strip() for l in f if l.replace('\x00', '').strip()]
+            except FileNotFoundError:
+                jw_realtime_update.ram_lines = ["timestamp,v,c,soc,temp"]
+            jw_realtime_update.last_flush = time.time()
+
+        jw_realtime_update.ram_lines.append(new_line)
+        if len(jw_realtime_update.ram_lines) > JW_MAX_LOG_LINES + 1:
+            jw_realtime_update.ram_lines = [jw_realtime_update.ram_lines[0]] + jw_realtime_update.ram_lines[-JW_MAX_LOG_LINES:]
+
+        if time.time() - jw_realtime_update.last_flush >= 172800:
+            jw_realtime_update.last_flush = time.time()
+            with open(JW_LOG_FILE, 'w') as f:
+                f.write("\n".join(jw_realtime_update.ram_lines) + "\n")
+
+    def _save_jw_state():
+        keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
+        with open(JW_SETTINGS_FILE, 'w') as sf:
+            json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+
+    pin = relay_pins[jw_state["relay_num"]]
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    target_soc = float(jw_state.get("target_soc", 85))
+    target_v = float(jw_state.get("target_v", 28.5))
+
+    # Enforce cutoff whenever charging is active (or current > 0.3A)
+    if jw_state.get("is_charging") or c > 0.3:
+        if v >= target_v and v > 0:
+            wiringpi.digitalWrite(pin, wiringpi.HIGH)
+            jw_state["is_charging"] = False
+            jw_state["countdown"] = 0
+            jw_state["voltage_cutoff_date"] = today_str
+            _save_jw_state()
+            log_event(f"JW MAX SAFETY VOLTAGE ({v}V >= {target_v}V) reached at {soc}% SOC. Relay OFF until tomorrow.")
+        elif soc > 0 and soc >= target_soc:
+            wiringpi.digitalWrite(pin, wiringpi.HIGH)
+            jw_state["is_charging"] = False
+            jw_state["countdown"] = 0
+            _save_jw_state()
+            log_event(f"JW TARGET SOC ({soc}% >= {target_soc}%) reached at {v}V. Relay OFF.")
+
+    if jw_state.get("auto_charge_enabled"):
+        try:
+            now_time = datetime.now().time()
+            start_t = datetime.strptime(jw_state.get("auto_charge_start", "09:00"), "%H:%M").time()
+            end_t = datetime.strptime(jw_state.get("auto_charge_end", "15:00"), "%H:%M").time()
+            if start_t <= now_time <= end_t:
+                locked_today = (jw_state.get("voltage_cutoff_date") == today_str)
+                if not jw_state.get("is_charging") and not locked_today and soc > 0 and soc <= float(jw_state.get("auto_charge_soc", 50)):
+                    wiringpi.digitalWrite(pin, wiringpi.LOW)
+                    jw_state["is_charging"] = True
+                    _save_jw_state()
+                    log_event(f"JW AUTO-CHARGE started at {soc}% SOC ({v}V). Target: {target_soc}% SOC / {target_v}V max.")
+                    if jw_state["mode"] == "timer" and not jw_state.get("thread_running"):
+                        jw_state["countdown"] = jw_state["timer_sec"]
+                        threading.Thread(target=jw_timer_thread, daemon=True).start()
+            else:
+                if jw_state.get("is_charging"):
+                    wiringpi.digitalWrite(pin, wiringpi.HIGH)
+                    jw_state["is_charging"] = False
+                    jw_state["countdown"] = 0
+                    _save_jw_state()
+                    log_event(f"JW AUTO-CHARGE window ended ({jw_state.get('auto_charge_end')}). Relay OFF.")
+        except Exception as e:
+            log_event(f"JW Auto Time Parse Error: {e}")
+
+    # Auto-stop discharge (turn AC breaker back ON) when target SOC OR 24.8V safety floor is met
+    if jw_state.get("is_discharging"):
+        d_target = float(jw_state.get("discharge_target_soc", 50))
+        soc_hit = (soc > 0 and soc <= d_target)
+        volt_hit = (v > 10.0 and v <= 24.8)
+        if soc_hit or volt_hit:
+            sw = jw_state.get("discharge_switch", "")
+            ok = True
+            if "_" in sw:
+                dev_id, dp_str = sw.rsplit("_", 1)
+                ok = trigger_inv_tuya_device(dev_id, int(dp_str), True)
+            if ok:
+                jw_state["is_discharging"] = False
+                _save_jw_state()
+                reason = f"SOC {soc}% <= {d_target}%" if soc_hit else f"Voltage {v}V <= 24.8V safety floor"
+                log_event(f"JW DISCHARGE COMPLETE ({reason}). AC Breaker verified ON.")
+            else:
+                log_event(f"JW DISCHARGE WARNING: Cutoff triggered ({soc}% / {v}V) but Tuya breaker did not confirm ON — will retry on next packet!")
+
+    if v > 0.0:
+        _evaluate_nas_lifepo4_shutdown(v, soc)
+    return jsonify({"status": "logged", "mode": jw_state["mode"], "relay_on": bool(jw_state.get("is_charging")), "is_discharging": bool(jw_state.get("is_discharging"))})
+
+@app.route('/bms/graph_data', methods=['GET'])
+def get_bms_graph_data():
+    try:
+        if hasattr(jw_realtime_update, "ram_lines") and jw_realtime_update.ram_lines:
+            lines = list(jw_realtime_update.ram_lines)
+        elif os.path.exists(JW_LOG_FILE):
+            with open(JW_LOG_FILE, 'r') as f:
+                lines = [line.replace('\x00', '').strip() for line in f if line.replace('\x00', '').strip()]
+        else:
+            return jsonify([])
+        results = []
+        for line in lines:
+            parts = [p.strip() for p in line.split(',')]
+            if len(parts) >= 4:
+                try:
+                    float(parts[1])  # Ensure voltage is numeric
+                    results.append({
+                        "timestamp": parts[0],
+                        "v": parts[1],
+                        "c": parts[2] if len(parts) > 2 else "0.0",
+                        "soc": parts[3] if len(parts) > 3 else "0",
+                        "temp": parts[4] if len(parts) > 4 else "0.0"
+                    })
+                except (ValueError, TypeError):
+                    continue
+        return jsonify(results[-288:])
+    except Exception as e:
+        logger.error(f"[BMS GRAPH DATA] Error: {e}")
+        return jsonify([])
+
+@app.route('/bms/history', methods=['GET'])
+def get_bms_history():
+    try:
+        if hasattr(jw_realtime_update, "ram_lines") and jw_realtime_update.ram_lines:
+            lines = list(jw_realtime_update.ram_lines)
+        elif os.path.exists(JW_LOG_FILE):
+            with open(JW_LOG_FILE, 'r') as f:
+                lines = [line.replace('\x00', '').strip() for line in f if line.replace('\x00', '').strip()]
+        else:
+            return jsonify([])
+        for line in reversed(lines):
+            parts = [p.strip() for p in line.split(',')]
+            if len(parts) >= 4:
+                try:
+                    float(parts[1])  # Ensure voltage is numeric
+                    return jsonify([{
+                        "timestamp": parts[0],
+                        "v": parts[1],
+                        "c": parts[2] if len(parts) > 2 else "0.0",
+                        "soc": parts[3] if len(parts) > 3 else "0",
+                        "temp": parts[4] if len(parts) > 4 else "0.0"
+                    }])
+                except (ValueError, TypeError):
+                    continue
+        return jsonify([])
+    except Exception as e:
+        logger.error(f"[BMS HISTORY] Error: {e}")
+        return jsonify([])
+
+@app.route('/jw/control', methods=['POST'])
+def jw_control():
+    action = request.json.get('action')
+    pin = relay_pins[jw_state["relay_num"]]
+    if action == "start":
+        wiringpi.digitalWrite(pin, wiringpi.LOW)
+        jw_state["is_charging"] = True
+        jw_state["voltage_cutoff_date"] = ""
+        if jw_state["mode"] == "timer":
+            jw_state["countdown"] = jw_state["timer_sec"]
+            threading.Thread(target=jw_timer_thread, daemon=True).start()
+    else:
+        wiringpi.digitalWrite(pin, wiringpi.HIGH)
+        jw_state["is_charging"] = False
+        jw_state["countdown"] = 0
+    keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date"]
+    with open(JW_SETTINGS_FILE, 'w') as sf:
+        json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+    return jsonify({"status": "ok"})
+
+@app.route('/jw/discharge', methods=['POST'])
+def jw_discharge_control():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Access Denied'}), 403
+    data = request.json or {}
+    action = data.get('action')
+    if 'discharge_switch' in data:
+        jw_state['discharge_switch'] = data['discharge_switch']
+    if 'discharge_target_soc' in data and data['discharge_target_soc'] not in (None, ''):
+        jw_state['discharge_target_soc'] = int(data['discharge_target_soc'])
+
+    sw = jw_state.get('discharge_switch', '')
+    if action in ('start', 'stop'):
+        if '_' not in sw:
+            return jsonify({'status': 'error', 'message': 'Select a Tuya smart switch first.'}), 400
+        dev_id, dp_str = sw.rsplit('_', 1)
+        if action == 'start':
+            # Turn AC breaker OFF to discharge LiFePO4 via ideal diode
+            trigger_inv_tuya_device(dev_id, int(dp_str), False)
+            jw_state['is_discharging'] = True
+            log_event(f"JW DISCHARGE STARTED: Breaker {sw} turned OFF (Target stop: {jw_state['discharge_target_soc']}% SOC).")
+        else:
+            # Turn AC breaker ON to stop discharging
+            trigger_inv_tuya_device(dev_id, int(dp_str), True)
+            jw_state['is_discharging'] = False
+            log_event(f"JW DISCHARGE STOPPED: Breaker {sw} turned ON.")
+
+    keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
+    with open(JW_SETTINGS_FILE, 'w') as sf:
+        json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+    return jsonify({'status': 'success', 'is_discharging': jw_state['is_discharging']})
+    
+JW_NET_CONFIG_FILE = os.path.join(BASE_DIR, 'solar/jw_config.json')
+
+@app.route('/jw/network_settings', methods=['GET', 'POST'])
+def handle_network_settings():
+    if request.method == 'POST':
+        with open(JW_NET_CONFIG_FILE, 'w') as f: json.dump(request.json, f)
+        return jsonify({"status": "success", "message": "Network config saved"})
+    try:
+        with open(JW_NET_CONFIG_FILE, 'r') as f: 
+            data = json.load(f)
+            if "server_ip" not in data:
+                data["server_ip"] = "10.0.100.40:5000"
+            return jsonify(data)
+    except FileNotFoundError: 
+        return jsonify({"ssid": "", "password": "", "mac": "", "server_ip": "10.0.100.40:5000"})
+        
+@app.route('/static/<path:filename>')
+def custom_static(filename):
+    return send_from_directory(os.path.join(BASE_DIR, 'static'), filename, as_attachment=True)
+
+# --- SOLAR MONITORING BACKGROUND DAEMON ---
+SOLAR_CSV_FILE = os.path.join(BASE_DIR, 'solar/solar_data.csv')
+solar_live_data = {} 
+last_solar_successful_time = time.time()
+solar_history_cache = deque(maxlen=288)  # Keep 24-hr points in RAM (288 * 5m = 24h)
+
+# Pre-populate RAM cache from disk once on startup & auto-repair missing headers
+if os.path.exists(SOLAR_CSV_FILE):
+    try:
+        with open(SOLAR_CSV_FILE, 'r') as f:
+            lines = [line.replace('\x00', '').strip() for line in f if line.replace('\x00', '').strip()]
+        
+        if lines:
+            header_cols = [c.strip() for c in lines[0].split(',')]
+            # If the CSV on disk still has the old 9-column header, rewrite the header line
+            if 'Inv Temp (C)' not in header_cols or 'BMS Temp (C)' not in header_cols:
+                correct_header = 'Time,PV Power (W),Battery SOC (%),Battery Power (W),Grid Power (W),Load Power (W),Daily Gen (kWh),Daily Import (kWh),Daily Consumed (kWh),Inv Temp (C),BMS Temp (C)'
+                lines[0] = correct_header
+                with open(SOLAR_CSV_FILE, 'w') as f:
+                    f.write('\n'.join(lines) + '\n')
+
+            reader = csv.DictReader(lines)
+            for row in list(reader)[-288:]:
+                # Catch any values dumped into None due to past misaligned headers
+                if None in row and row[None]:
+                    extra = row[None]
+                    if len(extra) >= 2:
+                        row['Inv Temp (C)'] = extra[0]
+                        row['BMS Temp (C)'] = extra[1]
+                    elif len(extra) == 1:
+                        row['Inv Temp (C)'] = extra[0]
+                solar_history_cache.append(row)
+    except Exception as e:
+        logger.error(f"[SOLAR CACHE INIT] Error: {e}")
+
+def solar_watchdog_thread():
+    """Restarts flask service if GoodWe/SEMS polling hangs/freezes for over 20 minutes"""
+    global last_solar_successful_time
+    while True:
+        time.sleep(60)
+        if SOLAR_POLLING_ACTIVE:
+            if time.time() - last_solar_successful_time > 1200:  # 20 minutes freeze threshold
+                logger.error("[WATCHDOG] Solar polling frozen. Triggering service auto-restart...")
+                os._exit(1)
+                break
+
+Thread(target=solar_watchdog_thread, daemon=True).start() 
+
+def clean_pf_val(val):
+    """Helper to extract numbers from strings like '2187.9(W)'"""
+    if isinstance(val, str) and '(W)' in val:
+        try: return float(val.replace('(W)', '').strip())
+        except: return 0.0
+    return float(val) if val else 0.0
+
+
+def solar_polling_thread():
+    global SOLAR_POLLING_ACTIVE, solar_live_data, alert_config, current_cpu_temp
+    
+    system_id = os.environ.get("SEMS_SYSTEM_ID")
+    account = os.environ.get("SEMS_ACCOUNT")
+    password = os.environ.get("SEMS_PASSWORD")
+
+    BATTERY_CAPACITY_WH = 32000.0  
+    discharge_history = deque(maxlen=6)
+    charge_history = deque(maxlen=6)
+
+    # --- STATE VARIABLES ---
+    is_overload_notified = False
+    peak_sun_notified = False
+    sunset_notified = False
+    pi_temp_notified = False
+    last_notified_soc = 0
+    last_discharge_alert_time = 0
+    is_first_run = True
+
+    # --- THERMAL EDGE-TRIGGER FLAGS (WITH HYSTERESIS) ---
+    inv_warn_fired = False
+    inv_crit_fired = False
+    bms_warn_fired = False
+    bms_crit_fired = False
+
+    while True:
+        if not SOLAR_POLLING_ACTIVE:
+            print("[SOLAR] Thread is paused. Waiting...")
+            time.sleep(60)
+            continue
+
+        try:
+            sems_client = DirectSEMS(system_id=system_id, account=account, password=password)
+            station_data = sems_client.get_station_data()
+
+            if not station_data or not station_data.get('inverter'):
+                print("[SOLAR] Failed to pull valid data from SEMS, retrying in 60s...")
+                time.sleep(60)
+                continue
+
+            inv_obj = station_data['inverter'][0]
+            inv_data = inv_obj.get('d', {})
+            inv_full = inv_obj.get('invert_full', {})
+            pf = station_data.get('powerflow', {})
+
+            # Primary Power Values
+            pv_w = clean_pf_val(pf.get('pv', '0'))
+            batt_w = clean_pf_val(pf.get('bettery', pf.get('battery', '0')))
+            grid_w = clean_pf_val(pf.get('grid', '0'))
+            load_w = clean_pf_val(pf.get('load', '0'))
+            soc_perc = float(pf.get('soc', inv_data.get('soc', '0%').replace('%', '') or 0))
+
+            # Sign convention: batteryStatus == -1 means discharging (flowing out of battery)
+            if pf.get('betteryStatus', 0) == -1:
+                batt_w = -abs(batt_w)
+            elif pf.get('betteryStatus', 0) == 1 and batt_w < 0:
+                batt_w = abs(batt_w)
+
+            # --- EXTRACT EXPANDED INVERTER & BATTERY PARAMETERS ---
+            output_v = float(inv_data.get('vac1', 0.0))
+            output_c = float(str(inv_data.get('output_current', '')).replace('A', '').strip() or 0.0)
+            output_freq = float(inv_data.get('fac1', 60.0))
+            inv_temp = float(inv_obj.get('tempperature') or inv_data.get('innerTemp', 0.0) or 0.0)
+            pv1_v = float(inv_data.get('vpv1', 0.0))
+            pv1_c = float(inv_data.get('ipv1', 0.0))
+            pv2_v = float(inv_data.get('vpv2', 0.0))
+            pv2_c = float(inv_data.get('ipv2', 0.0))
+            batt_v = float(inv_data.get('vbatt', 0.0))
+            batt_c = float(inv_data.get('ibatt', 0.0))
+            output_c = float(str(inv_data.get('output_current', '')).replace('A', '').strip() or 0.0)
+            output_freq = float(inv_data.get('fac1', 0.0))
+            inv_temp = float(inv_obj.get('tempperature') or inv_data.get('innerTemp', 0.0) or 0.0)
+
+            # BMS battery detailed metrics
+            batt_detail_list = inv_full.get('more_batterys', [])
+            bms_temp = float(batt_detail_list[0].get('bms_temperature', 0.0)) if batt_detail_list else 0.0
+            soh_str = str(inv_data.get('soh', '100%'))
+            backup_pwr = float(inv_full.get('pbackup', 0.0))
+            charge_limit = float(inv_full.get('bms_charge_i_max', 0.0))
+            discharge_limit = float(inv_full.get('bms_discharge_i_max', 225.0))
+
+            def split_dc(string_val):
+                if not string_val or '/' not in str(string_val): return 0.0, 0.0
+                try:
+                    v_part, a_part = string_val.replace('V', '').replace('A', '').split('/')
+                    return float(v_part), float(a_part)
+                except Exception:
+                    return 0.0, 0.0
+
+            if pv1_v == 0.0 and pv1_c == 0.0:
+                pv1_v, pv1_c = split_dc(inv_data.get('dc_input1', '0V/0A'))
+            if pv2_v == 0.0 and pv2_c == 0.0:
+                pv2_v, pv2_c = split_dc(inv_data.get('dc_input2', '0V/0A'))
+
+            def parse_battery_str(string_val):
+                if not string_val or '/' not in str(string_val): return 0.0, 0.0
+                try:
+                    parts = string_val.replace('V', '').replace('A', '').replace('W', '').split('/')
+                    return float(parts[0]), float(parts[1])
+                except Exception:
+                    return 0.0, 0.0
+
+            if batt_v == 0.0 and batt_c == 0.0:
+                batt_v, batt_c = parse_battery_str(inv_data.get('battery', '0V/0A/0W'))
+
+            # --- VOICE NOTIFICATION LOGIC ---
+            if alert_config.get("high_discharge", True):
+                if batt_w < -100 and pv_w > 0:
+                    current_time = time.time()
+                    if current_time - last_discharge_alert_time >= 900:
+                        if not is_first_run:
+                            say(f"Warning. Solar insufficient. Drawing {int(abs(batt_w))} watts from battery.")
+                        last_discharge_alert_time = current_time
+                else:
+                    last_discharge_alert_time = 0
+
+            current_soc_int = int(soc_perc)
+            if alert_config.get("low_soc", True):
+                if current_soc_int <= 25:
+                    if current_soc_int < last_notified_soc:
+                        if not is_first_run: say(f"Battery at {current_soc_int} percent.")
+
+            if alert_config.get("full_charge", True):
+                if current_soc_int == 100 and last_notified_soc < 100:
+                    if not is_first_run: say("Solar Battery fully charged.")
+
+            last_notified_soc = current_soc_int
+
+            if alert_config.get("overload_warning", True):
+                if load_w > 7000:
+                    if not is_overload_notified:
+                        if not is_first_run: say(f"Warning. System load is very high at {int(load_w)} watts.")
+                        is_overload_notified = True
+                else:
+                    is_overload_notified = False
+
+            if alert_config.get("peak_sun", True):
+                if pv_w > 5000 and not peak_sun_notified:
+                    if not is_first_run: say(f"Solar production is high. Currently harvesting {round(pv_w/1000, 1)} kilowatts.")
+                    peak_sun_notified = True
+                elif pv_w < 4000:
+                    peak_sun_notified = False
+
+            now_hour = datetime.now().hour
+            if alert_config.get("sunset_alert", True):
+                if now_hour >= 16 and pv_w < 15:
+                    if not sunset_notified:
+                        if not is_first_run: say("Solar production has ended for the day.")
+                        sunset_notified = True
+                elif now_hour < 12 and pv_w > 50:
+                    sunset_notified = False
+
+            if alert_config.get("pi_thermal", True) and current_cpu_temp:
+                if current_cpu_temp > 75:
+                    if not pi_temp_notified:
+                        if not is_first_run: say(f"Alert. Orange Pi temperature is high at {int(current_cpu_temp)} degrees.")
+                        pi_temp_notified = True
+                else:
+                    pi_temp_notified = False
+
+            # --- INVERTER CORE TEMPERATURE ESCALATION ---
+            if inv_temp > 0.0 and not is_first_run:
+                # Level 2: Critical (>= 65°C)
+                if inv_temp >= 65.0:
+                    if not inv_crit_fired:
+                        inv_crit_fired = True
+                        inv_warn_fired = True  # Suppress lower tier
+                        send_pushover_notification(
+                            "🚨 CRITICAL: Inverter Overheat",
+                            f"Inverter Core Temperature reached {inv_temp:.1f}°C!",
+                            priority=1,
+                            sound="siren"
+                        )
+                        say(f"Warning! Inverter temperature is critical at {int(inv_temp)} degrees!")
+                # Level 1: Warning (>= 55°C)
+                elif inv_temp >= 55.0:
+                    if not inv_warn_fired and not inv_crit_fired:
+                        inv_warn_fired = True
+                        send_pushover_notification(
+                            "⚠️ Inverter High Temp Warning",
+                            f"Inverter Core Temperature reached {inv_temp:.1f}°C.",
+                            priority=0,
+                            sound="intermission"
+                        )
+                        say(f"Notice. Inverter temperature is elevated at {int(inv_temp)} degrees.")
+                # Hysteresis Reset
+                if inv_temp <= 62.0:
+                    inv_crit_fired = False
+                if inv_temp <= 52.0:
+                    inv_warn_fired = False
+
+            # --- BMS BATTERY TEMPERATURE ESCALATION ---
+            if bms_temp > 0.0 and not is_first_run:
+                # Level 2: Critical (>= 52°C)
+                if bms_temp >= 52.0:
+                    if not bms_crit_fired:
+                        bms_crit_fired = True
+                        bms_warn_fired = True
+                        send_pushover_notification(
+                            "🚨 CRITICAL: Battery Temp High",
+                            f"BMS Battery Temperature reached {bms_temp:.1f}°C!",
+                            priority=1,
+                            sound="siren"
+                        )
+                        say(f"Warning! Solar battery temperature is critical at {int(bms_temp)} degrees!")
+                # Level 1: Warning (>= 45°C)
+                elif bms_temp >= 45.0:
+                    if not bms_warn_fired and not bms_crit_fired:
+                        bms_warn_fired = True
+                        send_pushover_notification(
+                            "⚠️ Battery High Temp Warning",
+                            f"BMS Battery Temperature reached {bms_temp:.1f}°C.",
+                            priority=0,
+                            sound="intermission"
+                        )
+                        say(f"Notice. Solar battery temperature is elevated at {int(bms_temp)} degrees.")
+                # Hysteresis Reset
+                if bms_temp <= 49.0:
+                    bms_crit_fired = False
+                if bms_temp <= 42.0:
+                    bms_warn_fired = False
+
+            is_first_run = False
+
+            # --- REFINED CHARGE/DISCHARGE ESTIMATIONS ---
+            time_left_str = "N/A"
+            target_time_str = "N/A"
+            estimate_label = ""
+            show_estimate = False
+
+            # 1. Discharging Case (drain down to 20% safety threshold)
+            if batt_w < -15 and soc_perc > 21:
+                show_estimate = True
+                charge_history.clear()
+                discharge_history.append(abs(batt_w))
+                avg_discharge = sum(discharge_history) / len(discharge_history)
+                wh_remaining = ((soc_perc - 21) / 100.0) * BATTERY_CAPACITY_WH
+
+                if avg_discharge > 30:
+                    hours_left = wh_remaining / avg_discharge
+                    if hours_left < 48:
+                        target_date = datetime.now() + timedelta(hours=hours_left)
+                        hrs = int(hours_left)
+                        mins = int((hours_left - hrs) * 60)
+                        time_left_str = f"{hrs}h {mins}m"
+                        target_time_str = target_date.strftime('%b %d, %I:%M %p')
+                    else:
+                        time_left_str = "> 48h"
+                        target_time_str = "Minimal drain"
+                else:
+                    time_left_str = "> 48h"
+                    target_time_str = "Minimal drain"
+                estimate_label = "until 21%"
+
+            # 2. Charging Case (fill up to 100%)
+            elif batt_w > 15 and soc_perc < 100:
+                show_estimate = True
+                discharge_history.clear()
+                charge_history.append(batt_w)
+                avg_charge = sum(charge_history) / len(charge_history)
+                wh_to_fill = ((100 - soc_perc) / 100.0) * BATTERY_CAPACITY_WH
+
+                if avg_charge > 30:
+                    hours_left = wh_to_fill / avg_charge
+                    if hours_left < 48:
+                        target_date = datetime.now() + timedelta(hours=hours_left)
+                        hrs = int(hours_left)
+                        mins = int((hours_left - hrs) * 60)
+                        time_left_str = f"{hrs}h {mins}m"
+                        target_time_str = target_date.strftime('%b %d, %I:%M %p')
+                    else:
+                        time_left_str = "> 48h"
+                        target_time_str = "Slow top-off"
+                else:
+                    time_left_str = "> 48h"
+                    target_time_str = "Slow top-off"
+                estimate_label = "until 100%"
+
+            # 3. Full Battery Idle Case
+            elif soc_perc >= 100 and abs(batt_w) <= 15:
+                show_estimate = True
+                discharge_history.clear()
+                charge_history.clear()
+                time_left_str = "Fully Charged"
+                target_time_str = "Floating / Standby"
+                estimate_label = "at 100%"
+
+            else:
+                discharge_history.clear()
+                charge_history.clear()
+
+            last_solar_successful_time = time.time()
+            solar_live_data = {
+                "pv": pv_w, "load": load_w, "grid": grid_w, "battery_w": batt_w, "soc": soc_perc,
+                "status": inv_data.get('warning', 'Normal'), "grid_v": inv_data.get('vac1', 0),
+                "daily_gen": inv_data.get('eDay', 0), "time_left": time_left_str, "target_time": target_time_str,
+                "estimate_label": estimate_label, "show_estimate": show_estimate,
+                "last_updated": datetime.now().strftime('%b %d, %I:%M %p'),
+                "work_mode": inv_data.get('work_mode', 'Normal'),
+                "output_v": output_v,
+                "output_c": output_c,
+                "output_freq": output_freq,
+                "pv1_v": pv1_v,
+                "pv1_c": pv1_c,
+                "pv2_v": pv2_v,
+                "pv2_c": pv2_c,
+                "batt_v": batt_v,
+                "batt_c": batt_c,
+                "inv_temp": inv_temp,
+                "bms_temp": bms_temp,
+                "soh": soh_str,
+                "backup_power": backup_pwr,
+                "bms_charge_limit": charge_limit,
+                "bms_discharge_limit": discharge_limit
+            }
+
+            now_ts = datetime.now().strftime('%Y-%m-%d %H:%M')
+            e_day = inv_data.get('eDay', 0)
+            e_buyd = inv_data.get('ebuyd', 0)
+            e_use = inv_data.get('euseDay', 0)
+
+            # 1. Update in-memory deque (instant read cache)
+            solar_history_cache.append({
+                'Time': now_ts,
+                'PV Power (W)': str(pv_w),
+                'Battery SOC (%)': str(soc_perc),
+                'Battery Power (W)': str(batt_w),
+                'Grid Power (W)': str(grid_w),
+                'Load Power (W)': str(load_w),
+                'Daily Gen (kWh)': str(e_day),
+                'Daily Import (kWh)': str(e_buyd),
+                'Daily Consumed (kWh)': str(e_use),
+                'Inv Temp (C)': str(inv_temp),
+                'BMS Temp (C)': str(bms_temp)
+            })
+
+            # 2. Buffer in RAM and flush to SD card every 12 hours
+            if not hasattr(poll_solar_data, "pending_rows"):
+                poll_solar_data.pending_rows = []
+                poll_solar_data.last_flush = time.time()
+            poll_solar_data.pending_rows.append([now_ts, pv_w, soc_perc, batt_w, grid_w, load_w, e_day, e_buyd, e_use, inv_temp, bms_temp])
+            if time.time() - poll_solar_data.last_flush >= 172800:
+                poll_solar_data.last_flush = time.time()
+                file_exists = os.path.isfile(SOLAR_CSV_FILE)
+                with open(SOLAR_CSV_FILE, mode='a', newline='') as file:
+                    writer = csv.writer(file)
+                    if not file_exists:
+                        writer.writerow(['Time', 'PV Power (W)', 'Battery SOC (%)', 'Battery Power (W)', 'Grid Power (W)', 'Load Power (W)', 'Daily Gen (kWh)', 'Daily Import (kWh)', 'Daily Consumed (kWh)', 'Inv Temp (C)', 'BMS Temp (C)'])
+                    writer.writerows(poll_solar_data.pending_rows)
+                poll_solar_data.pending_rows.clear()
+
+        except Exception as e:
+            print(f"[SOLAR] Polling runtime failed: {e}")
+
+        time.sleep(300)
+
+# Start the Solar Thread
+Thread(target=solar_polling_thread, daemon=True).start()
+
+@app.route('/api/toggle_solar', methods=['POST'])
+def toggle_solar():
+    global SOLAR_POLLING_ACTIVE
+    SOLAR_POLLING_ACTIVE = not SOLAR_POLLING_ACTIVE
+    return {"status": "success", "message": f"Solar polling is now {'ACTIVE' if SOLAR_POLLING_ACTIVE else 'PAUSED'}"}
+
+@app.route('/solar/live', methods=['GET'])
+def get_solar_live_data():
+    return jsonify(solar_live_data)
+
+@app.route('/solar/graph_data', methods=['GET'])
+def get_solar_graph_data():
+    sanitized = []
+    for item in list(solar_history_cache):
+        try:
+            row = dict(item)
+            # Catch extra fields if any row still has misaligned columns
+            if None in row and row[None]:
+                extra = row[None]
+                if len(extra) >= 2:
+                    row['Inv Temp (C)'] = extra[0]
+                    row['BMS Temp (C)'] = extra[1]
+                elif len(extra) == 1:
+                    row['Inv Temp (C)'] = extra[0]
+
+            def safe_f(key):
+                val = row.get(key)
+                if val in [None, "", "None"]:
+                    return 0.0
+                try:
+                    return float(val)
+                except (ValueError, TypeError):
+                    return 0.0
+
+            def safe_opt(key):
+                val = row.get(key)
+                if val in [None, "", "None"]:
+                    return None
+                try:
+                    res = float(val)
+                    return res if res > 0.0 else None
+                except (ValueError, TypeError):
+                    return None
+
+            sanitized.append({
+                "Time": str(row.get("Time") or row.get("time") or ""),
+                "PV Power (W)": safe_f("PV Power (W)"),
+                "Battery SOC (%)": safe_f("Battery SOC (%)"),
+                "Battery Power (W)": safe_f("Battery Power (W)"),
+                "Grid Power (W)": safe_f("Grid Power (W)"),
+                "Load Power (W)": safe_f("Load Power (W)"),
+                "Daily Gen (kWh)": safe_f("Daily Gen (kWh)"),
+                "Daily Import (kWh)": safe_f("Daily Import (kWh)"),
+                "Daily Consumed (kWh)": safe_f("Daily Consumed (kWh)"),
+                "Inv Temp (C)": safe_opt("Inv Temp (C)"),
+                "BMS Temp (C)": safe_opt("BMS Temp (C)")
+            })
+        except Exception as parse_e:
+            logger.error(f"[SOLAR GRAPH DATA] Row parse error: {parse_e}")
+            continue
+    return jsonify(sanitized)
+
+# ==============================================================================
+# 8. LIVE TELEMETRY SWITCH OVERLAYS (CCTV Map Actions)
+# ==============================================================================
+
+CCTV_MAP_FILE = os.path.join(BASE_DIR, 'tuya/cctv_tuya_mappings.json')
+
+def load_cctv_mappings():
+    if os.path.exists(CCTV_MAP_FILE):
+        try:
+            with open(CCTV_MAP_FILE, 'r') as f: return json.load(f)
+        except: return {}
+    return {}
+
+def save_cctv_mappings(mappings):
+    try:
+        with open(CCTV_MAP_FILE, 'w') as f: json.dump(mappings, f, indent=4)
+        return True
+    except: return False
+
+def execute_trickle_pulse(device_id, dp):
+    try:
+        with open(DEVICES_FILE, 'r') as f: devices = json.load(f)
+        device = next((d for d in devices if d['id'] == device_id), None)
+        if not device or 'ip' not in device or 'key' not in device: return
+        dev = tinytuya.OutletDevice(device_id, device['ip'], device['key'])
+        dev.set_version(float(device.get('version', 3.3)))
+        dev.set_status(True, dp)
+        time.sleep(1.0)
+        dev.set_status(False, dp)
+    except Exception as e: logger.error(f"[CCTV-TUYA] Trickle pulse exception: {e}")
+
+
+@app.route('/cctv/<path:subpath>', methods=['GET', 'HEAD', 'OPTIONS'])
+def proxy_cctv_mediamtx(subpath):
+    import requests
+    from flask import Response
+    target_url = f"http://10.0.100.5:8888/{subpath}"
+    try:
+        upstream = requests.request(
+            method=request.method,
+            url=target_url,
+            params=request.args,
+            headers={k: v for k, v in request.headers if k.lower() not in ('host', 'connection')},
+            cookies=request.cookies,
+            stream=True,
+            allow_redirects=False,
+            timeout=10
+        )
+        excluded = {'content-encoding', 'content-length', 'transfer-encoding', 'connection'}
+        headers = [(k, ('/cctv' + v if k.lower() == 'location' and v.startswith('/') and not v.startswith('/cctv/') else v)) for k, v in upstream.raw.headers.items() if k.lower() not in excluded]
+        return Response(upstream.iter_content(chunk_size=8192), status=upstream.status_code, headers=headers)
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 502
+
+@app.route('/api/cctv_tuya/config', methods=['GET', 'POST'])
+def handle_cctv_tuya_config():
+    if request.method == 'POST':
+        if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Admin authorization required'}), 403
+        if save_cctv_mappings(request.get_json(silent=True) or {}): return jsonify({'status': 'success', 'message': 'Mappings saved.'})
+        return jsonify({'status': 'error', 'message': 'Failed write operation.'}), 500
+    
+    mappings, camera_list = load_cctv_mappings(), []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.5)
+            if sock.connect_ex(('10.0.100.5', 8888)) == 0:
+                camera_list = ['cam_49', 'cam_54', 'cam_79', 'cam_91']
+    except Exception as e: logger.error(f"[CCTV-TUYA] Streams load exception: {e}")
+    return jsonify({"mappings": mappings, "discovered_cameras": camera_list})
+
+@app.route('/api/cctv_tuya/action', methods=['POST'])
+def handle_cctv_tuya_action():
+    if session.get('user_role') not in ['admin', 'member']: return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    data = request.get_json(silent=True) or {}
+    camera_id, action = data.get('camera_id'), data.get('action')
+    mappings = load_cctv_mappings()
+    device_info = mappings.get(camera_id)
+    if not device_info: return jsonify({'status': 'error', 'message': 'No hardware Switch assigned.'}), 404
+    dev_id, dp = device_info.get('device_id'), int(device_info.get('dp', 1))
+    try:
+        with open(DEVICES_FILE, 'r') as f: devices = json.load(f)
+        device = next((d for d in devices if d['id'] == dev_id), None)
+        if not device: return jsonify({'status': 'error', 'message': 'Credentials missing inside registry'}), 404
+        if action == 'trickle':
+            threading.Thread(target=execute_trickle_pulse, args=(dev_id, dp), daemon=True).start()
+            return jsonify({'status': 'success', 'message': 'Pulse command broadcasted.'})
+        dev = tinytuya.OutletDevice(dev_id, device['ip'], device['key'])
+        dev.set_version(float(device.get('version', 3.3)))
+        dev.set_status((action == 'on'), dp)
+        return jsonify({'status': 'success', 'message': f'Switch toggled {action.upper()}'})
+    except Exception as e: return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/speak', methods=['POST'])
+def manual_speak():
+    text = (request.get_json(silent=True) or {}).get('text', '').strip()
+    if text:
+        say(text, use_tts_volume=True)
+        return jsonify({"status": "success", "message": "Speaking..."}), 200
+    return jsonify({"status": "error", "message": "No text provided"}), 400
+
+# ==============================================================================
+# 9. POWER MONITORING GLOBALS
+# ==============================================================================
+
+POWER_LOG_FILE = os.path.join(BASE_DIR, 'tuya/power_history.json')
+POWER_MAX_LOG_LINES = 1440
+ENABLE_CLOUD_API = False
+power_state = {
+    "total_w": 0.0,
+    "meters": {}, 
+    "thread_running": False
+}
+
+def scan_for_power_meters():
+    try:
+        with open(DEVICES_FILE, 'r') as f:
+            devices = json.load(f)
+        
+        found_meters = {}
+        for d in devices:
+            if not d.get('ip') or not d.get('key'): continue
+            
+            mapping = d.get('mapping', {})
+            status_list = d.get('status', [])
+            
+            power_codes = ['cur_power', 'power', 'add_ele', 'phase_a', 'cur_current', 'cur_voltage', 'forward_energy_total']
+            has_power_mapping = any(v.get('code') in power_codes for k, v in mapping.items())
+            has_power_status = any(s.get('code') in power_codes for s in status_list)
+            
+            if has_power_mapping or has_power_status:
+                found_meters[d['id']] = {
+                    "name": d.get('name', 'Unknown Plug'),
+                    "ip": d.get('ip'),
+                    "key": d.get('key'),
+                    "version": d.get('version', 3.3),
+                    "category": d.get('category', ''),
+                    "w": 0.0, "v": 0.0, "c": 0.0,
+                    "online": False
+                }
+        
+        power_state["meters"] = found_meters
+        return len(found_meters)
+    except Exception as e:
+        print(f"Error scanning meters: {e}")
+        return 0
+
+def power_polling_thread():
+    global power_state
+    if power_state.get("thread_running"): return
+    power_state["thread_running"] = True
+    
+    scan_for_power_meters()
+    last_log_time = 0
+    last_cloud_poll = 0
+    
+    cloud = None
+    if ENABLE_CLOUD_API:
+        try:
+            cloud = tinytuya.Cloud(
+                apiRegion="us", 
+                apiKey=os.environ.get("TUYA_API_KEY"), 
+                apiSecret=os.environ.get("TUYA_API_SECRET")
+            )
+        except Exception as e:
+            print(f"[POWER] Cloud init failed: {e}", flush=True)
+
+    while True:
+        current_total = 0.0
+        now = time.time()
+        
+        poll_cloud = (now - last_cloud_poll >= 60)
+        if poll_cloud: last_cloud_poll = now
+        
+        for dev_id, meter in power_state["meters"].items():
+            force_cloud = meter.get('use_cloud', False) or meter.get('name') == 'Bedroom WiFi Breaker'
+            
+            try:
+                if ENABLE_CLOUD_API and force_cloud and cloud:
+                    if poll_cloud:
+                        status = cloud.getstatus(dev_id)
+                        if status and 'result' in status:
+                            meter["online"] = True
+                            dps = {item['code']: item['value'] for item in status['result']}
+                            
+                            if 'phase_a' in dps and isinstance(dps['phase_a'], str):
+                                raw = base64.b64decode(dps['phase_a'] + "===")
+                                if len(raw) >= 8:
+                                    meter["v"] = int.from_bytes(raw[0:2], 'big') / 10.0
+                                    meter["c"] = int.from_bytes(raw[2:5], 'big') / 1000.0
+                                    meter["w"] = float(int.from_bytes(raw[5:8], 'big'))
+                                    
+                            elif 'cur_power' in dps:
+                                meter["w"] = float(dps['cur_power']) / 10.0
+                                meter["v"] = float(dps.get('cur_voltage', 0)) / 10.0
+                                meter["c"] = float(dps.get('cur_current', 0)) / 1000.0
+                    
+                    current_total += meter.get("w", 0.0)
+                    continue 
+
+                payload = None
+                is_breaker = meter.get('category') == 'dlq' or 'Breaker' in meter.get('name', '')
+                known_v = meter.get("version")
+                versions_to_try = [float(known_v)] if known_v else [3.4, 3.3, 3.5, 3.1]
+                
+                for v in versions_to_try:
+                    try:
+                        dev = tinytuya.OutletDevice(dev_id, meter["ip"], meter["key"])
+                        dev.set_version(v)
+                        dev.set_socketTimeout(1)
+                        if is_breaker:
+                            dev.updatedps([6])
+                        status = dev.status()
+                        if status and 'dps' in status:
+                            payload = status
+                            meter["version"] = v
+                            break
+                    except Exception:
+                        break
+                
+                if payload and 'dps' in payload:
+                    meter["online"] = True
+                    dps = {str(k): v for k, v in payload['dps'].items()}
+                    
+                    if '6' in dps and isinstance(dps['6'], str) and len(dps['6']) > 5:
+                        try:
+                            raw = base64.b64decode(dps['6'] + "===")
+                            if len(raw) >= 8:
+                                meter["v"] = int.from_bytes(raw[0:2], 'big') / 10.0
+                                meter["c"] = int.from_bytes(raw[2:5], 'big') / 1000.0
+                                meter["w"] = float(int.from_bytes(raw[5:8], 'big'))
+                        except: pass
+                    else:
+                        def get_num(keys, div):
+                            for k in keys:
+                                if dps.get(k) is not None: return float(dps[k]) / div
+                            return None
+                        
+                        w = get_num(['19', '103', '5'], 10.0)
+                        v = get_num(['20', '101', '6'], 10.0)
+                        c = get_num(['18', '102', '4'], 1000.0)
+                        
+                        if w is not None: meter["w"] = w
+                        if v is not None: meter["v"] = v
+                        if c is not None: meter["c"] = c
+
+                    current_total += meter.get("w", 0.0)
+                else:
+                    meter["online"] = False
+
+            except Exception as e:
+                logger.error(f"[POWER] Meter polling error for device {dev_id}: {e}")
+                meter["online"] = False
+
+        power_state["total_w"] = round(current_total, 1)
+        
+        if time.time() - last_log_time >= 60:
+            last_log_time = time.time()
+            ts = datetime.now().strftime("%H:%M")
+            entry = {
+                "t": ts, 
+                "total": power_state["total_w"], 
+                "meters": {did: m["w"] for did, m in power_state["meters"].items()}
+            }
+            
+            # Keep array in RAM
+            if not hasattr(power_polling_thread, "ram_history"):
+                try:
+                    if os.path.exists(POWER_LOG_FILE) and os.path.getsize(POWER_LOG_FILE) > 0:
+                        with open(POWER_LOG_FILE, 'r') as f:
+                            power_polling_thread.ram_history = json.load(f)
+                    else:
+                        power_polling_thread.ram_history = []
+                except Exception:
+                    power_polling_thread.ram_history = []
+            
+            try:
+                power_polling_thread.ram_history.append(entry)
+                if len(power_polling_thread.ram_history) > 1440:
+                    power_polling_thread.ram_history = power_polling_thread.ram_history[-1440:]
+                    
+                if not hasattr(power_polling_thread, "last_disk_flush"):
+                    power_polling_thread.last_disk_flush = time.time()
+                    
+                if time.time() - power_polling_thread.last_disk_flush >= 172800:
+                    power_polling_thread.last_disk_flush = time.time()
+                    os.makedirs(os.path.dirname(POWER_LOG_FILE), exist_ok=True)
+                    with open(POWER_LOG_FILE, 'w') as f:
+                        json.dump(power_polling_thread.ram_history, f)
+            except Exception as hist_err:
+                logger.error(f"[POWER] History logging error: {hist_err}")
+            
+        time.sleep(10)
+
+Thread(target=power_polling_thread, daemon=True).start()
+
+# --- POWER HTTP ROUTES ---
+@app.route('/power/live', methods=['GET'])
+def power_live():
+    return jsonify(power_state)
+
+@app.route('/power/rescan', methods=['POST'])
+def power_rescan():
+    count = scan_for_power_meters()
+    return jsonify({"status": "success", "message": f"Found {count} power meters."})
+
+@app.route('/power/graph', methods=['GET'])
+def power_graph():
+    if hasattr(power_polling_thread, "ram_history") and power_polling_thread.ram_history:
+        return jsonify(power_polling_thread.ram_history)
+    if not os.path.exists(POWER_LOG_FILE): return jsonify([])
+    try:
+        with open(POWER_LOG_FILE, 'r') as f:
+            return jsonify(json.load(f))
+    except Exception:
+        return jsonify([])
+
+# ==============================================================================
+# 10. OTHERS
+# ==============================================================================
+
+ISP_FILE = os.path.join(BASE_DIR, 'config/isp_status.json')
+
+if not os.path.exists(ISP_FILE):
+    with open(ISP_FILE, 'w') as f:
+        json.dump({"PLDT": "offline", "DITO": "offline", "Converge": "offline"}, f)
+
+@app.route('/api/isp_status', methods=['GET'])
+def update_isp():
+    global alert_config
+    active_isp = request.args.get('active')
+    isp = request.args.get('isp')
+    status = request.args.get('status')
+
+    try:
+        with open(ISP_FILE, 'r') as f:
+            current_status = json.load(f)
+    except Exception:
+        current_status = {"PLDT": "offline", "DITO": "offline", "Converge": "offline"}
+
+    def get_primary(st):
+        if st.get("PLDT") == "online": return "PLDT"
+        if st.get("Converge") == "online": return "Converge"
+        if st.get("DITO") == "online": return "DITO"
+        return None
+
+    old_primary = get_primary(current_status)
+
+    if active_isp:
+        if active_isp.lower() == "none":
+            for k in ["PLDT", "DITO", "Converge"]:
+                current_status[k] = "offline"
+            target_isp = old_primary or "Internet"
+            action_status = "offline"
+        else:
+            valid_isps = {"pldt": "PLDT", "dito": "DITO", "converge": "Converge"}
+            matched_key = valid_isps.get(active_isp.lower())
+            if not matched_key:
+                return jsonify({"status": "error", "message": f"Unknown ISP: {active_isp}"}), 400
+            for k in ["PLDT", "DITO", "Converge"]:
+                current_status[k] = "online" if k == matched_key else "offline"
+            target_isp = matched_key
+            action_status = "online"
+
+    elif isp and status:
+        current_status[isp] = status
+        target_isp = isp
+        action_status = status
+    else:
+        return jsonify({"status": "error", "message": "Missing parameters"}), 400
+
+    with open(ISP_FILE, 'w') as f:
+        json.dump(current_status, f)
+
+    new_primary = get_primary(current_status)
+
+    if alert_config.get("isp_failover", True):
+        if old_primary != new_primary and new_primary is not None:
+            if new_primary == "DITO":
+                say("PLDT down, DITO is up. Speed is limited.")
+            elif new_primary == "Converge":
+                say("PLDT down, Converge is up. Speed is limited.")
+            elif new_primary == "PLDT":
+                say("PLDT restored. Full speed restored.")
+        elif new_primary is None and old_primary is not None:
+            say("All internet connections are offline.")
+
+    return jsonify({"status": "success", "active": new_primary, "data": current_status})
+
+@app.route('/api/get_isp_status', methods=['GET'])
+def get_isp():
+    try:
+        with open(ISP_FILE, 'r') as f:
+            current_status = json.load(f)
+        return jsonify({"status": "success", "data": current_status})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+        
+# ==============================================================================
+# BUNDLED TELEMETRY GLANCE ENDPOINT (Consolidates Member & Live Telemetry)
+# ==============================================================================
+@app.route('/api/glance', methods=['GET'])
+def get_dashboard_glance():
+    # 1. ISP Status
+    try:
+        with open(ISP_FILE, 'r') as f:
+            isp_data = json.load(f)
+    except Exception:
+        isp_data = {"PLDT": "offline", "DITO": "offline", "Converge": "offline"}
+
+    # 2. DITO Telemetry
+    dito_payload = {}
+    try:
+        dito_resp = get_dito_telemetry()
+        dito_payload = dito_resp.get_json() or {}
+    except Exception as e:
+        logger.error(f"[GLANCE DITO] Error: {e}")
+
+    # 3. PLDT Netwatch ICMP
+    icmp_payload = {}
+    try:
+        icmp_resp = get_pldt_icmp()
+        icmp_payload = icmp_resp.get_json() or {}
+    except Exception as e:
+        logger.error(f"[GLANCE ICMP] Error: {e}")
+
+    return jsonify({
+        "status": "success",
+        "solar": solar_live_data,
+        "isp": isp_data,
+        "dito": dito_payload,
+        "icmp": icmp_payload
+    })
+        
+# ==============================================================================
+# 11. DITO TELEMETRY & PERSISTENT ROLLING DATA ENGINE
+# ==============================================================================
+
+DITO_DATA_DIR = os.path.join(BASE_DIR, "data/dito")
+DITO_SETTINGS_FILE = os.path.join(BASE_DIR, "config/dito_settings.json")
+os.makedirs(DITO_DATA_DIR, exist_ok=True)
+
+dito_lock = threading.Lock()
+dito_session_baseline_bytes = None
+dito_last_hw_bytes = None
+
+def load_dito_settings():
+    if os.path.exists(DITO_SETTINGS_FILE):
+        try:
+            with open(DITO_SETTINGS_FILE, 'r') as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {
+        "allocation_mb": 10240.0,
+        "start_date": "2026-09-01",
+        "start_hour": 0
+    }
+
+def save_dito_settings(cfg):
+    try:
+        with open(DITO_SETTINGS_FILE, 'w') as f:
+            json.dump(cfg, f, indent=4)
+        return True
+    except Exception as e:
+        logger.error(f"[DITO SETTINGS] Save error: {e}")
+        return False
+
+def get_dito_yearly_file(year=None):
+    if not year:
+        year = datetime.now().year
+    return os.path.join(DITO_DATA_DIR, f"dito_usage_{year}.json")
+
+def load_dito_history(year=None):
+    filepath = get_dito_yearly_file(year)
+    if os.path.exists(filepath):
+        try:
+            with open(filepath, 'r') as f:
+                return json.load(f)
+        except Exception:
+            return []
+    return []
+
+def append_dito_hourly_delta(delta_bytes):
+    if delta_bytes <= 0:
+        return
+    now = datetime.now()
+    filepath = get_dito_yearly_file(now.year)
+    history = load_dito_history(now.year)
+    
+    current_hour_str = now.strftime("%Y-%m-%d %H:00")
+    delta_mb = round(delta_bytes / (1024 * 1024), 2)
+    
+    if history and history[-1].get("hour") == current_hour_str:
+        history[-1]["mb"] = round(history[-1].get("mb", 0.0) + delta_mb, 2)
+    else:
+        history.append({
+            "hour": current_hour_str,
+            "mb": delta_mb
+        })
+        
+    try:
+        with open(filepath, 'w') as f:
+            json.dump(history, f, indent=2)
+    except Exception as e:
+        logger.error(f"[DITO LEDGER] Write failed: {e}")
+
+def get_dito_hw_bytes():
+    api = None
+    try:
+        api = get_api("home")
+        all_ifaces = list(api('/interface/print'))
+        
+        target_iface = None
+        for i in all_ifaces:
+            name = str(i.get('name', '')).lower()
+            if 'ether2-isp2-dito' in name or 'dito' in name:
+                target_iface = i
+                break
+                
+        if target_iface:
+            rx = int(target_iface.get('rx-byte') or target_iface.get('rx-bytes') or 0)
+            tx = int(target_iface.get('tx-byte') or target_iface.get('tx-bytes') or 0)
+            
+            if rx == 0 and tx == 0:
+                try:
+                    mon = list(api('/interface/monitor-traffic', interface=target_iface.get('name'), once=True))
+                    if mon:
+                        rx = int(mon[0].get('rx-bits-per-second', 0)) // 8
+                        tx = int(mon[0].get('tx-bits-per-second', 0)) // 8
+                except Exception:
+                    pass
+
+            return rx + tx
+    except Exception as e:
+        logger.error(f"[DITO HW] MikroTik interface query failed: {e}")
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+    return None
+
+def sync_dito_usage_delta():
+    """Calculates hardware delta bytes, handles router reboot rollbacks, and logs to JSON."""
+    global dito_last_hw_bytes
+    with dito_lock:
+        current_hw = get_dito_hw_bytes()
+        if current_hw is None or current_hw <= 0:
+            return 0
+            
+        delta = 0
+        if dito_last_hw_bytes is not None:
+            if current_hw >= dito_last_hw_bytes:
+                delta = current_hw - dito_last_hw_bytes
+            else:
+                # Router reboot detected: counter restarted from 0
+                delta = current_hw
+            if delta > 0:
+                append_dito_hourly_delta(delta)
+        else:
+            # Check existing history. If empty, count the current live counter so far
+            history = load_dito_history(datetime.now().year)
+            if not history:
+                # First ever run: log the active counter as the baseline usage
+                append_dito_hourly_delta(current_hw)
+            dito_last_hw_bytes = current_hw
+            return 0
+                
+        dito_last_hw_bytes = current_hw
+        return delta
+
+def dito_hourly_sync_daemon():
+    while True:
+        try:
+            if os.path.exists(ISP_FILE):
+                with open(ISP_FILE, 'r') as f:
+                    st = json.load(f)
+                if st.get("DITO") == "online":
+                    sync_dito_usage_delta()
+        except Exception as e:
+            logger.error(f"[DITO SYNC DAEMON] Error: {e}")
+        time.sleep(60)
+
+Thread(target=dito_hourly_sync_daemon, daemon=True).start()
+
+@app.route('/api/dito/settings', methods=['GET', 'POST'])
+def handle_dito_settings():
+    if request.method == 'POST':
+        if session.get('user_role') != 'admin':
+            return jsonify({'status': 'error', 'message': 'Admin authorization required'}), 403
+        data = request.get_json(silent=True) or {}
+        cfg = {
+            "allocation_mb": float(data.get("allocation_mb", 10240)),
+            "start_date": str(data.get("start_date", datetime.now().strftime("%Y-%m-%d"))),
+            "start_hour": int(data.get("start_hour", 0))
+        }
+        if save_dito_settings(cfg):
+            return jsonify({"status": "success", "message": "DITO budget updated."})
+        return jsonify({"status": "error", "message": "Failed to save settings."}), 500
+    return jsonify(load_dito_settings())
+
+@app.route('/api/dito/telemetry', methods=['GET'])
+def get_dito_telemetry():
+    cfg = load_dito_settings()
+    now = datetime.now()
+    
+    # Always pull the latest hardware delta on every API call (UI poll or browser refresh)
+    try:
+        sync_dito_usage_delta()
+    except Exception as e:
+        logger.error(f"[DITO TELEMETRY SYNC] Error: {e}")
+
+    start_dt_str = f"{cfg.get('start_date', '2026-01-01')} {int(cfg.get('start_hour', 0)):02d}:00"
+    try:
+        start_dt = datetime.strptime(start_dt_str, "%Y-%m-%d %H:%M")
+    except Exception:
+        start_dt = datetime(now.year, 1, 1, 0, 0)
+
+    # Multi-year history loading
+    history = []
+    if start_dt.year < now.year:
+        for y in range(start_dt.year, now.year + 1):
+            history.extend(load_dito_history(y))
+    else:
+        history = load_dito_history(now.year)
+
+    total_used_since_budget_mb = 0.0
+    today_prefix = now.strftime("%Y-%m-%d")
+    today_used_mb = 0.0
+
+    for item in history:
+        h_str = item.get("hour", "")
+        mb_val = float(item.get("mb", 0.0))
+        try:
+            item_dt = datetime.strptime(h_str, "%Y-%m-%d %H:%M")
+            if item_dt >= start_dt:
+                total_used_since_budget_mb += mb_val
+        except Exception:
+            pass
+
+        if h_str.startswith(today_prefix):
+            today_used_mb += mb_val
+
+    alloc_mb = float(cfg.get("allocation_mb", 0.0))
+    data_left_mb = max(0.0, alloc_mb - total_used_since_budget_mb)
+
+    def format_size(mb):
+        if mb >= 1024:
+            return f"{mb / 1024:.2f} GB"
+        return f"{mb:.1f} MB"
+
+    return jsonify({
+        "status": "success",
+        "data_left": format_size(data_left_mb),
+        "data_left_mb": round(data_left_mb, 1),
+        "today_usage": format_size(today_used_mb),
+        "today_usage_mb": round(today_used_mb, 1),
+        "total_consumed_mb": round(total_used_since_budget_mb, 1),
+        "allocation_formatted": format_size(alloc_mb)
+    })
+
+def dito_reminder_thread():
+    global dito_session_baseline_bytes, dito_last_hw_bytes
+    
+    while True:
+        try:
+            if os.path.exists(ISP_FILE):
+                with open(ISP_FILE, 'r') as f:
+                    st = json.load(f)
+                
+                is_dito_active = (st.get("DITO") == "online" and st.get("PLDT") != "online" and st.get("Converge") != "online")
+                
+                if is_dito_active:
+                    curr_hw = get_dito_hw_bytes()
+                    if curr_hw is not None:
+                        if dito_session_baseline_bytes is None:
+                            dito_session_baseline_bytes = curr_hw
+                            sync_dito_usage_delta()
+                        else:
+                            sync_dito_usage_delta()
+                        
+                        if curr_hw >= dito_session_baseline_bytes:
+                            session_bytes = curr_hw - dito_session_baseline_bytes
+                        else:
+                            session_bytes = curr_hw
+                            
+                        mb = session_bytes / (1024 * 1024)
+                        gb = session_bytes / (1024 * 1024 * 1024)
+                        
+                        today_prefix = datetime.now().strftime("%Y-%m-%d")
+                        history = load_dito_history(datetime.now().year)
+                        today_mb = sum(float(item.get("mb", 0.0)) for item in history if item.get("hour", "").startswith(today_prefix))
+
+                        if mb < 1.0 and today_mb > 1.0:
+                            if today_mb >= 1024:
+                                usage_str = f"Today's total usage is {today_mb/1024:.2f} gigabytes."
+                            else:
+                                usage_str = f"Today's total usage is {int(today_mb)} megabytes."
+                        elif gb >= 1.0:
+                            usage_str = f"Consumed {gb:.2f} gigabytes this session."
+                        else:
+                            usage_str = f"Consumed {int(mb)} megabytes this session."
+                            
+                        say(f"Connection speed is limited. PLDT is down, running DITO. {usage_str}")
+                    else:
+                        say("Connection speed is limited. PLDT is down, running DITO.")
+                        
+                    for _ in range(240):
+                        time.sleep(5)
+                        try:
+                            if os.path.exists(ISP_FILE):
+                                with open(ISP_FILE, 'r') as check_f:
+                                    check_st = json.load(check_f)
+                                if check_st.get("DITO") != "online" or check_st.get("PLDT") == "online" or check_st.get("Converge") == "online":
+                                    break
+                        except Exception:
+                            pass
+                    continue
+                else:
+                    dito_session_baseline_bytes = None
+        except Exception as e:
+            logger.error(f"[DITO REMINDER] Thread error: {e}")
+        time.sleep(10)
+
+@app.route('/api/pldt_icmp', methods=['GET'])
+def get_pldt_icmp():
+    api = None
+    try:
+        api = get_api("home")
+        raw_probes = list(api('/tool/netwatch/print'))
+        
+        p = next((item for item in raw_probes if item.get('host') == '1.1.1.1' or 'PLDT' in item.get('comment', '')), None)
+
+        if p:
+            def clean_ros_time(val):
+                if val is None:
+                    return "-- ms"
+                s = str(val).strip().lower()
+                if not s or s == "none":
+                    return "-- ms"
+                
+                ms = 0.0
+                has_match = False
+                
+                m_sec = re.search(r'(\d+(?:\.\d+)?)\s*s', s)
+                m_ms = re.search(r'(\d+(?:\.\d+)?)\s*ms', s)
+                m_us = re.search(r'(\d+(?:\.\d+)?)\s*us', s)
+                
+                if m_sec and 'ms' not in s[:m_sec.end()]:
+                    ms += float(m_sec.group(1)) * 1000.0
+                    has_match = True
+                if m_ms:
+                    ms += float(m_ms.group(1))
+                    has_match = True
+                if m_us:
+                    ms += float(m_us.group(1)) / 1000.0
+                    has_match = True
+                    
+                if not has_match:
+                    try:
+                        ms = float(re.sub(r'[^\d.]', '', s))
+                    except ValueError:
+                        return s
+                return f"{ms:.1f} ms"
+
+            raw_loss = str(p.get('loss-percent', '0')).replace('%', '').strip()
+            try:
+                loss_val = float(raw_loss)
+                loss_str = f"{loss_val:.0f}%" if loss_val.is_integer() else f"{loss_val:.1f}%"
+            except ValueError:
+                loss_str = "0%"
+
+            return jsonify({
+                "status": "success",
+                "netwatch_status": p.get("status", "unknown"),
+                "rtt_avg": clean_ros_time(p.get("rtt-avg")),
+                "rtt_jitter": clean_ros_time(p.get("rtt-jitter")),
+                "loss_percent": loss_str,
+                "since": str(p.get("since", "N/A"))
+            })
+        return jsonify({"status": "error", "message": "PLDT probe not found"}), 404
+    except Exception as e:
+        logger.error(f"[NETWATCH ICMP] API read error: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+
+# --- MIKROTIK MAIN-HOTSPOT IOT ENROLLMENT ---
+
+IOT_OUI_VENDORS = {
+    "24:0A:C4": "Espressif", "30:AE:A4": "Espressif", "3C:71:BF": "Espressif",
+    "4C:11:AE": "Espressif", "5C:CF:7F": "Espressif", "60:01:94": "Espressif",
+    "68:C6:3A": "Espressif", "84:0D:8E": "Espressif", "84:CC:A8": "Espressif",
+    "84:F3:EB": "Espressif", "94:B9:7E": "Espressif", "A4:CF:12": "Espressif",
+    "AC:67:B2": "Espressif", "B4:E6:2D": "Espressif", "BC:DD:C2": "Espressif",
+    "C4:4F:33": "Espressif", "CC:50:E3": "Espressif", "D8:A0:1D": "Espressif",
+    "DC:4F:22": "Espressif", "EC:FA:BC": "Espressif", "F4:CF:A2": "Espressif",
+    "08:3A:F2": "Espressif", "10:52:1C": "Espressif", "34:86:5D": "Espressif",
+    "40:F5:20": "Espressif", "48:3F:DA": "Espressif", "54:43:B2": "Espressif",
+    "70:03:9F": "Espressif", "7C:9E:BD": "Espressif", "98:CD:AC": "Espressif",
+    "A0:20:A6": "Espressif", "C8:2B:96": "Espressif", "E8:DB:84": "Espressif",
+    "10:D5:61": "Tuya", "18:69:D8": "Tuya", "38:1F:8D": "Tuya",
+    "50:8A:06": "Tuya", "68:57:2D": "Tuya", "70:89:76": "Tuya",
+    "84:E3:42": "Tuya", "D8:1F:12": "Tuya", "DC:23:4D": "Tuya",
+    "1C:90:FF": "Tuya", "44:23:7C": "Tuya", "D4:A6:51": "Tuya",
+    "00:0E:C6": "Beken", "38:D2:69": "Beken", "54:2A:1B": "Beken",
+    "88:57:1D": "Beken", "B0:F8:93": "Beken", "C8:47:8C": "Beken",
+    "00:E0:4C": "Realtek", "20:0D:B0": "Realtek", "48:8A:D2": "Realtek",
+    "50:2B:73": "Realtek", "74:DA:38": "Realtek", "80:1F:02": "Realtek",
+    "24:DF:A7": "Broadlink", "34:EA:34": "Broadlink", "78:0F:77": "Broadlink",
+    "B4:43:0D": "Broadlink", "C8:F7:42": "Broadlink",
+    "8C:AA:B5": "Shelly", "34:94:54": "Shelly",
+    "00:0C:43": "MediaTek", "7C:DD:90": "MediaTek", "9C:65:F9": "MediaTek",
+    "AC:CF:23": "Hi-Flying", "D8:B0:4C": "Hi-Flying",
+    "D8:F1:5B": "Sonoff/ITEAD"
+}
+
+IOT_HOSTNAME_HINTS = ("esp_", "espressif", "tuya", "bk7231", "shelly", "sonoff", "tasmota", "smart", "plug", "switch", "bulb", "wlan0", "lwip")
+ENROLL_SCAN_DURATION_SEC = 300  # 5-minute window so user can switch apps comfortably
+
+iot_enroll_session = {
+    "active": False,
+    "scan_started_at": 0.0,
+    "scan_ends_at": 0.0,
+    "scan_started_clock": "",
+    "baseline_macs": set(),
+    "known_macs": set(),
+    "first_seen": {}
+}
+
+def _normalize_mac(mac_str):
+    return str(mac_str or "").strip().upper()
+
+def _is_globally_unique_mac(mac_str):
+    clean = _normalize_mac(mac_str).replace(":", "").replace("-", "")
+    if len(clean) != 12:
+        return False
+    return clean[1] in {"0", "4", "8", "C"}
+
+def _classify_iot_vendor(mac_str, hostname=""):
+    mac_up = _normalize_mac(mac_str)
+    oui = mac_up[:8]
+    vendor = IOT_OUI_VENDORS.get(oui)
+    if vendor:
+        return True, vendor
+    hn_low = str(hostname or "").strip().lower()
+    if hn_low and any(h in hn_low for h in IOT_HOSTNAME_HINTS):
+        return True, "IoT Hostname"
+    return False, "Generic Device"
+
+def _ros_time_to_seconds(t_str):
+    try:
+        part = str(t_str or "").strip().split()[-1]
+        hms = [int(x) for x in part.split(":")]
+        if len(hms) == 3:
+            return hms[0] * 3600 + hms[1] * 60 + hms[2]
+    except Exception:
+        pass
+    return None
+
+ENROLL_STATE_FILE = "/tmp/iot_enroll_state.json"
+
+def _save_enroll_disk_state():
+    try:
+        payload = {
+            "active": bool(iot_enroll_session.get("active")),
+            "scan_started_at": float(iot_enroll_session.get("scan_started_at", 0)),
+            "scan_ends_at": float(iot_enroll_session.get("scan_ends_at", 0)),
+            "scan_started_clock": str(iot_enroll_session.get("scan_started_clock", "")),
+            "baseline_macs": list(iot_enroll_session.get("baseline_macs", set())),
+            "known_macs": list(iot_enroll_session.get("known_macs", set())),
+            "first_seen": iot_enroll_session.get("first_seen", {})
+        }
+        with open(ENROLL_STATE_FILE, "w") as sf:
+            json.dump(payload, sf)
+    except Exception as e:
+        logger.debug(f"Failed saving enroll disk state: {e}")
+
+def _load_enroll_disk_state():
+    try:
+        if os.path.exists(ENROLL_STATE_FILE):
+            with open(ENROLL_STATE_FILE, "r") as sf:
+                d = json.load(sf)
+            iot_enroll_session["active"] = bool(d.get("active"))
+            iot_enroll_session["scan_started_at"] = float(d.get("scan_started_at", 0))
+            iot_enroll_session["scan_ends_at"] = float(d.get("scan_ends_at", 0))
+            iot_enroll_session["scan_started_clock"] = str(d.get("scan_started_clock", ""))
+            iot_enroll_session["baseline_macs"] = set(d.get("baseline_macs", []))
+            iot_enroll_session["known_macs"] = set(d.get("known_macs", []))
+            iot_enroll_session["first_seen"] = d.get("first_seen", {})
+    except Exception as e:
+        logger.debug(f"Failed loading enroll disk state: {e}")
+
+_load_enroll_disk_state()
+
+def _sync_mt_enroll_globals(api, status_code=None, start_ts=None, end_ts=None):
+    """
+    Sets true RouterOS :global variables visible in System -> Scripts -> Environment:
+      enrollstatus: "0" (standby), "1" (ongoing), "2" (complete)
+      startenroll:  start timestamp (HH:MM:SS)
+      endenroll:    end timestamp (HH:MM:SS)
+    """
+    _save_enroll_disk_state()
+    cmds = []
+    if status_code is not None:
+        cmds.append(f':global enrollstatus "{status_code}";')
+    if start_ts is not None:
+        s_fmt = time.strftime("%H:%M:%S", time.localtime(float(start_ts))) if float(start_ts) > 0 else "0"
+        cmds.append(f':global startenroll "{s_fmt}";')
+    if end_ts is not None:
+        e_fmt = time.strftime("%H:%M:%S", time.localtime(float(end_ts))) if float(end_ts) > 0 else "0"
+        cmds.append(f':global endenroll "{e_fmt}";')
+    if not cmds:
+        return
+
+    ros_cmd = " ".join(cmds)
+    def _bg_ssh_sync(cmd_str):
+        try:
+            ssh = paramiko.SSHClient()
+            ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            ssh.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=3, banner_timeout=3, auth_timeout=3)
+            stdin, stdout, stderr = ssh.exec_command(cmd_str, timeout=3)
+            stdout.channel.settimeout(3.0)
+            try:
+                stdout.channel.recv_exit_status()
+            except Exception:
+                pass
+            ssh.close()
+        except Exception as e:
+            logger.warning(f"SSH global var sync failed ({cmd_str}): {e}")
+
+    threading.Thread(target=_bg_ssh_sync, args=(ros_cmd,), daemon=True).start()
+
+def _read_mt_enroll_globals(api):
+    _load_enroll_disk_state()
+    try:
+        env_list = list(api('/system/script/environment/print'))
+        env_map = {str(e.get('name')): str(e.get('value', '')) for e in env_list}
+        return {
+            "enrollstatus": env_map.get("enrollstatus", "1" if iot_enroll_session.get("active") else "0"),
+            "startenroll": iot_enroll_session.get("scan_started_at", 0.0),
+            "endenroll": iot_enroll_session.get("scan_ends_at", 0.0)
+        }
+    except Exception:
+        return {
+            "enrollstatus": "1" if iot_enroll_session.get("active") else "0",
+            "startenroll": iot_enroll_session.get("scan_started_at", 0.0),
+            "endenroll": iot_enroll_session.get("scan_ends_at", 0.0)
+        }
+
+@app.route('/api/hotspot/status', methods=['GET'])
+def hotspot_status():
+    now = time.time()
+    api = None
+    try:
+        api = get_api("home")
+        mt_state = _read_mt_enroll_globals(api)
+        mt_status = mt_state["enrollstatus"]
+        mt_start = mt_state["startenroll"]
+        mt_end = mt_state["endenroll"]
+
+        # Recover ongoing scan from MikroTik globals if Flask restarted or user switched apps
+        if mt_status == "1" and mt_end > now:
+            if not iot_enroll_session.get("active"):
+                iot_enroll_session["active"] = True
+                iot_enroll_session["scan_started_at"] = mt_start or now
+                iot_enroll_session["scan_ends_at"] = mt_end
+        elif mt_status == "1" and mt_end > 0 and now >= mt_end:
+            iot_enroll_session["active"] = False
+            _sync_mt_enroll_globals(api, status_code="0", end_ts=now)
+            mt_status = "0"
+    except Exception:
+        mt_status = "1" if iot_enroll_session.get("active") else "0"
+        mt_start = iot_enroll_session.get("scan_started_at", 0)
+        mt_end = iot_enroll_session.get("scan_ends_at", 0)
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+    active = bool(iot_enroll_session.get("active"))
+    if active and now >= iot_enroll_session.get("scan_ends_at", 0):
+        iot_enroll_session["active"] = False
+        active = False
+
+    remaining = max(0, int(iot_enroll_session.get("scan_ends_at", 0) - now)) if active else 0
+    return jsonify({
+        "status": "success",
+        "active": active,
+        "enrollstatus": "1" if active else mt_status,
+        "startenroll": int(iot_enroll_session.get("scan_started_at", 0) or mt_start),
+        "endenroll": int(iot_enroll_session.get("scan_ends_at", 0) or mt_end),
+        "seconds_remaining": remaining,
+        "baseline_count": len(iot_enroll_session.get("baseline_macs", set()))
+    })
+
+@app.route('/api/hotspot/enroll/start', methods=['POST'])
+def hotspot_enroll_start():
+    api = None
+    try:
+        api = get_api("home")
+        hosts = list(api('/ip/hotspot/host/print'))
+        leases = list(api('/ip/dhcp-server/lease/print'))
+        hs_users = list(api('/ip/hotspot/user/print'))
+        ip_bindings = list(api('/ip/hotspot/ip-binding/print'))
+
+        baseline_macs = set()
+        for h in hosts:
+            m = _normalize_mac(h.get('mac-address'))
+            if m:
+                baseline_macs.add(m)
+        for l in leases:
+            m = _normalize_mac(l.get('mac-address'))
+            if m:
+                baseline_macs.add(m)
+
+        known_macs = set()
+        for u in hs_users:
+            m = _normalize_mac(u.get('mac-address') or u.get('name'))
+            if m and ":" in m:
+                known_macs.add(m)
+        for b in ip_bindings:
+            m = _normalize_mac(b.get('mac-address'))
+            if m:
+                known_macs.add(m)
+
+        ros_clock = ""
+        try:
+            clk = list(api('/system/clock/print'))
+            if clk:
+                ros_clock = str(clk[0].get('time', ''))
+        except Exception:
+            pass
+
+        now = time.time()
+        ends_at = now + ENROLL_SCAN_DURATION_SEC
+
+        iot_enroll_session["active"] = True
+        iot_enroll_session["scan_started_at"] = now
+        iot_enroll_session["scan_ends_at"] = ends_at
+        iot_enroll_session["scan_started_clock"] = ros_clock
+        iot_enroll_session["baseline_macs"] = baseline_macs
+        iot_enroll_session["known_macs"] = known_macs
+        iot_enroll_session["first_seen"] = {}
+
+        _sync_mt_enroll_globals(api, status_code="1", start_ts=now, end_ts=ends_at)
+
+        return jsonify({
+            "status": "scanning",
+            "enrollstatus": "1",
+            "startenroll": int(now),
+            "endenroll": int(ends_at),
+            "seconds_remaining": ENROLL_SCAN_DURATION_SEC,
+            "baseline_count": len(baseline_macs),
+            "known_count": len(known_macs)
+        })
+    except Exception as e:
+        logger.error(f"Error starting Hotspot IoT enrollment scan: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+@app.route('/api/hotspot/enroll/stop', methods=['POST'])
+def hotspot_enroll_stop():
+    now = time.time()
+    iot_enroll_session["active"] = False
+    iot_enroll_session["scan_ends_at"] = 0.0
+    iot_enroll_session["baseline_macs"] = set()
+    iot_enroll_session["first_seen"] = {}
+    _save_enroll_disk_state()
+    _sync_mt_enroll_globals(None, status_code="0", end_ts=now)
+    return jsonify({"status": "stopped", "enrollstatus": "0", "endenroll": int(now)})
+
+@app.route('/api/hotspot/enroll/candidates', methods=['GET'])
+def hotspot_enroll_candidates():
+    now = time.time()
+    api = None
+    try:
+        api = get_api("home")
+
+        if not iot_enroll_session.get("active"):
+            mt_state = _read_mt_enroll_globals(api)
+            if mt_state["enrollstatus"] == "1" and mt_state["endenroll"] > now:
+                iot_enroll_session["active"] = True
+                iot_enroll_session["scan_started_at"] = mt_state["startenroll"] or now
+                iot_enroll_session["scan_ends_at"] = mt_state["endenroll"]
+            else:
+                return jsonify({"status": "stopped", "enrollstatus": mt_state["enrollstatus"], "candidates": [], "filtered_devices": []})
+
+        ends_at = iot_enroll_session.get("scan_ends_at", 0)
+        if now >= ends_at:
+            iot_enroll_session["active"] = False
+            _sync_mt_enroll_globals(api, status_code="0", end_ts=now)
+            return jsonify({"status": "timeout", "enrollstatus": "0", "candidates": [], "filtered_devices": []})
+
+        hosts = list(api('/ip/hotspot/host/print'))
+        leases = list(api('/ip/dhcp-server/lease/print'))
+        logs = list(api('/log/print'))
+
+        baseline_macs = iot_enroll_session.get("baseline_macs", set())
+        known_macs = iot_enroll_session.get("known_macs", set())
+        first_seen_map = iot_enroll_session.setdefault("first_seen", {})
+        client_ip = request.remote_addr
+
+        lease_by_mac = {}
+        for l in leases:
+            m = _normalize_mac(l.get('mac-address'))
+            if m:
+                lease_by_mac[m] = {
+                    "ip": str(l.get('address') or l.get('active-address') or ""),
+                    "hostname": str(l.get('host-name') or "").strip(),
+                    "comment": str(l.get('comment') or "").strip(),
+                    "status": str(l.get('status') or "").lower(),
+                    "dynamic": l.get('dynamic', True)
+                }
+
+        start_sec = _ros_time_to_seconds(iot_enroll_session.get("scan_started_clock"))
+        mac_login_seen = set()
+        mac_regex = re.compile(r'([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})')
+        for entry in logs[-250:]:
+            msg = str(entry.get('message', ''))
+            msg_low = msg.lower()
+            if 'trying to log in by mac' in msg_low or 'login failed' in msg_low:
+                entry_sec = _ros_time_to_seconds(entry.get('time'))
+                if start_sec is not None and entry_sec is not None:
+                    diff = entry_sec - start_sec
+                    if diff < -43200:
+                        diff += 86400
+                    if diff < -5:
+                        continue
+                match = mac_regex.search(msg)
+                if match:
+                    mac_login_seen.add(_normalize_mac(match.group(1)))
+
+        candidates = []
+        filtered_devices = []
+        seen_in_pass = set()
+
+        # Merge MACs from both /ip/hotspot/host and /ip/dhcp-server/lease so devices without captive redirect still appear
+        all_records = []
+        for h in hosts:
+            m = _normalize_mac(h.get('mac-address'))
+            if m:
+                all_records.append((m, h))
+        for m, l_info in lease_by_mac.items():
+            all_records.append((m, {}))
+
+        for mac, h in all_records:
+            if not mac or mac in seen_in_pass:
+                continue
+            seen_in_pass.add(mac)
+
+            auth = str(h.get('authorized', 'false')).lower() == 'true'
+            bypassed = str(h.get('bypassed', 'false')).lower() == 'true'
+            if auth or bypassed or mac in known_macs:
+                continue
+
+            lease_info = lease_by_mac.get(mac, {})
+            ip_addr = lease_info.get("ip") or str(h.get('address') or h.get('to-address') or "")
+            if not ip_addr or ip_addr == client_ip:
+                continue
+
+            hostname = lease_info.get("hostname") or lease_info.get("comment") or "Unknown Device"
+            seen_login = mac in mac_login_seen
+            iot_match, vendor_name = _classify_iot_vendor(mac, hostname)
+
+            if mac not in first_seen_map:
+                first_seen_map[mac] = now
+            det_ts = first_seen_map[mac]
+            detected_time_str = time.strftime("%I:%M:%S %p", time.localtime(det_ts))
+            ago_sec = max(0, int(now - det_ts))
+
+            is_uaa = _is_globally_unique_mac(mac)
+            in_baseline = mac in baseline_macs
+
+            item_obj = {
+                "mac": mac,
+                "ip": ip_addr,
+                "hostname": hostname,
+                "vendor": vendor_name,
+                "iot_match": iot_match,
+                "seen_login_attempt": seen_login,
+                "detected_at": detected_time_str,
+                "ago_seconds": ago_sec
+            }
+
+            if not in_baseline and is_uaa:
+                candidates.append(item_obj)
+            else:
+                reasons = []
+                if in_baseline:
+                    reasons.append("Pre-existing Host")
+                if not is_uaa:
+                    reasons.append("Randomized MAC")
+                item_obj["filter_reason"] = " • ".join(reasons)
+                filtered_devices.append(item_obj)
+
+        candidates.sort(key=lambda c: (not c["iot_match"], not c["seen_login_attempt"], -c["ago_seconds"]))
+        filtered_devices.sort(key=lambda c: (not c["iot_match"], not _is_globally_unique_mac(c["mac"]), c["mac"]))
+
+        return jsonify({
+            "status": "scanning",
+            "enrollstatus": "1",
+            "startenroll": int(iot_enroll_session.get("scan_started_at", 0)),
+            "endenroll": int(ends_at),
+            "seconds_remaining": max(0, int(ends_at - now)),
+            "candidates": candidates,
+            "filtered_devices": filtered_devices
+        })
+    except Exception as e:
+        logger.error(f"Error polling Hotspot IoT candidates: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+@app.route('/api/hotspot/enroll/confirm', methods=['POST'])
+def hotspot_enroll_confirm():
+    data = request.get_json(silent=True) or {}
+    items = data.get("devices")
+    if not items and data.get("mac"):
+        items = [{"mac": data.get("mac"), "device_name": data.get("device_name") or data.get("comment") or "IoT Device"}]
+
+    if not items:
+        return jsonify({"status": "error", "message": "No device MAC provided."}), 400
+
+    api = None
+    enrolled_results = []
+    try:
+        api = get_api("home")
+        leases = list(api('/ip/dhcp-server/lease/print'))
+        bindings = list(api('/ip/hotspot/ip-binding/print'))
+        hs_users = list(api('/ip/hotspot/user/print'))
+
+        used_ips = {str(l.get('address', '')).strip() for l in leases if l.get('address')}
+
+        for item in items:
+            mac = _normalize_mac(item.get("mac"))
+            raw_name = str(item.get("device_name") or item.get("comment") or "IoT Device").strip()
+            if not mac:
+                continue
+            comment_str = raw_name if raw_name.upper().startswith("IOT") else f"IOT - {raw_name}"
+
+            for l in leases:
+                if _normalize_mac(l.get('mac-address')) == mac:
+                    old_ip = str(l.get('address', '')).strip()
+                    if old_ip in used_ips:
+                        used_ips.remove(old_ip)
+                    api('/ip/dhcp-server/lease/remove', **{'.id': l['.id']})
+
+            assigned_ip = None
+            for octet in range(50, 150):
+                candidate_ip = f"10.0.100.{octet}"
+                if candidate_ip not in used_ips:
+                    assigned_ip = candidate_ip
+                    used_ips.add(candidate_ip)
+                    break
+
+            if not assigned_ip:
+                return jsonify({"status": "error", "message": "No free static IPs left in 10.0.100.50 - 10.0.100.149!"}), 400
+
+            api('/ip/dhcp-server/lease/add', **{
+                'mac-address': mac,
+                'address': assigned_ip,
+                'server': 'all',
+                'address-list': 'IOT-Devices',
+                'rate-limit': '500k/500k',
+                'queue-type': 'CAKE-RM_DL',
+                'comment': comment_str
+            })
+
+            existing_b = [b for b in bindings if _normalize_mac(b.get('mac-address')) == mac]
+            if existing_b:
+                api('/ip/hotspot/ip-binding/set', **{
+                    '.id': existing_b[0]['.id'],
+                    'address': assigned_ip,
+                    'type': 'bypassed',
+                    'comment': comment_str
+                })
+            else:
+                api('/ip/hotspot/ip-binding/add', **{
+                    'mac-address': mac,
+                    'address': assigned_ip,
+                    'type': 'bypassed',
+                    'comment': comment_str
+                })
+
+            existing_u = [u for u in hs_users if _normalize_mac(u.get('name')) == mac]
+            if not existing_u:
+                try:
+                    api('/ip/hotspot/user/add', **{
+                        'name': mac,
+                        'password': '',
+                        'comment': comment_str
+                    })
+                except Exception:
+                    pass
+
+            iot_enroll_session["known_macs"].add(mac)
+            iot_enroll_session["baseline_macs"].add(mac)
+            enrolled_results.append({"mac": mac, "ip": assigned_ip, "device_name": raw_name})
+
+        now = time.time()
+        iot_enroll_session["active"] = False
+        iot_enroll_session["scan_ends_at"] = now
+        _sync_mt_enroll_globals(api, status_code="2", end_ts=now)
+
+        first = enrolled_results[0] if enrolled_results else {"mac": "", "ip": ""}
+        return jsonify({
+            "status": "enrolled",
+            "enrollstatus": "2",
+            "mac": first["mac"],
+            "ip": first["ip"],
+            "enrolled": enrolled_results,
+            "message": f"Enrolled {len(enrolled_results)} IoT device(s) on main Hotspot!"
+        })
+    except Exception as e:
+        logger.error(f"Error confirming Hotspot IoT enrollment: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+    finally:
+        if api:
+            try: api.close()
+            except Exception: pass
+
+@app.route('/api/get_guest_codes')
+def proxy_wifi_codes():
+    NAS_IP = os.environ.get("NAS_IP", "10.0.100.5")
+    NAS_USER = os.environ.get("NAS_USER", "root")
+    KEY_PATH = os.environ.get("NAS_SSH_KEY", "/home/orangepi/.ssh/id_rsa")
+    FILE_PATH = "/mnt/cache_drive/appdata/rmdonesa_web/html//api/router_data.json"
+
+    cmd = [
+        "ssh", "-o", "StrictHostKeyChecking=no",
+        "-i", KEY_PATH,
+        f"{NAS_USER}@{NAS_IP}",
+        f"cat {FILE_PATH}"
+    ]
+
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        if result.returncode == 0:
+            data = json.loads(result.stdout)
+            return jsonify(data)
+    except Exception as e:
+        print(f"WIFI PROXY EXCEPTION: {e}")
+
+    return jsonify({"router1": "Offline", "router2": "Offline", "router3": "Offline"})
+
+# --- PUSHOVER & ESCALATION CONFIG ---
+PUSHOVER_USER_KEY = os.environ.get("PUSHOVER_USER_KEY", "")
+PUSHOVER_API_TOKEN = os.environ.get("PUSHOVER_API_TOKEN", "")
+
+def send_pushover_notification(title, message, priority=0, sound="pushover"):
+    if not PUSHOVER_USER_KEY or "YOUR_" in PUSHOVER_USER_KEY:
+        return
+    try:
+        payload = {
+            "token": PUSHOVER_API_TOKEN,
+            "user": PUSHOVER_USER_KEY,
+            "title": title,
+            "message": message,
+            "priority": priority,
+            "sound": sound
+        }
+        requests.post("https://api.pushover.net/1/messages.json", data=payload, timeout=5)
+    except Exception as e:
+        logger.error(f"[PUSHOVER] Failed to dispatch alert: {e}")
+
+# --- VOICE ALERTS LOGIC ---
+ALERTS_FILE = os.path.join(BASE_DIR, 'config/alert_settings.json')
+
+def load_alert_settings():
+    if os.path.exists(ALERTS_FILE):
+        try:
+            with open(ALERTS_FILE, 'r') as f:
+                data = json.load(f)
+
+                if "volume" not in data:
+                    data["volume"] = 100
+                if "tts_volume" not in data:
+                    data["tts_volume"] = 100
+                if "isp_failover" not in data:
+                    data["isp_failover"] = True
+                if "mute_schedules" not in data:
+                    data["mute_schedules"] = []
+                return data
+        except: pass
+    return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "mute_schedules": []}
+    
+alert_config = load_alert_settings()
+
+@app.route('/api/alerts', methods=['GET', 'POST'])
+def handle_alerts():
+    global alert_config
+    if request.method == 'POST':
+        alert_config = request.json
+        with open(ALERTS_FILE, 'w') as f:
+            json.dump(alert_config, f)
+        return jsonify({"status": "success"})
+    return jsonify(alert_config)
+
+@app.route('/api/alerts/test', methods=['POST'])
+def test_alert():
+    vol = alert_config.get("volume", 100)
+    say(f"This is a test of the solar alerts. Volume is at {vol} percent.")
+    return jsonify({"status": "success"})
+
+def say(text, use_tts_volume=False):
+    """Generates audio dynamically with edge-tts (en-PH-RosaNeural) and plays over hardware speaker"""
+    try:
+        def run_tts():
+            current_settings = load_alert_settings()
+            
+            if use_tts_volume:
+                vol = current_settings.get("tts_volume", 100)
+            else:
+                vol = current_settings.get("volume", 100)
+
+            # --- CHRONO SCHEDULE VOLUME SCALER ---
+            if not use_tts_volume:
+                now_time = datetime.now().time()
+                for window in current_settings.get("mute_schedules", []):
+                    try:
+                        start_t = datetime.strptime(window["start"], "%H:%M").time()
+                        end_t = datetime.strptime(window["end"], "%H:%M").time()
+                        
+                        if start_t <= end_t:
+                            is_active_window = (start_t <= now_time <= end_t)
+                        else:
+                            is_active_window = (now_time >= start_t or now_time <= end_t)
+                            
+                        if is_active_window:
+                            vol = int(window.get("volume", 0)) 
+                            print(f"[SCHEDULE ACTIVE] Volume scaled to {vol}% via profile: '{window.get('label')}'")
+                            
+                            if vol <= 0:
+                                return
+                            break
+                    except Exception as parse_err:
+                        print(f"Error parsing schedule volume block: {parse_err}")
+                
+            scale_factor = int(32768 * (vol / 100.0))
+            notify_path = "/tmp/notify.mp3"
+            generated = False
+
+            # 1. Primary: edge-tts (Philippine English Rosa Neural)
+            try:
+                cmd = [
+                    "edge-tts",
+                    "--voice", "en-PH-RosaNeural",
+                    "--rate=-4%",
+                    "--text", text,
+                    "--write-media", notify_path
+                ]
+                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
+                if res.returncode == 0 and os.path.exists(notify_path) and os.path.getsize(notify_path) > 0:
+                    generated = True
+            except Exception as e:
+                print(f"[TTS] edge-tts error: {e}")
+
+            # 2. Fallback: gTTS (tl)
+            if not generated:
+                try:
+                    from gtts import gTTS
+                    tts = gTTS(text=text, lang='tl')
+                    tts.save(notify_path)
+                    generated = True
+                except Exception as e:
+                    print(f"[TTS] Fallback gTTS error: {e}")
+
+            if generated:
+                silence_file = os.path.join(BASE_DIR, "audio/silence.mp3")
+                play_args = ["mpg123", "-f", str(scale_factor)]
+                if os.path.exists(silence_file):
+                    play_args.append(silence_file)
+                play_args.append(notify_path)
+                subprocess.run(play_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        Thread(target=run_tts, daemon=True).start()
+    except Exception as e:
+        print(f"Failed to execute say(): {e}")
+@app.route('/api/phone_speak', methods=['POST'])
+def phone_speak():
+    text = (request.get_json(silent=True) or {}).get('text', '').strip()
+    if not text:
+        return jsonify({"status": "error", "message": "No text provided"}), 400
+        
+    try:
+        import io
+        from flask import send_file
+        
+        tts = gTTS(text=text, lang='tl')
+        audio_stream = io.BytesIO()
+        tts.write_to_fp(audio_stream)
+        audio_stream.seek(0)
+        
+        return send_file(
+            audio_stream,
+            mimetype='audio/mpeg',
+            as_attachment=False,
+            download_name='speak.mp3'
+        )
+    except Exception as e:
+        logger.error(f"Device streaming TTS engine error: {str(e)}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+        
+@app.route('/api/list_sfx', methods=['GET'])
+def list_sfx():
+    sound_dir = os.path.join(BASE_DIR, "audio/sounds")
+    if not os.path.exists(sound_dir):
+        try:
+            os.makedirs(sound_dir)
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+            
+    try:
+        files = [f.replace('.mp3', '') for f in os.listdir(sound_dir) if f.endswith('.mp3')]
+        files.sort()
+        return jsonify({"status": "success", "sounds": files}), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+        
+@app.route('/api/play_sfx', methods=['POST'])
+def play_sfx_endpoint():
+    data = request.get_json(silent=True) or {}
+    effect = data.get('effect', '').strip()
+    target = data.get('target', 'pi')
+    
+    if not effect:
+        return jsonify({"status": "error", "message": "No effect name provided"}), 400
+        
+    sound_dir = os.path.join(BASE_DIR, "audio/sounds")
+    safe_name = os.path.basename(f"{effect}.mp3")
+    file_path = os.path.join(sound_dir, safe_name)
+    
+    if not os.path.exists(file_path):
+        return jsonify({"status": "error", "message": f"Sound file missing: {safe_name}"}), 404
+
+    if target == 'pi':
+        try:
+            def run_sfx_player():
+                current_settings = load_alert_settings()
+                vol = current_settings.get("tts_volume", 100)
+                scale_factor = int(32768 * (vol / 100.0))
+                
+                silence_path = os.path.join(BASE_DIR, "audio/silence.mp3")
+                cmd = ["mpg123", "-f", str(scale_factor)]
+                if os.path.exists(silence_path):
+                    cmd.append(silence_path)
+                cmd.append(file_path)
+                
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            threading.Thread(target=run_sfx_player, daemon=True).start()
+            return jsonify({"status": "success", "message": f"Playing {safe_name} on Pi"}), 200
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    else:
+        try:
+            from flask import send_file
+            return send_file(file_path, mimetype='audio/mpeg', as_attachment=False)
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/stop_audio', methods=['POST'])
+def stop_audio_endpoint():
+    try:
+        subprocess.run(["killall", "-q", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return jsonify({"status": "success", "message": "Hardware playback stopped"}), 200
+    except Exception as e:
+        logger.error(f"Error terminating audio process: {str(e)}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+        
+# ==============================================================================
+# EARTHQUAKE EMERGENCY ALARM INTERFACE & CONTROLS
+# ==============================================================================
+
+EQ_SETTINGS_FILE = os.path.join(BASE_DIR, 'config/earthquake_settings.json')
+EARTHQUAKE_LOCK = threading.Lock()
+IS_EARTHQUAKE_RUNNING = False
+LAST_EQ_TRIGGER_TIME = 0
+
+def load_eq_settings():
+    if os.path.exists(EQ_SETTINGS_FILE):
+        try:
+            with open(EQ_SETTINGS_FILE, 'r') as f:
+                return json.load(f)
+        except:
+            pass
+    return {"duration": 30, "volume": 100, "sound": "earthquake_siren"}
+
+def save_eq_settings(settings):
+    with open(EQ_SETTINGS_FILE, 'w') as f:
+        json.dump(settings, f, indent=4)
+
+@app.route('/api/earthquake/settings', methods=['GET', 'POST'])
+def handle_eq_settings():
+    if request.method == 'POST':
+        if session.get('user_role') != 'admin':
+            return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+        settings = request.get_json(silent=True) or {}
+        save_eq_settings(settings)
+        return jsonify({'status': 'success', 'message': 'Settings saved'})
+    return jsonify(load_eq_settings())
+
+@app.route('/api/stop_earthquake', methods=['POST'])
+def stop_earthquake_alert():
+    global IS_EARTHQUAKE_RUNNING, LAST_EQ_TRIGGER_TIME
+    with EARTHQUAKE_LOCK:
+        IS_EARTHQUAKE_RUNNING = False
+        
+    LAST_EQ_TRIGGER_TIME = 0 
+    
+    subprocess.run(["killall", "-q", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return jsonify({"status": "success", "message": "Emergency alarm halted and cooldown reset."}), 200
+
+@app.route('/api/webhook/earthquake', methods=['POST'])
+def earthquake_emergency_fixed_time():
+    global IS_EARTHQUAKE_RUNNING, LAST_EQ_TRIGGER_TIME
+    
+    now = time.time()
+    if now - LAST_EQ_TRIGGER_TIME < 120:
+        return jsonify({"status": "ignored", "message": "Debounced duplicate trigger."}), 200
+
+    if IS_EARTHQUAKE_RUNNING:
+        return jsonify({"status": "ignored", "message": "Alarm already running."}), 200
+
+    with EARTHQUAKE_LOCK:
+        if IS_EARTHQUAKE_RUNNING:
+            return jsonify({"status": "ignored", "message": "Alarm already running."}), 200
+        IS_EARTHQUAKE_RUNNING = True
+        LAST_EQ_TRIGGER_TIME = now
+
+    logger.warning("[EMERGENCY] Earthquake alert triggered.")
+
+    def run_siren_sequence():
+        global IS_EARTHQUAKE_RUNNING
+        cfg = load_eq_settings()
+        duration = int(cfg.get("duration", 30))
+        vol = int(cfg.get("volume", 100))
+        sound_name = cfg.get("sound", "earthquake_siren")
+        scale_factor = int(32768 * (vol / 100.0))
+        siren_path = os.path.join(BASE_DIR, f"audio/sounds/{sound_name}.mp3")
+
+        end_time = time.time() + duration
+        try:
+            while time.time() < end_time and IS_EARTHQUAKE_RUNNING:
+                if os.path.exists(siren_path):
+                    subprocess.run(
+                        ["mpg123", "-f", str(scale_factor), os.path.join(BASE_DIR, "audio/silence.mp3"), siren_path],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL
+                    )
+                else:
+                    say("Earthquake detected. Take cover immediately.")
+                    time.sleep(4)
+        except Exception as e:
+            logger.error(f"[EMERGENCY] Siren playback error: {e}")
+        finally:
+            with EARTHQUAKE_LOCK:
+                IS_EARTHQUAKE_RUNNING = False
+            logger.info("[EMERGENCY] Alarm completed.")
+
+    threading.Thread(target=run_siren_sequence, daemon=True).start()
+    return jsonify({"status": "success", "message": "Earthquake alarm initiated."}), 200
+
+# ==============================================================================
+# 10.5 TUYA SMOKE ALARM LOCAL DAEMON (DUAL MULTI-ROOM)
+# ==============================================================================
+
+SMOKE_ALARMS = [
+    {
+        "name": "Kitchen",
+        "id": "***REMOVED***",
+        "ip": "10.0.100.87",
+        "key": "***REMOVED***"
+    },
+    {
+        "name": "Sala",
+        "id": "***REMOVED***",
+        "ip": "10.0.100.86",
+        "key": "***REMOVED***"
+    }
+]
+
+def run_fire_sequence(room_name):
+    """Executes the perfectly timed Sandwiched Fire Alarm Sequence"""
+    global IS_EARTHQUAKE_RUNNING, EARTHQUAKE_LOCK
+    
+    with EARTHQUAKE_LOCK:
+        if IS_EARTHQUAKE_RUNNING:
+            return
+        IS_EARTHQUAKE_RUNNING = True
+        
+    logger.warning(f"[EMERGENCY] Fire sequence started for {room_name}")
+    
+    cfg = load_eq_settings()
+    vol = int(cfg.get("volume", 100))
+    scale_factor = int(32768 * (vol / 100.0))
+    
+    fire_siren = os.path.join(BASE_DIR, "audio/sounds/fire_alarm.mp3")
+    silence = os.path.join(BASE_DIR, "audio/silence.mp3")
+    
+    try:
+        # STEP 1: The Initial 2-Second Alarm burst
+        if os.path.exists(fire_siren):
+            subprocess.run(["mpg123", "-f", str(scale_factor), silence, fire_siren], 
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            
+        # STEP 2: The Sandwiched Voice Warning
+        if IS_EARTHQUAKE_RUNNING:
+            text = f"Emergency. Smoke detected in the {room_name}. Please evacuate immediately."
+            try:
+                tts = gTTS(text=text, lang='tl')
+                tts.save("/tmp/fire_notify.mp3")
+                subprocess.run(["mpg123", "-f", str(scale_factor), silence, "/tmp/fire_notify.mp3"], 
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception as e:
+                logger.error(f"Fire TTS error: {e}")
+                
+        # STEP 3: The 60-Second Looping Alarm
+        end_time = time.time() + 60
+        while time.time() < end_time and IS_EARTHQUAKE_RUNNING:
+            if os.path.exists(fire_siren):
+                subprocess.run(["mpg123", "-f", str(scale_factor), silence, fire_siren], 
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                time.sleep(2)
+                
+    except Exception as e:
+        logger.error(f"[EMERGENCY] Fire sequence error: {e}")
+    finally:
+        with EARTHQUAKE_LOCK:
+            IS_EARTHQUAKE_RUNNING = False
+        logger.info("[EMERGENCY] Fire sequence completed or halted.")
+
+def smoke_alarm_local_thread():
+    """Continuously polls the local IPs for multiple smoke alarms."""
+    devices = []
+    
+    for alarm in SMOKE_ALARMS:
+        dev = tinytuya.OutletDevice(alarm["id"], alarm["ip"], alarm["key"])
+        dev.set_version(3.3) 
+        dev.set_socketTimeout(1) 
+        devices.append({"name": alarm["name"], "dev": dev, "last_trigger": 0})
+    
+    while True:
+        for item in devices:
+            try:
+                payload = item["dev"].status()
+                
+                if payload and 'dps' in payload:
+                    is_alarming = payload['dps'].get('1') == 'alarm'
+                    
+                    if is_alarming:
+                        now = time.time()
+                        if now - item["last_trigger"] > 75:
+                            item["last_trigger"] = now
+                            threading.Thread(target=run_fire_sequence, args=(item['name'],), daemon=True).start()
+            except Exception:
+                pass 
+            
+        time.sleep(1) 
+
+@app.route('/api/webhook/smoke_alarm', methods=['POST'])
+def smoke_alarm_webhook():
+    """Hybrid Trigger: Instant Cloud check, with a 14s Offline fallback."""
+    data = request.get_json(silent=True) or {}
+    room = data.get("room", "Unknown")
+
+    device_map = {
+        "Sala": {"id": "***REMOVED***", "ip": "10.0.100.86"},
+        "Kitchen": {"id": "***REMOVED***", "ip": "10.0.100.87"}
+    }
+
+    if room not in device_map:
+        return jsonify({"status": "ignored", "message": "Unknown room"}), 200
+
+    dev_id = device_map[room]["id"]
+    ip = device_map[room]["ip"]
+
+    def hybrid_verify_and_trigger():
+        # --- ATTEMPT 1: INSTANT CLOUD VERIFICATION ---
+        try:
+            cloud = tinytuya.Cloud(
+                apiRegion="us", 
+                apiKey=os.environ.get("TUYA_API_KEY"), 
+                apiSecret=os.environ.get("TUYA_API_SECRET")
+            )
+            status = cloud.getstatus(dev_id)
+            
+            is_alarming = False
+            if status and 'result' in status:
+                for item in status['result']:
+                    if str(item['code']) in ['1', 'smoke_sensor_status'] and item['value'] == 'alarm':
+                        is_alarming = True
+                        break
+                        
+            if is_alarming:
+                logger.warning(f"[EMERGENCY] Instant Cloud: Smoke verified in {room}!")
+                run_fire_sequence(room)
+                return
+            else:
+                logger.info(f"[ROUTINE] Instant Cloud: {room} battery check ignored.")
+                return
+                
+        except Exception as e:
+            logger.error(f"[NETWORK ERROR] Cloud unreachable for {room}: {e}. Falling back to 14s offline test.")
+            
+        # --- ATTEMPT 2: OFFLINE FAIL-SAFE (Only runs if internet is dead) ---
+        time.sleep(14)
+        response = os.system(f"ping -c 1 -W 1 {ip} > /dev/null 2>&1")
+        
+        if response == 0:
+            logger.warning(f"[EMERGENCY] Offline Fallback: {room} STILL online after 14s. Triggering sirens!")
+            run_fire_sequence(room)
+        else:
+            logger.info(f"[ROUTINE] Offline Fallback: {room} dropped off. Battery check ignored.")
+
+    threading.Thread(target=hybrid_verify_and_trigger, daemon=True).start()
+    return jsonify({"status": "processing", "message": f"Hybrid verification started for {room}"}), 200
+
+@app.route('/api/emergency_status', methods=['GET'])
+def get_emergency_status():
+    global IS_EARTHQUAKE_RUNNING
+    return jsonify({"running": IS_EARTHQUAKE_RUNNING}), 200
+
+# ==============================================================================
+# 12. MIKROTIK HOTSPOT SYNC DATA EXPORT ENDPOINT
+# ==============================================================================
+@app.route('/api/sync/local_users', methods=['GET'])
+def get_sync_local_users():
+    local_file = os.path.join(BASE_DIR, "mikrotik/mikrotik_data/local/local_users.json")
+    if os.path.exists(local_file):
+        try:
+            with open(local_file, 'r') as f:
+                return jsonify(json.load(f))
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    return jsonify([])
+
+# ==============================================================================
+# 12.5 DAILY WI-FI CODE DELIVERY & DASHBOARD ROUTES
+# ==============================================================================
+DAILY_CODES_FILE = os.path.join(BASE_DIR, "mikrotik/daily_wifi_codes.json")
+
+@app.route('/api/get_daily_wifi_codes', methods=['GET'])
+def get_daily_wifi_codes():
+    """Serves the generated codes directly to the Web UI dashboard."""
+    if os.path.exists(DAILY_CODES_FILE):
+        try:
+            with open(DAILY_CODES_FILE, 'r') as f:
+                return jsonify({"status": "success", "data": json.load(f)})
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+    return jsonify({"status": "success", "data": {"guest": "No Code", "helper": "No Code", "updated": "N/A"}})
+
+# ==============================================================================
+# 12.6 REDTOP BOARDER VOUCHER GENERATOR & CONSUMER API
+# ==============================================================================
+VOUCHERS_JSON_FILE = os.path.join(BASE_DIR, "mikrotik/Vouchers.json")
+
+def load_boarder_vouchers():
+    if not os.path.exists(VOUCHERS_JSON_FILE):
+        return {}
+    try:
+        with open(VOUCHERS_JSON_FILE, 'r') as f:
+            return json.load(f)
+    except Exception as e:
+        logger.error(f"[VOUCHER] Error loading JSON: {e}")
+        return {}
+
+def save_boarder_vouchers(data):
+    try:
+        os.makedirs(os.path.dirname(VOUCHERS_JSON_FILE), exist_ok=True)
+        with open(VOUCHERS_JSON_FILE, 'w') as f:
+            json.dump(data, f, indent=4)
+    except Exception as e:
+        logger.error(f"[VOUCHER] Error saving JSON: {e}")
+
+@app.route('/api/vouchers/generate', methods=['POST'])
+def api_generate_vouchers():
+    data = request.get_json(silent=True) or {}
+    users = data.get("users", [])
+    price = str(data.get("price", "5")).strip()
+    target_router = MT_ROUTERS.get("redtop", "10.0.0.1")
+
+    if not users:
+        return jsonify({"status": "error", "message": "No users provided"}), 400
+
+    # 1. Update Vouchers.json
+    vouchers = load_boarder_vouchers()
+    if price not in vouchers:
+        vouchers[price] = []
+
+    ssh_commands = []
+    for u in users:
+        if isinstance(u, str):
+            uname, pwd, profile, server, comment, uptime, bytes_tot = u.strip(), "", "default", "all", "", "", ""
+        else:
+            uname = str(u.get("username", "")).strip()
+            pwd = u.get("password", "")
+            profile = u.get("profile", "default")
+            server = u.get("server", "all")
+            comment = u.get("comment", "")
+            uptime = u.get("limit_uptime", "")
+            bytes_tot = u.get("limit_bytes_total", "")
+
+        if uname and uname not in vouchers[price]:
+            vouchers[price].append(uname)
+
+        pwd_arg = f' password="{pwd}"' if pwd else ''
+        uptime_arg = f' limit-uptime="{uptime}"' if uptime else ''
+        bytes_arg = f' limit-bytes-total="{bytes_tot}"' if bytes_tot and bytes_tot != "0" else ''
+
+        ssh_commands.append(f'/ip hotspot user add name="{uname}"{pwd_arg} server="{server}" profile="{profile}" comment="{comment}"{uptime_arg}{bytes_arg}')
+    save_boarder_vouchers(vouchers)
+
+    # 2. Push batch directly to Redtop MikroTik (10.0.0.1) over Tailscale via SSH
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(target_router, username=MT_USER, password=MT_PASS, timeout=12)
+        batch_script = "\n".join(ssh_commands)
+        _, stdout, stderr = client.exec_command(batch_script)
+        err = stderr.read().decode().strip()
+        client.close()
+
+        if err:
+            logger.warning(f"[VOUCHER] Redtop MikroTik warning: {err}")
+            return jsonify({"status": "warning", "message": f"Saved to JSON with router notice: {err}"})
+
+        logger.info(f"[VOUCHER] Successfully provisioned {len(users)} vouchers to Redtop router.")
+        return jsonify({"status": "success", "message": f"{len(users)} vouchers sent to Redtop router and saved to tier {price}."})
+
+    except Exception as ssh_err:
+        logger.error(f"[VOUCHER] SSH provisioning failed to Redtop: {ssh_err}")
+        return jsonify({"status": "error", "message": f"Saved to JSON but Redtop SSH failed: {str(ssh_err)}"}), 500
+
+@app.route('/api/vouchers/consume', methods=['GET', 'POST'])
+def api_consume_voucher():
+    # MikroTik /tool fetch passes the authenticated voucher as ?code=XXXX
+    code = (
+        request.args.get("code")
+        or request.form.get("code")
+        or (request.get_json(silent=True) or {}).get("code")
+    )
+
+    if not code:
+        return jsonify({"status": "error", "message": "Missing code"}), 400
+
+    code = code.strip()
+    vouchers = load_boarder_vouchers()
+    removed = False
+    matched_tier = None
+
+    for tier, code_list in vouchers.items():
+        if code in code_list:
+            code_list.remove(code)
+            removed = True
+            matched_tier = tier
+            break
+
+    if removed:
+        save_boarder_vouchers(vouchers)
+        logger.info(f"[VOUCHER] Consumed code {code} from tier {matched_tier}.")
+        return jsonify({"status": "success", "message": f"Code {code} removed from tier {matched_tier}."}), 200
+
+    return jsonify({"status": "ignored", "message": f"Code {code} not in active tracking list."}), 200
+
+@app.route('/api/guestvoucher', methods=['GET'])
+def get_guest_voucher():
+    filepath = '/home/orangepi/flask/mikrotik/daily_wifi_codes.json'
+    if os.path.exists(filepath):
+        with open(filepath, 'r') as f:
+            return jsonify(json.load(f))
+    return jsonify({"error": "File not found"}), 404
+    
+    
+# ==============================================================================
+# REDTOP MIKROTIK AUDIT RECONCILER (via Paramiko SSH)
+# ==============================================================================
+@app.route('/api/mikrotik/redtop_active_codes', methods=['GET'])
+def get_redtop_mikrotik_active_codes():
+    target_router = MT_ROUTERS.get("redtop", "10.0.0.1")
+    
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(target_router, username=MT_USER, password=MT_PASS, timeout=10)
+        # Pull only name attributes terse and without-paging to prevent truncation
+        stdin, stdout, stderr = client.exec_command('/ip hotspot user print terse without-paging')
+        output = stdout.read().decode('utf-8', errors='ignore')
+        err = stderr.read().decode('utf-8', errors='ignore')
+        client.close()
+
+        if err and "syntax error" in err.lower():
+            return jsonify({"success": False, "router_target": "redtop_10.0.0.1", "error": err}), 500
+
+        # Regex match all name="XXXX" or name=XXXX tokens from terse output
+        found_codes = re.findall(r'name="?([^"\s]+)"?', output)
+
+        # Safety safeguard: Ensure router actually returned a non-trivial list
+        if len(found_codes) < 3:
+            return jsonify({
+                "success": False,
+                "router_target": "redtop_10.0.0.1",
+                "error": f"Safety abort: Router returned only {len(found_codes)} codes. Check 10.0.0.1 connection."
+            }), 400
+
+        return jsonify({
+            "success": True,
+            "router_target": "redtop_10.0.0.1",
+            "total": len(found_codes),
+            "codes": found_codes
+        })
+
+    except Exception as e:
+        logger.error(f"[AUDIT] SSH error connecting to Redtop (10.0.0.1): {e}")
+        return jsonify({
+            "success": False,
+            "router_target": "redtop_10.0.0.1",
+            "error": f"Failed to connect to Redtop MikroTik: {str(e)}"
+        }), 500
+
+# ==============================================================================
+# 14. JELLYFIN/immich login
+# ==============================================================================
+
+
+# Jellyfin local address & mapped user tokens or credentials
+JELLYFIN_BASE_URL = "http://10.0.100.6:8096"
+
+
+# Mapped credentials from your config
+JELLYFIN_USER_MAP = {
+    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
+    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
+    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
+    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
+    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
+    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_ADMIN_PASS")},
+}
+
+@app.route('/api/jellyfin/quick_connect', methods=['POST'])
+def jellyfin_quick_connect():
+    data = request.get_json(silent=True) or {}
+    code = data.get('code', '').strip().upper()
+    email = data.get('email', '').strip().lower()
+
+    if not code or not email:
+        return jsonify({'status': 'error', 'message': 'Missing code or email.'})
+
+    JELLYFIN_URL = "http://10.0.100.6:8096"
+    # PASTE YOUR FRESH API KEY HERE:
+    JELLYFIN_API_KEY = os.environ.get("JELLYFIN_API_KEY")
+
+    # Jellyfin's standard authorization header format
+    auth_header = (
+        f'MediaBrowser Client="RM-OPi-Dashboard", '
+        f'Device="OrangePi", '
+        f'DeviceId="RM-OPi-QuickConnect-Bridge", '
+        f'Version="1.0.0", '
+        f'Token="{JELLYFIN_API_KEY}"'
+    )
+
+    headers = {
+        "Authorization": auth_header,
+        "X-Emby-Token": JELLYFIN_API_KEY,
+        "Content-Type": "application/json"
+    }
+
+    try:
+        # 1. Fetch users from Jellyfin
+        users_resp = requests.get(f"{JELLYFIN_URL}/Users", headers=headers, timeout=5)
+        if users_resp.status_code != 200:
+            logger.error(f"[JELLYFIN QC] Users lookup failed: {users_resp.status_code} - {users_resp.text}")
+            return jsonify({'status': 'error', 'message': f'Jellyfin auth failed (HTTP {users_resp.status_code}). Check API Key.'})
+
+        users = users_resp.json()
+        target_user = None
+
+        # Direct match by email/username
+        for u in users:
+            u_name = u.get('Name', '').lower()
+            if u_name == email:
+                target_user = u
+                break
+
+        # Fallback for admin email
+        if not target_user and email in ["***REMOVED***", "***REMOVED***"]:
+            for u in users:
+                u_name = u.get('Name', '').lower()
+                if "rmdonesa" in u_name or u.get('Policy', {}).get('IsAdministrator'):
+                    target_user = u
+                    break
+
+        if not target_user:
+            return jsonify({'status': 'error', 'message': f'No Jellyfin user found for {email}.'})
+
+        user_id = target_user['Id']
+
+        # 2. Authorize Quick Connect code
+        auth_url = f"{JELLYFIN_URL}/QuickConnect/Authorize?code={code}&userId={user_id}"
+        auth_resp = requests.post(auth_url, headers=headers, timeout=5)
+
+        if auth_resp.status_code in [200, 204]:
+            return jsonify({'status': 'success', 'message': f'Device paired as {target_user["Name"]}!'})
+        else:
+            logger.error(f"[JELLYFIN QC] Authorize failed: {auth_resp.status_code} - {auth_resp.text}")
+            return jsonify({'status': 'error', 'message': 'Invalid or expired Quick Connect code.'})
+
+    except Exception as e:
+        logger.error(f"[JELLYFIN QC] Exception: {e}")
+        return jsonify({'status': 'error', 'message': f'Server error: {str(e)}'})
+
+@app.route('/launch/immich')
+def launch_immich_seamless():
+    return redirect("https://photos.rmdonesa.com")
+
+@app.route('/launch/jellyfin')
+def launch_jellyfin_seamless():
+    return redirect("https://media.rmdonesa.com")
+
+# ==============================================================================
+# 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE
+# ==============================================================================
+
+TAPO_USER = os.environ.get("TAPO_USER")
+TAPO_PASS = os.environ.get("TAPO_PASS")
+TAPO_IP = "10.0.100.91"
+
+TAPO_RTSP_SUB = f"rtsp://{TAPO_USER}:{TAPO_PASS}@{TAPO_IP}:554/stream2"
+TAPO_RTSP_MAIN = f"rtsp://{TAPO_USER}:{TAPO_PASS}@{TAPO_IP}:554/stream1"
+
+RECORD_DIR = '/media/3drecord'
+os.makedirs(RECORD_DIR, exist_ok=True)
+
+def gen_tapo_stream():
+    os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+    cap = cv2.VideoCapture(TAPO_RTSP_SUB, cv2.CAP_FFMPEG)
+    while cap.isOpened():
+        success, frame = cap.read()
+        if not success:
+            break
+        _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 60])
+        yield (b'--frame\r\n'
+               b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+    cap.release()
+
+@app.route('/api/camera/stream')
+def camera_stream():
+    return Response(gen_tapo_stream(), mimetype='multipart/x-mixed-replace; boundary=frame')
+
+@app.route('/api/camera/snapshot')
+def camera_snapshot():
+    os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+    cap = cv2.VideoCapture(TAPO_RTSP_SUB, cv2.CAP_FFMPEG)
+    success, frame = cap.read()
+    cap.release()
+    if not success:
+        return "Camera unreachable", 503
+    _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+    return Response(buffer.tobytes(), mimetype='image/jpeg')
+
+
+
+PID_FILE = "/tmp/timelapse_ffmpeg.pid"
+
+def is_ffmpeg_running():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, 'r') as f:
+                pid = int(f.read().strip())
+            # Check if process with this PID is still active
+            os.kill(pid, 0)
+            return True
+        except (OSError, ValueError):
+            # Process died or PID invalid
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+            return False
+    return False
+
+timelapse_stop_timer = None
+timelapse_end_timestamp = 0
+
+def scheduled_timelapse_stop():
+    global timelapse_end_timestamp
+    logger.info("[TIMELAPSE TIMER] Duration elapsed. Auto-stopping recording...")
+    manage_timelapse_internal_stop()
+    timelapse_end_timestamp = 0
+
+@app.route('/api/camera/timelapse', methods=['POST'])
+def manage_timelapse():
+    global timelapse_stop_timer, timelapse_end_timestamp
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+
+    data = request.get_json(silent=True) or {}
+    action = data.get('action')
+
+    if action == 'start':
+        # Duration in seconds from frontend (hours * 3600 + mins * 60)
+        duration_sec = int(data.get('duration', 0))
+
+        # Cancel any active timers
+        if timelapse_stop_timer and timelapse_stop_timer.is_alive():
+            timelapse_stop_timer.cancel()
+        timelapse_end_timestamp = 0
+
+        # Kill any orphan capture
+        if os.path.exists(PID_FILE):
+            try:
+                with open(PID_FILE, 'r') as f:
+                    os.kill(int(f.read().strip()), 9)
+            except Exception:
+                pass
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+
+        # Clean existing frames
+        subprocess.run(f"rm -f {RECORD_DIR}/raw_frame_*.jpg", shell=True)
+        
+        # Launch ffmpeg
+        cmd = f"ffmpeg -rtsp_transport tcp -i '{TAPO_RTSP_MAIN}' -vf fps=1/10 -q:v 2 {RECORD_DIR}/raw_frame_%05d.jpg"
+        proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(PID_FILE, 'w') as f:
+            f.write(str(proc.pid))
+
+        # Arm timer if duration > 0
+        if duration_sec > 0:
+            timelapse_end_timestamp = time.time() + duration_sec
+            timelapse_stop_timer = Timer(duration_sec, scheduled_timelapse_stop)
+            timelapse_stop_timer.daemon = True
+            timelapse_stop_timer.start()
+            return jsonify({"status": "success", "message": f"Recording started with {duration_sec // 60}m timer."})
+
+        return jsonify({"status": "success", "message": "Continuous timelapse recording started."})
+
+    elif action == 'stop':
+        if timelapse_stop_timer and timelapse_stop_timer.is_alive():
+            timelapse_stop_timer.cancel()
+        timelapse_end_timestamp = 0
+        manage_timelapse_internal_stop()
+        return jsonify({"status": "success", "message": "Recording stopped. Rendering video in background."})
+
+    return jsonify({"status": "error", "message": "Invalid action"}), 400
+
+@app.route('/api/camera/timelapse_status', methods=['GET'])
+def timelapse_status():
+    global timelapse_end_timestamp
+    is_recording = is_ffmpeg_running()
+
+    remaining_sec = 0
+    if is_recording and timelapse_end_timestamp > 0:
+        remaining_sec = max(0, int(timelapse_end_timestamp - time.time()))
+
+    frame_count = 0
+    try:
+        frames = [f for f in os.listdir(RECORD_DIR) if f.startswith("raw_frame_") and f.endswith(".jpg")]
+        frame_count = len(frames)
+    except Exception:
+        pass
+
+    videos = []
+    try:
+        for f in os.listdir(RECORD_DIR):
+            if f.endswith('.mp4'):
+                fp = os.path.join(RECORD_DIR, f)
+                videos.append({
+                    "name": f,
+                    "size": f"{round(os.path.getsize(fp) / (1024 * 1024), 2)} MB",
+                    "date": datetime.fromtimestamp(os.path.getmtime(fp)).strftime('%Y-%m-%d %I:%M %p'),
+                    "timestamp": os.path.getmtime(fp)
+                })
+        videos.sort(key=lambda x: x['timestamp'], reverse=True)
+    except Exception:
+        pass
+
+    return jsonify({
+        "status": "success",
+        "recording": is_recording,
+        "remaining_seconds": remaining_sec,
+        "frames_captured": frame_count,
+        "videos": videos
+    })
+
+@app.route('/api/camera/download/<path:filename>')
+def download_3drecord(filename):
+    if session.get('user_role') not in ['admin', 'member']:
+        return "Unauthorized", 401
+    return send_from_directory(RECORD_DIR, filename, as_attachment=True)
+
+@app.route('/api/camera/delete', methods=['POST'])
+def delete_3drecords():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin only'}), 403
+    files = (request.get_json(silent=True) or {}).get('files', [])
+    for f in files:
+        safe_path = os.path.join(RECORD_DIR, os.path.basename(f))
+        if os.path.exists(safe_path) and safe_path.endswith('.mp4'):
+            try:
+                os.remove(safe_path)
+            except Exception:
+                pass
+    return jsonify({"status": "success", "message": "Selected files deleted."})
+
+
+# ==============================================================================
+# 14. APPLICATION ENTRYPOINT (Thread Initialization Sync)
+# ==============================================================================
+
+
+import urllib.request
+import urllib.parse
+
+_venv_sp = "/home/orangepi/octoeverywhere-env/lib/python3.10/site-packages"
+if _venv_sp not in sys.path:
+    sys.path.append(_venv_sp)
+try:
+    import paho.mqtt.client as paho_mqtt
+except Exception:
+    paho_mqtt = None
+
+PRINTER_SETTINGS_FILE = os.path.join(BASE_DIR, "tuya/printer_settings.json")
+
+printer_monitor_state = {
+    "monitoring_enabled": True,
+    "printers": {
+        "elegoo_cc2": {
+            "name": "Elegoo CC2", "ip": "10.0.100.82", "online": False, "state": "offline",
+            "extruder_temp": 0.0, "extruder_target": 0.0, "bed_temp": 0.0, "bed_target": 0.0,
+            "progress": 0, "print_time": "--", "time_left": "--", "est_finish": "--", "last_seen": 0
+        },
+        "snapmaker_u1": {
+            "name": "Snapmaker U1", "ip": "10.0.100.85", "port": 7125, "online": False, "state": "offline",
+            "extruder_temp": 0.0, "extruder_target": 0.0, "bed_temp": 0.0, "bed_target": 0.0,
+            "toolheads": {}, "progress": 0, "print_time": "--", "time_left": "--", "est_finish": "--", "last_seen": 0
+        }
+    },
+    "shutdown_rules": {
+        "elegoo_cc2": {"enabled": False, "tuya_device_id": "", "temp_threshold": 50.0, "offset_minutes": 5, "shutdown_scheduled_at": None, "saw_active_print": False},
+        "snapmaker_u1": {"enabled": False, "tuya_device_id": "", "temp_threshold": 50.0, "offset_minutes": 5, "shutdown_scheduled_at": None, "saw_active_print": False}
+    }
+}
+
+if os.path.exists(PRINTER_SETTINGS_FILE):
+    try:
+        with open(PRINTER_SETTINGS_FILE, "r") as _pf:
+            _saved = json.load(_pf)
+            if "monitoring_enabled" in _saved:
+                printer_monitor_state["monitoring_enabled"] = bool(_saved["monitoring_enabled"])
+            for _pk, _rv in _saved.get("shutdown_rules", {}).items():
+                if _pk in printer_monitor_state["shutdown_rules"] and isinstance(_rv, dict):
+                    printer_monitor_state["shutdown_rules"][_pk].update(_rv)
+    except Exception:
+        pass
+
+def save_printer_settings():
+    try:
+        os.makedirs(os.path.dirname(PRINTER_SETTINGS_FILE), exist_ok=True)
+        with open(PRINTER_SETTINGS_FILE, "w") as _pf:
+            json.dump({
+                "monitoring_enabled": printer_monitor_state["monitoring_enabled"],
+                "shutdown_rules": printer_monitor_state["shutdown_rules"]
+            }, _pf, indent=4)
+    except Exception as _e:
+        logger.error(f"[PrinterMonitor] Failed saving settings: {_e}")
+
+def _fmt_duration_hms(sec):
+    try:
+        s = max(0, int(float(sec)))
+        h, rem = divmod(s, 3600)
+        m, s = divmod(rem, 60)
+        return f"{h:02d}:{m:02d}:{s:02d}" if h > 0 else f"{m:02d}:{s:02d}"
+    except Exception:
+        return "--"
+
+def _fmt_est_finish(rem_sec):
+    try:
+        r = float(rem_sec)
+        if r <= 0:
+            return "--"
+        return (datetime.now() + timedelta(seconds=r)).strftime("%I:%M %p")
+    except Exception:
+        return "--"
+
+def _trigger_tuya_poweroff(device_id, state=False):
+    if not device_id:
+        return False
+    raw_id = str(device_id).strip()
+    dp = 1
+    if "_" in raw_id:
+        parts = raw_id.rsplit("_", 1)
+        if parts[1].isdigit():
+            raw_id = parts[0]
+            dp = int(parts[1])
+    logger.info(f"[PrinterMonitor] Sending Tuya state={state} to device={raw_id} dp={dp}")
+    return trigger_inv_tuya_device(raw_id, dp, state)
+
+def _elegoo_mqtt_worker():
+    if paho_mqtt is None:
+        logger.error("[ElegooMQTT] paho_mqtt import failed!")
+        return
+    sn = "F010N6JTFZS1VD3"
+    client_id = "1_PC_1619"
+    reg_topic = f"elegoo/{sn}/api_register"
+    req_topic = f"elegoo/{sn}/{client_id}/api_request"
+
+    def do_register(client):
+        try:
+            reg_payload = json.dumps({"client_id": client_id, "request_id": f"{client_id}_req"})
+            client.publish(reg_topic, reg_payload, qos=0)
+        except Exception:
+            pass
+
+    def request_sync(client):
+        try:
+            client.publish(req_topic, json.dumps({"type": "PING"}), qos=0)
+            req_payload = json.dumps({"id": int(time.time()), "method": 1002, "params": {}})
+            client.publish(req_topic, req_payload, qos=0)
+        except Exception:
+            pass
+
+    def on_connect(*args, **kwargs):
+        client = args[0]
+        rc = args[3] if len(args) > 3 else kwargs.get("rc", 0)
+        if str(rc) in ["0", "Success", "ReasonCode.SUCCESS"]:
+            client.subscribe(f"elegoo/{sn}/#")
+            do_register(client)
+            time.sleep(0.5)
+            request_sync(client)
+
+    def on_message(client, userdata, msg):
+        try:
+            raw = msg.payload.decode("utf-8", errors="ignore")
+            payload = json.loads(raw)
+
+            if "register_response" in msg.topic:
+                request_sync(client)
+                return
+
+            res = payload.get("result", {})
+            if not isinstance(res, dict):
+                return
+
+            p_data = printer_monitor_state["printers"]["elegoo_cc2"]
+            p_data["last_seen"] = time.time()
+            p_data["online"] = True
+            if p_data.get("state") == "offline":
+                p_data["state"] = "standby"
+
+            # Extruder temperatures
+            if "extruder" in res and isinstance(res["extruder"], dict):
+                ext = res["extruder"]
+                if "temperature" in ext and ext["temperature"] is not None:
+                    p_data["extruder_temp"] = float(ext["temperature"])
+                if "target" in ext and ext["target"] is not None:
+                    p_data["extruder_target"] = float(ext["target"])
+
+            # Bed temperatures
+            if "heater_bed" in res and isinstance(res["heater_bed"], dict):
+                bed = res["heater_bed"]
+                if "temperature" in bed and bed["temperature"] is not None:
+                    p_data["bed_temp"] = float(bed["temperature"])
+                if "target" in bed and bed["target"] is not None:
+                    p_data["bed_target"] = float(bed["target"])
+
+            # State & progress mapping (Elegoo CC2 puts state in print_status & progress in machine_status)
+            found_state = None
+            for pkey in ["print_status", "machine_status", "print", "print_stats", "status", "job"]:
+                if pkey in res and isinstance(res[pkey], dict):
+                    obj = res[pkey]
+                    st_val = obj.get("state") or obj.get("print_status")
+                    if isinstance(st_val, str) and st_val.strip():
+                        found_state = st_val.strip().lower()
+                    elif pkey == "machine_status" and "status" in obj and found_state is None:
+                        m_code = obj.get("status")
+                        if m_code == 2:
+                            found_state = "printing"
+                        elif m_code in (3, 4):
+                            found_state = "paused"
+                        elif m_code in (0, 1, 5):
+                            found_state = "complete"
+                    if "progress" in obj and obj["progress"] is not None:
+                        val = float(obj["progress"])
+                        p_data["progress"] = int(val * 100) if (0 < val <= 1.0) else int(val)
+                    cur_t = obj.get("CurrentTicks") if obj.get("CurrentTicks") is not None else obj.get("print_duration")
+                    rem_t = obj.get("remaining_time_sec")
+                    if cur_t is not None:
+                        c_sec = float(cur_t)
+                        if c_sec > 86400:
+                            c_sec /= 1000.0
+                        p_data["_cur_sec"] = c_sec
+                        p_data["print_time"] = _fmt_duration_hms(c_sec)
+                    if rem_t is not None:
+                        r_sec = float(rem_t)
+                        if r_sec > 86400 * 30:
+                            r_sec /= 1000.0
+                        p_data["_rem_base_sec"] = r_sec
+                        p_data["_rem_base_at"] = time.time()
+
+            if "state" in res and isinstance(res["state"], str):
+                found_state = res["state"].lower()
+
+            if found_state:
+                p_data["state"] = found_state
+
+
+            # Compute Elegoo CC2 time_left & est_finish using native remaining_time_sec (with smooth 1s decay)
+            c_sec = float(p_data.get("_cur_sec") or 0.0)
+            rem_base = p_data.get("_rem_base_sec")
+            rem_at = float(p_data.get("_rem_base_at") or 0.0)
+            prog_pct = int(p_data.get("progress") or 0)
+            if p_data.get("state") in ("printing", "paused"):
+                rem_sec = 0.0
+                if rem_base is not None and float(rem_base) > 0:
+                    elapsed_since_sync = max(0.0, time.time() - rem_at) if rem_at > 0 else 0.0
+                    rem_sec = max(0.0, float(rem_base) - elapsed_since_sync)
+                elif c_sec > 0 and prog_pct > 0:
+                    prog_f = prog_pct / 100.0
+                    rem_sec = c_sec * (1.0 - prog_f) / prog_f
+                p_data["time_left"] = _fmt_duration_hms(rem_sec)
+                p_data["est_finish"] = _fmt_est_finish(rem_sec)
+            else:
+                p_data["_rem_base_sec"] = None
+                p_data["time_left"] = "--"
+                p_data["est_finish"] = "--"
+
+        except Exception:
+            pass
+
+    mqtt_state = {"connected": False}
+
+    def on_disconnect(*args, **kwargs):
+        mqtt_state["connected"] = False
+
+    def create_and_connect():
+        try:
+            c = paho_mqtt.Client(client_id=client_id, callback_api_version=paho_mqtt.CallbackAPIVersion.VERSION2)
+        except Exception:
+            c = paho_mqtt.Client(client_id=client_id)
+        c.username_pw_set("elegoo", "123456")
+        c.on_connect = on_connect
+        c.on_disconnect = on_disconnect
+        c.on_message = on_message
+        c.connect("10.0.100.82", 1883, keepalive=15)
+        c.loop_start()
+        return c
+
+    client = None
+    last_poll = 0
+    last_reg = 0
+
+    while True:
+        now = time.time()
+        el_state = printer_monitor_state["printers"]["elegoo_cc2"]
+        stale = (now - el_state.get("last_seen", 0) > 15)
+
+        if client is None or not mqtt_state["connected"] or not client.is_connected() or (stale and now - last_reg >= 12):
+            try:
+                if client is not None:
+                    try:
+                        client.loop_stop()
+                        client.disconnect()
+                    except Exception:
+                        pass
+                client = create_and_connect()
+                mqtt_state["connected"] = True
+                time.sleep(0.3)
+                do_register(client)
+                time.sleep(0.3)
+                request_sync(client)
+                last_reg = now
+                last_poll = now
+            except Exception:
+                client = None
+                mqtt_state["connected"] = False
+                el_state["online"] = False
+                el_state["state"] = "offline"
+                time.sleep(3)
+                continue
+
+        if now - last_poll >= 4:
+            last_poll = now
+            request_sync(client)
+
+        if stale:
+            el_state["online"] = False
+            el_state["state"] = "offline"
+
+        time.sleep(2)
+
+def _printer_monitor_worker():
+    while True:
+        if printer_monitor_state["monitoring_enabled"]:
+            # 1. Snapmaker U1 Polling
+            sm = printer_monitor_state["printers"]["snapmaker_u1"]
+            try:
+                # Query print status, bed, display, and all four extruders
+                u1_url = f"http://{sm['ip']}:{sm['port']}/printer/objects/query?print_stats&heater_bed&display_status&extruder&extruder1&extruder2&extruder3"
+                req_u1 = urllib.request.Request(u1_url, headers={"User-Agent": "OPiDashboard/1.0"})
+                with urllib.request.urlopen(req_u1, timeout=3.0) as resp:
+                    res_json = json.loads(resp.read().decode("utf-8"))
+                    st = res_json.get("result", {}).get("status", {})
+                
+                sm["online"] = True
+                sm["last_seen"] = time.time()
+
+                if "print_stats" in st:
+                    ps = st["print_stats"]
+                    sm["state"] = ps.get("state", "standby")
+                    p_dur = float(ps.get("print_duration") or 0.0)
+                    sm["print_time"] = _fmt_duration_hms(p_dur) if p_dur > 0 else "--"
+                    fname = str(ps.get("filename") or "").strip()
+                    if fname and sm.get("_cached_fname") != fname:
+                        try:
+                            m_url = f"http://{sm['ip']}:{sm['port']}/server/files/metadata?filename={urllib.parse.quote(fname)}"
+                            with urllib.request.urlopen(m_url, timeout=2.0) as m_resp:
+                                m_data = json.loads(m_resp.read().decode("utf-8")).get("result", {})
+                                sm["_cached_fname"] = fname
+                                sm["_cached_est_sec"] = float(m_data.get("estimated_time") or 0.0)
+                        except Exception:
+                            pass
+                if "heater_bed" in st:
+                    sm["bed_temp"] = float(st["heater_bed"].get("temperature", 0.0))
+                    sm["bed_target"] = float(st["heater_bed"].get("target", 0.0))
+                if "display_status" in st:
+                    prog_raw = float(st["display_status"].get("progress", 0.0))
+                    sm["progress"] = int(prog_raw * 100)
+                    p_dur = float(st.get("print_stats", {}).get("print_duration") or 0.0)
+                    est_sec = float(sm.get("_cached_est_sec") or 0.0)
+                    if str(sm.get("state", "")).lower() in ("printing", "paused"):
+                        rem_sm = 0.0
+                        if est_sec > 0 and p_dur > 0:
+                            rem_sm = max(0.0, est_sec - p_dur)
+                        elif prog_raw > 0.01 and p_dur > 0:
+                            rem_sm = max(0.0, p_dur * (1.0 - prog_raw) / prog_raw)
+                        sm["time_left"] = _fmt_duration_hms(rem_sm)
+                        sm["est_finish"] = _fmt_est_finish(rem_sm)
+                    else:
+                        sm["time_left"] = "--"
+                        sm["est_finish"] = "--"
+
+                t_temps = {}
+                for i, t_name in enumerate(["extruder", "extruder1", "extruder2", "extruder3"]):
+                    if t_name in st and isinstance(st[t_name], dict):
+                        t_temps[f"T{i}"] = {
+                            "temp": float(st[t_name].get("temperature", 0.0)),
+                            "target": float(st[t_name].get("target", 0.0))
+                        }
+                sm["toolheads"] = t_temps
+                if "T0" in t_temps:
+                    sm["extruder_temp"] = t_temps["T0"]["temp"]
+                    sm["extruder_target"] = t_temps["T0"]["target"]
+
+            except Exception as e:
+                # Fallback to direct extruder query if combo query failed
+                try:
+                    f_url = f"http://{sm['ip']}:{sm['port']}/printer/objects/query?extruder&extruder1&extruder2&extruder3"
+                    f_req = urllib.request.Request(f_url, headers={"User-Agent": "OPiDashboard/1.0"})
+                    with urllib.request.urlopen(f_req, timeout=2.5) as f_resp:
+                        f_st = json.loads(f_resp.read().decode("utf-8")).get("result", {}).get("status", {})
+                    t_temps = {}
+                    for i, t_name in enumerate(["extruder", "extruder1", "extruder2", "extruder3"]):
+                        if t_name in f_st and isinstance(f_st[t_name], dict):
+                            t_temps[f"T{i}"] = {
+                                "temp": float(f_st[t_name].get("temperature", 0.0)),
+                                "target": float(f_st[t_name].get("target", 0.0))
+                            }
+                    if t_temps:
+                        sm["toolheads"] = t_temps
+                        sm["online"] = True
+                        sm["last_seen"] = time.time()
+                except Exception as ex:
+                    print(f"[Snapmaker] Telemetry error: {e} | Fallback error: {ex}")
+                    sm["online"] = False
+                    sm["state"] = "offline"
+                    for _oct in range(2, 255):
+                        _cand = f"10.0.100.{_oct}"
+                        try:
+                            with socket.socket() as _s:
+                                _s.settimeout(0.08)
+                                if _s.connect_ex((_cand, sm["port"])) == 0:
+                                    sm["ip"] = _cand
+                                    logger.info(f"[Snapmaker] Auto-discovered Moonraker at {_cand}:{sm['port']}")
+                                    break
+                        except Exception:
+                            pass
+
+            # 2. Check Elegoo heartbeat timeout (35s grace so idle MQTT pauses don't flicker state)
+            el = printer_monitor_state["printers"]["elegoo_cc2"]
+            if time.time() - el.get("last_seen", 0) > 35:
+                el["online"] = False
+                el["state"] = "offline"
+
+            # 3. Safety Interlock & Shutdown Rule Evaluation (requires transition from active print)
+            now = time.time()
+            for p_key in ["snapmaker_u1", "elegoo_cc2"]:
+                rule = printer_monitor_state["shutdown_rules"].get(p_key, {})
+                printer = printer_monitor_state["printers"].get(p_key, {})
+
+                if rule.get("enabled") and rule.get("tuya_device_id"):
+                    st_lower = str(printer.get("state", "")).lower()
+                    toolheads = printer.get("toolheads", {})
+                    if toolheads:
+                        max_ext = max([th["temp"] for th in toolheads.values()] + [0.0])
+                        max_ext_target = max([th["target"] for th in toolheads.values()] + [0.0])
+                    else:
+                        max_ext = float(printer.get("extruder_temp", 999.0))
+                        max_ext_target = float(printer.get("extruder_target", 0.0))
+
+                    if st_lower in ["printing", "paused", "busy"] or max_ext_target > 0.0 or max_ext > 65.0:
+                        if not rule.get("saw_active_print"):
+                            rule["saw_active_print"] = True
+                            rule["shutdown_scheduled_at"] = None
+                            save_printer_settings()
+                        elif st_lower in ["printing", "paused", "busy"] and rule.get("shutdown_scheduled_at") is not None:
+                            rule["shutdown_scheduled_at"] = None
+                            save_printer_settings()
+                        continue
+
+                    is_complete = bool(rule.get("saw_active_print")) and (
+                        st_lower in ["complete", "completed", "finished", "stopped", "done", "success", "standby", "idle", "ready"]
+                    )
+                    temp_safe = (0.0 <= max_ext <= float(rule.get("temp_threshold", 50.0)))
+
+                    if is_complete and (temp_safe or rule.get("shutdown_scheduled_at") is not None):
+                        if rule.get("shutdown_scheduled_at") is None:
+                            raw_offset = rule.get("offset_minutes") if rule.get("offset_minutes") is not None else rule.get("delay_minutes", 3)
+                            delay_sec = max(0, int(raw_offset)) * 60
+                            rule["shutdown_scheduled_at"] = now + delay_sec
+                            save_printer_settings()
+                            logger.info(f"[PrinterMonitor] {printer.get('name')} finished & cooled ({max_ext}C <= {rule.get('temp_threshold')}C, state={st_lower}). Shutdown armed in {delay_sec}s.")
+                        if now >= rule["shutdown_scheduled_at"]:
+                            logger.info(f"[PrinterMonitor] Executing shutdown on {printer.get('name')} switch ({rule.get('tuya_device_id')})...")
+                            ok_off = _trigger_tuya_poweroff(rule.get("tuya_device_id"), state=False)
+                            if ok_off:
+                                rule["saw_active_print"] = False
+                                rule["shutdown_scheduled_at"] = None
+                                save_printer_settings()
+                            else:
+                                logger.error(f"[PrinterMonitor] Tuya power-off failed for {printer.get('name')}, retrying next cycle...")
+                else:
+                    rule["saw_active_print"] = False
+                    rule["shutdown_scheduled_at"] = None
+
+        time.sleep(3)
+
+# Start background monitoring daemons
+threading.Thread(target=_printer_monitor_worker, daemon=True).start()
+threading.Thread(target=_elegoo_mqtt_worker, daemon=True).start()
+
+@app.route('/api/printers/power-on', methods=['POST'])
+def api_printers_power_on():
+    data = request.get_json(silent=True) or {}
+    p_key = data.get("printer_key")
+    if p_key not in printer_monitor_state["shutdown_rules"]:
+        return jsonify({"success": False, "error": "Unknown printer key"}), 400
+    rule = printer_monitor_state["shutdown_rules"][p_key]
+    dev_id = rule.get("tuya_device_id") or rule.get("device_id")
+    if not dev_id:
+        return jsonify({"success": False, "error": "No Tuya smart switch linked to this printer"}), 400
+    ok = _trigger_tuya_poweroff(dev_id, state=True)
+    if ok:
+        return jsonify({"success": True, "message": "Power-on command sent"})
+    return jsonify({"success": False, "error": "Failed to send Tuya power-on command"}), 502
+
+@app.route('/api/printers/power-off', methods=['POST'])
+def api_printers_power_off():
+    data = request.get_json(silent=True) or {}
+    p_key = data.get("printer_key")
+    if p_key not in printer_monitor_state["shutdown_rules"]:
+        return jsonify({"success": False, "error": "Unknown printer key"}), 400
+    printer = printer_monitor_state["printers"].get(p_key, {})
+    st_lower = str(printer.get("state", "")).lower()
+    toolheads = printer.get("toolheads", {})
+    if toolheads:
+        max_ext = max([float(th.get("temp", 0.0)) for th in toolheads.values()] + [0.0])
+        max_target = max([float(th.get("target", 0.0)) for th in toolheads.values()] + [0.0])
+    else:
+        max_ext = float(printer.get("extruder_temp", 0.0) or 0.0)
+        max_target = float(printer.get("extruder_target", 0.0) or 0.0)
+    if st_lower in ["printing", "paused", "busy"] or max_target > 0.0 or max_ext > 65.0:
+        return jsonify({"success": False, "error": f"Safety Lock: Printer is busy or hotend is {max_ext:.0f}C"}), 409
+    rule = printer_monitor_state["shutdown_rules"][p_key]
+    dev_id = rule.get("tuya_device_id") or rule.get("device_id")
+    if not dev_id:
+        return jsonify({"success": False, "error": "No Tuya smart switch linked to this printer"}), 400
+    ok = _trigger_tuya_poweroff(dev_id, state=False)
+    if ok:
+        rule["saw_active_print"] = False
+        rule["shutdown_scheduled_at"] = None
+        save_printer_settings()
+        return jsonify({"success": True, "message": "Power-off command sent"})
+    return jsonify({"success": False, "error": "Failed to send Tuya power-off command"}), 502
+
+# Ensure printer_monitor_state & DEVICES_FILE are always defined
+if "DEVICES_FILE" not in globals():
+    DEVICES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "devices.json")
+
+@app.route('/api/printers/camera/<printer_key>', methods=['GET'])
+def api_printer_camera_frame(printer_key):
+    source = request.args.get("source", "builtin").strip().lower()
+    try:
+        if printer_key == "snapmaker_u1":
+            sm_ip = printer_monitor_state["printers"]["snapmaker_u1"].get("ip", "10.0.100.85")
+            req = urllib.request.Request(f"http://{sm_ip}/webcam/snapshot.jpg", headers={"User-Agent": "OPiDashboard/1.0"})
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                img_bytes = resp.read()
+            r = make_response(img_bytes)
+            r.headers["Content-Type"] = "image/jpeg"
+            r.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return r
+
+        elif printer_key == "elegoo_cc2":
+            if source == "tapo":
+                os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+                cap = cv2.VideoCapture(TAPO_RTSP_SUB, cv2.CAP_FFMPEG)
+                ok, frame = cap.read()
+                cap.release()
+                if not ok or frame is None:
+                    return jsonify({"status": "error", "message": "Tapo camera unreachable"}), 503
+                _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+                r = make_response(buf.tobytes())
+                r.headers["Content-Type"] = "image/jpeg"
+                r.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+                return r
+            else:
+                el_ip = printer_monitor_state["printers"]["elegoo_cc2"].get("ip", "10.0.100.82")
+                req = urllib.request.Request(f"http://{el_ip}:8080/video", headers={"User-Agent": "OPiDashboard/1.0"})
+                with urllib.request.urlopen(req, timeout=3.0) as resp:
+                    buf = b""
+                    while len(buf) < 524288:
+                        chunk = resp.read(8192)
+                        if not chunk:
+                            break
+                        buf += chunk
+                        soi = buf.find(b"\xff\xd8")
+                        if soi != -1:
+                            eoi = buf.find(b"\xff\xd9", soi + 2)
+                            if eoi != -1:
+                                jpg = buf[soi:eoi + 2]
+                                r = make_response(jpg)
+                                r.headers["Content-Type"] = "image/jpeg"
+                                r.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+                                return r
+                return jsonify({"status": "error", "message": "No JPEG frame from Elegoo stream"}), 502
+
+        return jsonify({"status": "error", "message": "Unknown printer"}), 400
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 502
+
+@app.route('/api/printers/status', methods=['GET'])
+def api_printers_status():
+    try:
+        tuya_list = []
+        if os.path.exists(DEVICES_FILE):
+            with open(DEVICES_FILE, "r") as df:
+                raw = json.load(df)
+                if isinstance(raw, list):
+                    for d in raw:
+                        if not isinstance(d, dict) or not d.get("id") or not str(d.get("ip", "")).strip():
+                            continue
+                        mapping = d.get("mapping")
+                        if isinstance(mapping, dict) and mapping:
+                            for dp_k, info in mapping.items():
+                                if isinstance(info, dict) and info.get("type") == "Boolean":
+                                    tuya_list.append({
+                                        "id": f"{d['id']}_{dp_k}",
+                                        "name": f"{d.get('name', 'Switch')} (Switch {dp_k})"
+                                    })
+                        else:
+                            tuya_list.append({"id": d["id"], "name": d.get("name", "Switch")})
+                elif isinstance(raw, dict):
+                    tuya_list = [{"id": k, "name": (v.get("name") if isinstance(v, dict) else str(v))} for k, v in raw.items()]
+        p_state = globals().get("printer_monitor_state") or {
+            "monitoring_enabled": True,
+            "printers": {},
+            "shutdown_rules": {}
+        }
+        return jsonify({
+            "status": "success",
+            "monitoring_enabled": p_state.get("monitoring_enabled", True),
+            "printers": p_state.get("printers", {}),
+            "shutdown_rules": p_state.get("shutdown_rules", {}),
+            "tuya_devices": tuya_list
+        })
+    except Exception as err:
+        import traceback
+        return jsonify({"status": "error", "message": str(err), "trace": traceback.format_exc()}), 200
+
+@app.route('/api/printers/toggle-monitoring', methods=['POST'])
+def api_printers_toggle_monitoring():
+    data = request.get_json(silent=True) or {}
+    enable = data.get("enable")
+    if enable is None:
+        printer_monitor_state["monitoring_enabled"] = not printer_monitor_state["monitoring_enabled"]
+    else:
+        printer_monitor_state["monitoring_enabled"] = bool(enable)
+    save_printer_settings()
+    return jsonify({"status": "success", "monitoring_enabled": printer_monitor_state["monitoring_enabled"]})
+
+@app.route('/api/printers/settings', methods=['POST'])
+def api_printers_settings():
+    data = request.get_json(silent=True) or {}
+    p_key = data.get("printer_key")
+    if p_key in printer_monitor_state["shutdown_rules"]:
+        rule = printer_monitor_state["shutdown_rules"][p_key]
+        if "enabled" in data:
+            rule["enabled"] = bool(data["enabled"])
+        if "temp_threshold" in data:
+            rule["temp_threshold"] = float(data["temp_threshold"])
+        if "offset_minutes" in data:
+            rule["offset_minutes"] = int(data["offset_minutes"])
+        if "tuya_device_id" in data:
+            rule["tuya_device_id"] = str(data["tuya_device_id"])
+        save_printer_settings()
+        return jsonify({"status": "success", "rule": rule})
+    return jsonify({"status": "error", "message": "Unknown printer key"}), 400
+
+
+# ==========================================
+
+# ==========================================
+
+# ==========================================
+# 3D PRINTERS SAFETY RULES API
+# ==========================================
+@app.route('/api/printers/rules', methods=['GET', 'POST'])
+def api_printer_rules():
+    global printer_monitor_state
+    if request.method == 'POST':
+        try:
+            data = request.get_json(force=True) or {}
+            printer_key = data.get('printer_key')
+            new_rule = data.get('rule', {})
+            
+            def apply_rule(key, r):
+                if key in printer_monitor_state["shutdown_rules"]:
+                    current = printer_monitor_state["shutdown_rules"][key]
+                    if "enabled" in r:
+                        current["enabled"] = bool(r["enabled"])
+                    if "device_id" in r or "tuya_device_id" in r:
+                        dev_id = str(r.get("device_id") or r.get("tuya_device_id") or "")
+                        current["tuya_device_id"] = dev_id
+                        current["device_id"] = dev_id
+                    if "temp_threshold" in r:
+                        current["temp_threshold"] = float(r["temp_threshold"])
+                    if "delay_minutes" in r or "offset_minutes" in r:
+                        raw_off = r.get("delay_minutes") if r.get("delay_minutes") is not None else r.get("offset_minutes"); offset = max(0, int(raw_off)) if raw_off is not None else 3
+                        current["offset_minutes"] = offset
+                        current["delay_minutes"] = offset
+
+            if printer_key:
+                apply_rule(printer_key, new_rule)
+            elif 'rules' in data:
+                for k, v in data['rules'].items():
+                    apply_rule(k, v)
+
+            save_printer_settings()
+            return jsonify({"success": True, "rules": printer_monitor_state["shutdown_rules"]})
+        except Exception as e:
+            return jsonify({"success": False, "error": str(e)}), 500
+
+    return jsonify({"success": True, "rules": printer_monitor_state["shutdown_rules"]})
+
+@app.route('/api/mikrotik/init_globals', methods=['GET'])
+def api_mikrotik_init_globals():
+    """
+    Pushes Tuya credentials and device IDs directly into MikroTik's volatile RAM
+    via Paramiko SSH. Never writes secrets to /system script or disk.
+    """
+    target = request.args.get("target", "home")
+    target_ip = MT_ROUTERS.get(target, MT_ROUTERS.get("home", MT_HOST))
+    
+    ros_commands = (
+        ':global TuyaKey38 "***REMOVED***"; '
+        ':global TuyaDev38 "***REMOVED***"; '
+        ':global TuyaKey45 "***REMOVED***"; '
+        ':global TuyaDev45 "***REMOVED***"; '
+        ':global PushoverToken "***REMOVED***"; '
+        ':global PushoverUser "***REMOVED***"; '
+        ':global TgBotHome "***REMOVED***"; '
+        ':global TgChatHome "***REMOVED***"; '
+        ':global OPiPass "***REMOVED***"; '
+        ':log info "[OPi Push] Global credentials injected into memory.";'
+    )
+    
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=5)
+        _, stdout, stderr = client.exec_command(ros_commands)
+        err = stderr.read().decode().strip()
+        client.close()
+        
+        if err:
+            logger.error(f"[INIT GLOBALS] MikroTik SSH error: {err}")
+            return jsonify({"status": "error", "message": err}), 500
+            
+        logger.info("[INIT GLOBALS] Successfully pushed secrets to MikroTik volatile memory.")
+        return jsonify({"status": "success", "message": "Globals pushed to MikroTik RAM."}), 200
+    except Exception as e:
+        logger.error(f"[INIT GLOBALS] Failed to connect: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+def _flush_ram_on_exit():
+    try:
+        if hasattr(power_polling_thread, "ram_history") and power_polling_thread.ram_history:
+            with open(POWER_LOG_FILE, 'w') as f:
+                json.dump(power_polling_thread.ram_history, f)
+    except Exception: pass
+    try:
+        if hasattr(poll_solar_data, "pending_rows") and poll_solar_data.pending_rows:
+            with open(SOLAR_CSV_FILE, mode='a', newline='') as f:
+                csv.writer(f).writerows(poll_solar_data.pending_rows)
+    except Exception: pass
+    try:
+        if hasattr(jw_realtime_update, "ram_lines") and jw_realtime_update.ram_lines:
+            with open(JW_LOG_FILE, 'w') as f:
+                f.write("\n".join(jw_realtime_update.ram_lines) + "\n")
+    except Exception: pass
+
+atexit.register(_flush_ram_on_exit)
+
+import atexit, signal, sys
+
+def _flush_jw_ram_on_exit(*args):
+    try:
+        if hasattr(jw_realtime_update, "ram_lines") and jw_realtime_update.ram_lines:
+            with open(JW_LOG_FILE, 'w') as f:
+                f.write("\n".join(jw_realtime_update.ram_lines) + "\n")
+    except Exception:
+        pass
+
+atexit.register(_flush_jw_ram_on_exit)
+def _sigterm_handler(signum, frame):
+    _flush_jw_ram_on_exit()
+    sys.exit(0)
+
+signal.signal(signal.SIGTERM, _sigterm_handler)
+signal.signal(signal.SIGINT, _sigterm_handler)
+
+def _sync_jw_breaker_hardware_state():
+    sw = jw_state.get("discharge_switch", "")
+    if "_" not in sw:
+        return
+    try:
+        dev_id, dp_str = sw.rsplit("_", 1)
+        if not os.path.exists(DEVICES_FILE):
+            return
+        with open(DEVICES_FILE, "r") as df:
+            devices = json.load(df)
+        device = next((d for d in devices if d.get("id") == dev_id), None)
+        if not device:
+            return
+        dev = tinytuya.OutletDevice(dev_id, device["ip"], device["key"])
+        dev.set_version(float(device.get("version", 3.3)))
+        dev.set_socketTimeout(4)
+        status = dev.status()
+        dps = status.get("dps", {}) if isinstance(status, dict) else {}
+        if dp_str in dps:
+            ac_is_on = bool(dps[dp_str])
+            physically_discharging = not ac_is_on
+            if jw_state.get("is_discharging") != physically_discharging:
+                jw_state["is_discharging"] = physically_discharging
+                keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
+                with open(JW_SETTINGS_FILE, 'w') as sf:
+                    json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+                log_event(f"JW BOOT SYNC: Hardware AC Breaker DP {dp_str} is {'ON' if ac_is_on else 'OFF'} -> Resumed is_discharging={physically_discharging}.")
+            else:
+                logger.info(f"[JW BOOT SYNC] Confirmed hardware AC Breaker DP {dp_str} matches is_discharging={physically_discharging}")
+    except Exception as e:
+        logger.warning(f"[JW BOOT SYNC] Could not query Tuya breaker hardware state: {e}")
+
+def _seed_jw_from_log_and_start_watchdog():
+    try:
+        if os.path.exists(JW_LOG_FILE):
+            with open(JW_LOG_FILE, 'r') as f:
+                lines = [l.strip() for l in f if l.strip() and not l.startswith("timestamp")]
+            if lines:
+                parts = lines[-1].split(",")
+                if len(parts) >= 4:
+                    jw_state["v"] = float(parts[1])
+                    jw_state["c"] = float(parts[2])
+                    jw_state["soc"] = int(float(parts[3]))
+    except Exception as e:
+        logger.warning(f"[JW SEED] Could not seed last telemetry: {e}")
+
+    _sync_jw_breaker_hardware_state()
+    if jw_state.get("is_discharging") and not jw_state.get("last_bms_ts"):
+        jw_state["last_bms_ts"] = time.time()
+
+    def _jw_stale_watchdog():
+        while True:
+            time.sleep(60)
+            try:
+                if jw_state.get("is_discharging"):
+                    last_ts = jw_state.get("last_bms_ts", 0)
+                    # If no BMS update received for 10+ minutes while discharging, fail-safe AC breaker ON
+                    if last_ts > 0 and (time.time() - last_ts) > 600:
+                        sw = jw_state.get("discharge_switch", "")
+                        ok = True
+                        if "_" in sw:
+                            dev_id, dp_str = sw.rsplit("_", 1)
+                            ok = trigger_inv_tuya_device(dev_id, int(dp_str), True)
+                        if ok:
+                            jw_state["is_discharging"] = False
+                            keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
+                            with open(JW_SETTINGS_FILE, 'w') as sf:
+                                json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+                            log_event("JW FAIL-SAFE: No ESP32 telemetry for >10 min during discharge. AC Breaker turned ON to protect NAS.")
+            except Exception as we:
+                logger.error(f"[JW WATCHDOG] Error: {we}")
+
+    threading.Thread(target=_jw_stale_watchdog, daemon=True).start()
+
+_seed_jw_from_log_and_start_watchdog()
+
+
+NAS_LIFEPO4_SHUTDOWN_FILE = 'config/nas_lifepo4_shutdown.json'
+_nas_low_samples = 0
+
+def load_nas_lifepo4_shutdown():
+    defaults = {
+        "enabled": False,
+        "trigger_voltage": 12.3,
+        "trigger_soc": 15,
+        "sync_before_shutdown": True,
+        "stop_docker": True,
+        "stop_array": True,
+        "require_confirm_sample": True,
+        "triggered": False
+    }
+    if os.path.exists(NAS_LIFEPO4_SHUTDOWN_FILE):
+        try:
+            with open(NAS_LIFEPO4_SHUTDOWN_FILE, 'r') as sf:
+                defaults.update(json.load(sf))
+        except Exception as e:
+            logger.error(f"[NAS LIFEPO4] Load error: {e}")
+    return defaults
+
+def save_nas_lifepo4_shutdown(cfg):
+    os.makedirs(os.path.dirname(NAS_LIFEPO4_SHUTDOWN_FILE), exist_ok=True)
+    with open(NAS_LIFEPO4_SHUTDOWN_FILE, 'w') as sf:
+        json.dump(cfg, sf, indent=4)
+
+def _evaluate_nas_lifepo4_shutdown(v, soc):
+    global _nas_low_samples
+    cfg = load_nas_lifepo4_shutdown()
+    if not cfg.get("enabled") or cfg.get("triggered"):
+        _nas_low_samples = 0
+        return
+
+    v_trig = float(cfg.get("trigger_voltage") or 0.0)
+    soc_trig = int(cfg.get("trigger_soc") or 0)
+    hit_v = (v_trig > 0.0 and 0.0 < v <= v_trig)
+    hit_soc = (soc_trig > 0 and 0 < soc <= soc_trig)
+
+    if not (hit_v or hit_soc):
+        _nas_low_samples = 0
+        return
+
+    _nas_low_samples += 1
+    needed = 2 if cfg.get("require_confirm_sample", True) else 1
+    if _nas_low_samples < needed:
+        return
+
+    _nas_low_samples = 0
+    cfg["triggered"] = True
+    save_nas_lifepo4_shutdown(cfg)
+
+    steps = []
+    if cfg.get("sync_before_shutdown", True):
+        steps.append("sync")
+    if cfg.get("stop_docker", True):
+        steps.append("/etc/rc.d/rc.docker stop || true")
+    if cfg.get("stop_array", True):
+        steps.append("/usr/local/emhttp/bin/emhttp_event stop_array || true")
+    if cfg.get("sync_before_shutdown", True):
+        steps.append("sync")
+    steps.append("/sbin/poweroff")
+    remote_cmd = " ; ".join(steps)
+
+    logger.warning(f"[NAS LIFEPO4] Threshold hit (v={v}V, soc={soc}%). Shutting down {NAS_IP}...")
+    subprocess.Popen([
+        "ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=5",
+        "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", remote_cmd
+    ])
+
+@app.route('/nas/lifepo4_shutdown', methods=['GET', 'POST'])
+def nas_lifepo4_shutdown_route():
+    if request.method == 'POST':
+        if session.get('user_role') not in [None, 'admin']:
+            return jsonify({'status': 'error', 'message': 'Admin required'}), 403
+        data = request.get_json(silent=True) or {}
+        cfg = load_nas_lifepo4_shutdown()
+        for k in ["enabled", "trigger_voltage", "trigger_soc", "sync_before_shutdown", "stop_docker", "stop_array", "require_confirm_sample", "triggered"]:
+            if k in data:
+                cfg[k] = data[k]
+        save_nas_lifepo4_shutdown(cfg)
+        return jsonify({'status': 'success', 'message': 'LiFePO4 shutdown settings saved.', 'settings': cfg})
+    return jsonify({'status': 'success', 'settings': load_nas_lifepo4_shutdown()})
+
+try:
+    threading.Thread(target=monitor_fan, daemon=True).start()
+except Exception as e:
+    logger.error(f"[CPU FAN] Thread start error: {e}")
+
+if __name__ == '__main__':
+    try:
+        if not any(t.name == 'CpuFanThread' for t in threading.enumerate()):
+            threading.Thread(target=monitor_fan, name='CpuFanThread', daemon=True).start()
+    except Exception:
+        pass
+    app.run(host='0.0.0.0', port=5000, debug=False)

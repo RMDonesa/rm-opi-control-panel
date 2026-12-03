@@ -1,0 +1,40 @@
+services:
+  flask-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rm_opi_dashboard
+    restart: always
+    privileged: true
+    network_mode: host
+    env_file: ../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=Asia/Manila
+    volumes:
+      - /dev:/dev
+      - /etc/asound.conf:/etc/asound.conf:ro
+      - /sys:/sys
+      - /proc/device-tree:/proc/device-tree:ro
+      - /etc/orangepi-release:/etc/orangepi-release:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+      - /home/orangepi/.ssh:/home/orangepi/.ssh:ro
+      - /root/.ssh:/root/.ssh:ro
+      - /home/orangepi/flask/app.py:/home/orangepi/flask/app.py:ro
+      - /home/orangepi/flask/sems_client.py:/home/orangepi/flask/sems_client.py:ro
+      - /home/orangepi/flask/net_monitor.py:/home/orangepi/flask/net_monitor.py:ro
+      - /home/orangepi/flask/generate_daily_codes.py:/home/orangepi/flask/generate_daily_codes.py:ro
+      - /home/orangepi/flask/hotspot_sync.py:/home/orangepi/flask/hotspot_sync.py:ro
+      - /home/orangepi/flask/config:/home/orangepi/flask/config
+      - /home/orangepi/flask/data:/home/orangepi/flask/data
+      - /home/orangepi/flask/logs:/home/orangepi/flask/logs
+      - /home/orangepi/flask/mikrotik:/home/orangepi/flask/mikrotik
+      - /home/orangepi/flask/solar:/home/orangepi/flask/solar
+      - /home/orangepi/flask/tuya:/home/orangepi/flask/tuya
+      - /home/orangepi/flask/audio:/home/orangepi/flask/audio
+      - /home/orangepi/flask/timelapse:/home/orangepi/flask/timelapse
+      - /home/orangepi/flask/templates:/home/orangepi/flask/templates
+      - /home/orangepi/flask/static:/home/orangepi/flask/static
+      - /home/orangepi/flask/backup:/home/orangepi/flask/backup
