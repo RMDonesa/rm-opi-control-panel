@@ -36,6 +36,7 @@ from librouteros import connect
 # Custom module imports
 from net_monitor import load_net_monitor_config, save_net_monitor_config, start_net_monitor
 import jw_charge
+from auth_sessions import AuthSessions, RequestAwareSessionInterface
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -133,11 +134,30 @@ def add_cors_headers(response):
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 app.config['SECRET_KEY'] = os.environ.get("FLASK_SECRET_KEY")
-app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=365)  # 1 Year duration
+# Remember-me: 30-day cookie, re-issued on every request (sliding expiry), so
+# family members rarely sign in again. Secure is set per request (HTTPS only).
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+app.config['SESSION_REFRESH_EACH_REQUEST'] = True
 app.config['SESSION_COOKIE_NAME'] = 'opi_session'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-app.config['SESSION_COOKIE_SECURE'] = False  # Set to True if always accessed via HTTPS (opi.rmdonesa.com)
+app.config['SESSION_COOKIE_SECURE'] = False  # fallback only; see RequestAwareSessionInterface
+app.session_interface = RequestAwareSessionInterface()
+auth_sessions = AuthSessions(os.path.join(BASE_DIR, 'data/auth_sessions.json'),
+                             app.config['PERMANENT_SESSION_LIFETIME'].total_seconds())
+
+@app.before_request
+def enforce_auth_session():
+    """Drop a session whose login was revoked (logout) or expired server-side."""
+    if 'user_role' not in session:
+        return
+    sid = session.get('sid')
+    if sid is None:
+        # Signed in before this registry existed: register once, stay signed in.
+        session['sid'] = auth_sessions.create(session.get('user_email', ''))
+        session.permanent = True
+    elif not auth_sessions.is_active(sid):
+        session.clear()
 
 @app.before_request
 def enforce_proxy_host_fallback():
@@ -519,7 +539,10 @@ def save_app_settings(settings):
 def home():
     fan_settings = load_fan_settings()
     fan_disabled = not fan_settings["fan_enabled"]
-    return render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled)
+    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled))
+    # Never serve the page shell from browser cache/bfcache (Back after logout).
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 @app.route('/save_fan_settings', methods=['POST'])
 def save_fan_settings_route():
@@ -889,9 +912,11 @@ def google_oauth_login():
         user_email = idinfo.get('email', '').lower().strip()
         if user_email in WHITELISTED_USERS:
             assigned_role = WHITELISTED_USERS[user_email]
+            session.clear()
             session['user_role'] = assigned_role
             session['user_email'] = user_email
-            session.permanent = True  
+            session['sid'] = auth_sessions.create(user_email)
+            session.permanent = True
             return jsonify({
                 "success": True, 
                 "role": assigned_role, 
@@ -906,12 +931,18 @@ def google_oauth_login():
 
 @app.route('/logout', methods=['POST'])
 def backend_logout():
+    # CSRF: only same-origin JS can send a JSON POST (a cross-site form cannot set
+    # this content type without a CORS preflight, which is never allowed here).
+    if not request.is_json:
+        return jsonify({"status": "error", "message": "Bad request"}), 400
+    # Revoke server-side first, so any stale copy of the cookie is useless.
+    auth_sessions.revoke(session.get('sid'))
     session.clear()
-    
+
     resp = make_response(jsonify({"status": "success"}))
-    
+
     # Force delete the session cookie on the browser
-    resp.delete_cookie(app.config.get('SESSION_COOKIE_NAME', 'session'))
+    resp.delete_cookie(app.config.get('SESSION_COOKIE_NAME', 'session'), path='/')
     
     # Prevent caching of auth states
     resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'

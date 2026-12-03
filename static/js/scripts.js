@@ -80,6 +80,8 @@ async function logout() {
     } catch (err) {
         console.error("Logout request failed:", err);
     } finally {
+        // Stop Google from silently re-selecting this account on the login page.
+        try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
         // 3. Redirect only after Flask completes the logout
         window.location.replace('/');
     }
@@ -1705,13 +1707,14 @@ document.addEventListener("DOMContentLoaded", function() {
                 runDashboardInitialization();
             }
         } else {
-            // Only force logout if the server explicitly replied with no valid session AND local had nothing
-            if (!savedLogin) {
-                localStorage.removeItem('loggedIn');
-                localStorage.removeItem('userRole');
-                document.getElementById('login-form').style.display = 'flex';
-                document.getElementById('control-panel').style.display = 'none';
-            }
+            // The server is the source of truth: no valid session means the login
+            // screen, even if this device remembered a login (logged out elsewhere,
+            // expired, or revoked). Offline/network errors are handled in catch().
+            localStorage.removeItem('loggedIn');
+            localStorage.removeItem('userRole');
+            if (savedLogin) { window.location.replace('/'); return; } // stop polls started by fast resume
+            document.getElementById('login-form').style.display = '';
+            document.getElementById('control-panel').style.display = 'none';
         }
     })
     .catch(() => {

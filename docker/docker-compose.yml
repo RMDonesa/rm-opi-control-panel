@@ -26,6 +26,7 @@ services:
       - /home/orangepi/flask/sems_client.py:/home/orangepi/flask/sems_client.py:ro
       - /home/orangepi/flask/net_monitor.py:/home/orangepi/flask/net_monitor.py:ro
       - /home/orangepi/flask/jw_charge.py:/home/orangepi/flask/jw_charge.py:ro
+      - /home/orangepi/flask/auth_sessions.py:/home/orangepi/flask/auth_sessions.py:ro
       - /home/orangepi/flask/generate_daily_codes.py:/home/orangepi/flask/generate_daily_codes.py:ro
       - /home/orangepi/flask/hotspot_sync.py:/home/orangepi/flask/hotspot_sync.py:ro
       - /home/orangepi/flask/config:/home/orangepi/flask/config

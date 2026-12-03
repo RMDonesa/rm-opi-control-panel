@@ -1,9 +1,11 @@
 /* Login + Home (member panel) + shared small components. Tokens live in theme.css. */
 
 /* ---------- Login ---------- */
-.login { display: grid; place-items: center; background: var(--ground); padding: 24px; }
+/* Flex + margin:auto centers the card both ways whatever display JS sets, and
+   stays scrollable (no clipped top) when the viewport is shorter than the card. */
+.login { display: flex; background: var(--ground); padding: 24px; overflow-y: auto; }
 .login__card {
-  width: 100%; max-width: 360px; padding: 28px 24px;
+  margin: auto; width: 100%; max-width: 360px; padding: 28px 24px;
   background: var(--panel); border: 1px solid var(--rule);
   border-radius: var(--r-lg); display: grid; gap: 14px; justify-items: start;
 }
