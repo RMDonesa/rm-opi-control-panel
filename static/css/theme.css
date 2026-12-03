@@ -136,7 +136,7 @@ input, textarea { caret-color: var(--line); }
 }
 .lines::-webkit-scrollbar { display: none; }
 .line-group { display: flex; align-items: stretch; flex: none; }
-.line-group + .line-group { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--rule); }
+.line-group + .line-group { margin-left: 14px; }
 .line-group:not(:has(> .tab-link:not([style*="none"]):not(.hidden))) { display: none; }
 #control-panel .tab-link {
   --c: var(--line-home);
@@ -209,10 +209,7 @@ input, textarea { caret-color: var(--line); }
 #relay-control-tab .grid button:hover { border-color: var(--ink-3); color: var(--ink) !important; }
 #relay-control-tab .grid button:active { transform: translateY(1px); }
 
-/* Old edge arrows: tab bar + swipe cover phones; keep arrows for wide screens only */
-body .edge-nav-btn { background: var(--panel) !important; backdrop-filter: none !important; box-shadow: none !important; border-color: var(--rule-strong) !important; }
-body .idle-breathe { animation: none !important; opacity: .7; }
-@media (max-width: 1023px) { body .edge-nav-btn { display: none !important; } }
+/* Edge arrows keep their original glass look (index.html) on every screen size */
 
 /* System footer */
 #opi-compact-footer { max-width: 72rem; margin: 24px auto 0; background: none; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 12px; justify-content: flex-start; padding: 10px 16px; gap: 4px 18px; }
