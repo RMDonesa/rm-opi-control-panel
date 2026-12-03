@@ -3815,7 +3815,7 @@ def test_alert():
     return jsonify({"status": "success"})
 
 def say(text, use_tts_volume=False):
-    """Generates audio dynamically with edge-tts (en-PH-RosaNeural) and plays over hardware speaker"""
+    """Generates audio dynamically with edge-tts (en-US-JennyNeural) and plays over hardware speaker"""
     try:
         def run_tts():
             current_settings = load_alert_settings()
@@ -3852,11 +3852,11 @@ def say(text, use_tts_volume=False):
             notify_path = "/tmp/notify.mp3"
             generated = False
 
-            # 1. Primary: edge-tts (Philippine English Rosa Neural)
+            # 1. Primary: edge-tts (US English Jenny Neural, neutral accent)
             try:
                 cmd = [
                     "edge-tts",
-                    "--voice", "en-PH-RosaNeural",
+                    "--voice", "en-US-JennyNeural",
                     "--rate=-4%",
                     "--text", text,
                     "--write-media", notify_path
@@ -3867,11 +3867,11 @@ def say(text, use_tts_volume=False):
             except Exception as e:
                 print(f"[TTS] edge-tts error: {e}")
 
-            # 2. Fallback: gTTS (tl)
+            # 2. Fallback: gTTS (US English)
             if not generated:
                 try:
                     from gtts import gTTS
-                    tts = gTTS(text=text, lang='tl')
+                    tts = gTTS(text=text, lang='en', tld='com')
                     tts.save(notify_path)
                     generated = True
                 except Exception as e:
@@ -3898,7 +3898,7 @@ def phone_speak():
         import io
         from flask import send_file
         
-        tts = gTTS(text=text, lang='tl')
+        tts = gTTS(text=text, lang='en', tld='com')
         audio_stream = io.BytesIO()
         tts.write_to_fp(audio_stream)
         audio_stream.seek(0)
@@ -4120,7 +4120,7 @@ def run_fire_sequence(room_name):
         if IS_EARTHQUAKE_RUNNING:
             text = f"Emergency. Smoke detected in the {room_name}. Please evacuate immediately."
             try:
-                tts = gTTS(text=text, lang='tl')
+                tts = gTTS(text=text, lang='en', tld='com')
                 tts.save("/tmp/fire_notify.mp3")
                 subprocess.run(["mpg123", "-f", str(scale_factor), silence, "/tmp/fire_notify.mp3"], 
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
