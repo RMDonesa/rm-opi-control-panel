@@ -3980,27 +3980,72 @@ const tabTriggers = {
 
 
 // This function intercepts Google's automated cryptographic response packet
-function handleGoogleAuthResponse(response) {
-    document.getElementById('error-message').classList.add('hidden');
-    
-    fetch('/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential: response.credential })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
+// Shows "Signing in…" while the panel checks the Google sign-in, blocks repeat
+// taps, and turns every failure (refused, server error, timeout, offline) into a
+// visible message, so a slow sign-in never just looks stuck.
+const LOGIN_TIMEOUT_MS = 15000;
+let loginInFlight = false;
+
+function setLoginState(state, message) {
+    const form = document.getElementById('login-form');
+    const status = document.getElementById('login-status');
+    const err = document.getElementById('error-message');
+    const busy = state === 'busy';
+    form.classList.toggle('login--busy', busy);
+    status.classList.toggle('hidden', !busy);
+    if (busy) document.getElementById('login-status-text').textContent = message || 'Signing in…';
+    err.classList.toggle('hidden', state !== 'error');
+    if (state === 'error') err.textContent = message;
+}
+
+async function handleGoogleAuthResponse(response) {
+    if (loginInFlight) return;
+    loginInFlight = true;
+    setLoginState('busy', 'Signing in…');
+
+    const ctrl = new AbortController();
+    const slowTimer = setTimeout(() => setLoginState('busy', 'Still signing in… the panel is slow to answer.'), 5000);
+    const killTimer = setTimeout(() => ctrl.abort(), LOGIN_TIMEOUT_MS);
+    const t0 = performance.now();
+    try {
+        const res = await fetch('/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential: response.credential }),
+            signal: ctrl.signal
+        });
+        let data = {};
+        try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
+        console.log(`[login] /login answered ${res.status} in ${Math.round(performance.now() - t0)} ms`);
+
+        if (res.ok && data.success) {
             localStorage.setItem('loggedIn', 'true');
             localStorage.setItem('userRole', data.role);
             if (data.email) localStorage.setItem('userEmail', data.email.toLowerCase());
-            
-            // NOW trigger the sequence: Login success -> THEN fetch settings
-            runDashboardInitialization(); 
-        } else {
-            document.getElementById('error-message').classList.remove('hidden');
+            // Show the panel now; settings and live data fill in as they arrive.
+            setLoginState('idle');
+            document.getElementById('login-form').style.display = 'none';
+            document.getElementById('control-panel').style.display = 'block';
+            runDashboardInitialization();
+            return;
         }
-    });
+        if (res.status === 403) {
+            setLoginState('error', "This Google account isn't on the list. Ask the owner to add it.");
+        } else if (res.status === 401 || res.status === 400) {
+            setLoginState('error', "Google's sign-in couldn't be checked. Tap the button to try again.");
+        } else {
+            setLoginState('error', `The panel had a problem signing you in (error ${res.status}). Try again in a moment.`);
+        }
+    } catch (err) {
+        console.warn('[login] request failed:', err);
+        setLoginState('error', err.name === 'AbortError'
+            ? `No answer from the panel after ${LOGIN_TIMEOUT_MS / 1000} seconds. Check your Wi-Fi or data, then try again.`
+            : "Can't reach the panel. Check your Wi-Fi or data, then try again.");
+    } finally {
+        clearTimeout(slowTimer);
+        clearTimeout(killTimer);
+        loginInFlight = false;
+    }
 }
 
 

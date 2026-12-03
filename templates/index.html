@@ -7,13 +7,13 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.0" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
-  <link rel="stylesheet" href="/static/css/home.css?v=2" />
+  <link rel="stylesheet" href="/static/css/home.css?v=3" />
   <link rel="stylesheet" href="/static/css/nav.css?v=1" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <script src="/static/js/chart.min.js"></script>
   <script src="/static/js/qrcode.min.js"></script>
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2" defer></script>
   <script src="/static/js/cctv-player.js?v=1" defer></script>
   <script src="/static/js/powerline.js?v=1" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
@@ -62,6 +62,10 @@
              data-size="large"
              data-logo_alignment="left">
         </div>
+
+        <p id="login-status" class="login__status hidden" role="status" aria-live="polite">
+            <span class="login__spinner" aria-hidden="true"></span><span id="login-status-text">Signing in…</span>
+        </p>
 
         <div id="error-message" class="login__error hidden" role="alert">
             This Google account isn't on the list. Ask the owner to add it.
