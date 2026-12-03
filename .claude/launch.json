@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ui-static-preview",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "/private/tmp/claude-501/-Users-rmdon--claude-spares-spare-3Nxxso/d5feeef3-81ff-4893-a13a-ba7867777bb1/scratchpad/site"],
+      "port": 8765
+    }
+  ]
+}

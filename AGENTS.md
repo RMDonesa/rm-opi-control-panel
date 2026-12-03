@@ -6,6 +6,7 @@
 - **Coding Style:** Keep new files modular (under 250 lines). Explain all changes clearly.
 
 ## Project map
+- **Start every task with `docs/CODEMAP.md`** (short feature map: tab, routes, JS functions and data for each feature). For exact lines, run `grep -n -i "<keyword>" docs/CODEMAP.generated.md`, then read only that range. Do not scan or read whole files to find things.
 - `app.py` (~5.5k lines, Flask, all routes). Locate code first (`grep -n "@app.route" app.py`, or grep a function name), then read only that line range. Never read the whole file.
 - UI: `templates/index.html`, `static/js/scripts.js`, `static/css/custom.css` (+ prebuilt `tailwind.min.css`), PWA: `static/sw.js`, `static/manifest.json`.
 - Host cron scripts (run by root cron outside Docker via `run_with_env.sh`, see `backup/host_configs/root_crontab.txt`): `hotspot_sync.py`, `generate_daily_codes.py`, `backup_to_nas.sh`.
@@ -28,7 +29,7 @@
 - Live data (solar, battery, relays) must show loading, error and stale states.
 
 ## Token efficiency (user is on Claude Pro)
-- Targeted reads only: grep -n first, then read line ranges. Don't re-read files already read this session.
+- Targeted reads only: CODEMAP first, then grep -n, then read line ranges. Don't re-read files already read this session.
 - One task per session. When the task is done or the context is getting long, run `/handoff` and tell the user to start a New session.
 - At the start of a task, if it is routine (CSS, text, small UI tweak), suggest Sonnet 5.5 once; for planning, architecture or hard bugs, Opus 5.5.
 - Keep replies short; show diffs, not whole files.
