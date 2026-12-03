@@ -35,6 +35,7 @@ from librouteros import connect
 
 # Custom module imports
 from net_monitor import load_net_monitor_config, save_net_monitor_config, start_net_monitor
+import jw_charge
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -671,6 +672,8 @@ def relay_control():
         if state:
             wiringpi.digitalWrite(pin, wiringpi.LOW)
             if relay == jw_state["relay_num"]:
+                jw_state.update(is_charging=True, auto_started=False, auto_hold_date="")
+                _save_jw_settings()
                 if jw_state["mode"] == "timer" and jw_state["countdown"] <= 0:
                     jw_state["countdown"] = jw_state["timer_sec"]
                     threading.Thread(target=jw_timer_thread, daemon=True).start()
@@ -680,9 +683,9 @@ def relay_control():
                     start_charger(bid)
                     break
         else:
-            wiringpi.digitalWrite(pin, wiringpi.HIGH) 
+            wiringpi.digitalWrite(pin, wiringpi.HIGH)
             if relay == jw_state["relay_num"]:
-                jw_state["countdown"] = 0
+                _jw_mark_stopped(hold_today=True)
         return jsonify(success=True, relay=relay, state=state)
     except Exception as e:
         return jsonify(success=False, error=f"Exception: {str(e)}"), 500
@@ -711,6 +714,8 @@ def control_relay():
         if turn == 'on':
             if relay == jw_state["relay_num"]:
                 wiringpi.digitalWrite(pin, wiringpi.LOW)
+                jw_state.update(is_charging=True, auto_started=False, auto_hold_date="")
+                _save_jw_settings()
                 if jw_state["mode"] == "timer" and jw_state["countdown"] <= 0:
                     jw_state["countdown"] = jw_state["timer_sec"]
                     threading.Thread(target=jw_timer_thread, daemon=True).start()
@@ -729,7 +734,7 @@ def control_relay():
         elif turn == 'off':
             wiringpi.digitalWrite(pin, wiringpi.HIGH)
             if relay == jw_state["relay_num"]:
-                jw_state["countdown"] = 0
+                _jw_mark_stopped(hold_today=True)
         else:
             return jsonify(success=False, error="Invalid turn value"), 400
         return jsonify(success=True, relay=relay, state=turn)
@@ -1539,8 +1544,29 @@ jw_state = {
     "voltage_cutoff_date": "",
     "discharge_switch": "",
     "discharge_target_soc": 50,
-    "is_discharging": False
+    "is_discharging": False,
+    "auto_hold_date": "",    # auto-charge paused for this date (manual stop / timer done)
+    "auto_started": False    # current charge was started by auto-charge
 }
+
+# Settings the UI may change, and everything written to JW_SETTINGS_FILE
+JW_CONFIG_KEYS = ["mode", "target_v", "target_soc", "timer_sec", "bms_mac", "auto_charge_enabled",
+                  "auto_charge_soc", "auto_charge_start", "auto_charge_end",
+                  "discharge_switch", "discharge_target_soc"]
+JW_PERSIST_KEYS = JW_CONFIG_KEYS + ["relay_num", "is_charging", "voltage_cutoff_date", "is_discharging",
+                                    "auto_hold_date", "auto_started"]
+
+def _save_jw_settings():
+    """Atomic write (temp file + rename) so a restart mid-write can't corrupt the settings."""
+    tmp = JW_SETTINGS_FILE + ".tmp"
+    try:
+        with open(tmp, 'w') as f:
+            json.dump({k: jw_state[k] for k in JW_PERSIST_KEYS if k in jw_state}, f, indent=4)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, JW_SETTINGS_FILE)
+    except Exception as e:
+        logger.error(f"[JW SETTINGS] Save failed: {e}")
 
 def load_jw_config():
     if os.path.exists(JW_SETTINGS_FILE):
@@ -1583,9 +1609,64 @@ def jw_timer_thread():
             time.sleep(1)
             jw_state["countdown"] -= 1
             if jw_state["countdown"] <= 0:
-                wiringpi.digitalWrite(pin, wiringpi.HIGH) 
+                with _jw_charge_lock:
+                    wiringpi.digitalWrite(pin, wiringpi.HIGH)
+                    _jw_mark_stopped(hold_today=jw_state.get("auto_started"))
                 log_event(f"James Watt: Timer Finished. Relay {jw_state['relay_num']} OFF.")
     finally: jw_state["thread_running"] = False
+
+# ---- Charge control: one place decides, called on every BMS packet, every 60 s and at boot ----
+_jw_charge_lock = threading.RLock()
+
+def _jw_relay_on():
+    return wiringpi.digitalRead(relay_pins[jw_state["relay_num"]]) == wiringpi.LOW
+
+def _jw_mark_stopped(hold_today=False):
+    """Relay is OFF: keep the saved flags truthful. hold_today pauses auto-charge until tomorrow."""
+    jw_state["is_charging"] = False
+    jw_state["auto_started"] = False
+    jw_state["countdown"] = 0
+    if hold_today:
+        jw_state["auto_hold_date"] = datetime.now().strftime("%Y-%m-%d")
+    _save_jw_settings()
+
+def _jw_telemetry_fresh():
+    ts = jw_state.get("last_bms_ts") or 0
+    return ts > 0 and (time.time() - ts) <= jw_charge.TELEMETRY_MAX_AGE
+
+def _jw_apply_charge_control(v, soc, source="packet"):
+    """Evaluate the charge rules with fresh telemetry and switch relay 5 if needed."""
+    if v <= 0 or not _jw_telemetry_fresh():
+        return
+    pin = relay_pins[jw_state["relay_num"]]
+    with _jw_charge_lock:
+        relay_on = _jw_relay_on()
+        if jw_state.get("is_charging") and not relay_on:
+            _jw_mark_stopped()  # relay was switched off elsewhere; don't stay stuck "charging"
+        action, reason = jw_charge.decide(jw_state, v, soc, relay_on, datetime.now())
+        jw_state["_resume_pending"] = False  # boot resume is decided once, on the first fresh data
+        if action in jw_charge.STOP_ACTIONS:
+            wiringpi.digitalWrite(pin, wiringpi.HIGH)
+            if action == jw_charge.STOP_VOLTAGE:
+                jw_state["voltage_cutoff_date"] = datetime.now().strftime("%Y-%m-%d")
+            _jw_mark_stopped()
+            log_event(f"JW CHARGE STOP ({source}): {reason}. Relay OFF.")
+        elif action in jw_charge.START_ACTIONS:
+            wiringpi.digitalWrite(pin, wiringpi.LOW)
+            jw_state["is_charging"] = True
+            jw_state["auto_started"] = True
+            _save_jw_settings()
+            log_event(f"JW AUTO-CHARGE START ({source}): {reason}. Target {jw_state.get('target_soc')}% / {jw_state.get('target_v')}V max.")
+            if jw_state["mode"] == "timer" and not jw_state.get("thread_running"):
+                jw_state["countdown"] = jw_state["timer_sec"]
+                threading.Thread(target=jw_timer_thread, daemon=True).start()
+
+def _jw_periodic_charge_check(source="watchdog"):
+    """Re-check rules with the last packet so a missed/late packet or a restart can't skip a trigger."""
+    try:
+        _jw_apply_charge_control(float(jw_state.get("v") or 0), int(jw_state.get("soc") or 0), source)
+    except Exception as e:
+        logger.error(f"[JW CHARGE] Periodic check error: {e}")
 
 @app.route('/jw/flush', methods=['POST', 'GET'])
 def jw_flush_ram():
@@ -1601,9 +1682,10 @@ def handle_jw_settings():
         return jsonify(jw_state)
     if request.method == 'POST':
         if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Access Denied'}), 403
-        jw_state.update(request.json or {})
-        keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
-        with open(JW_SETTINGS_FILE, 'w') as f: json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, f, indent=4)
+        data = request.json or {}
+        jw_state.update({k: v for k, v in data.items() if k in JW_CONFIG_KEYS})  # runtime flags stay server-owned
+        _save_jw_settings()
+        _jw_periodic_charge_check("settings saved")  # new trigger/window applies right away
         return jsonify({"status": "success"})
 
 JW_MAX_LOG_LINES = 1000
@@ -1647,6 +1729,7 @@ def jw_realtime_update():
                 jw_realtime_update.ram_lines = ["timestamp,v,c,soc,temp"]
             jw_realtime_update.last_flush = time.time()
 
+        jw_state["v"], jw_state["c"], jw_state["soc"] = v, c, soc  # latest values for the periodic check
         jw_realtime_update.ram_lines.append(new_line)
         if len(jw_realtime_update.ram_lines) > JW_MAX_LOG_LINES + 1:
             jw_realtime_update.ram_lines = [jw_realtime_update.ram_lines[0]] + jw_realtime_update.ram_lines[-JW_MAX_LOG_LINES:]
@@ -1656,56 +1739,12 @@ def jw_realtime_update():
             with open(JW_LOG_FILE, 'w') as f:
                 f.write("\n".join(jw_realtime_update.ram_lines) + "\n")
 
-    def _save_jw_state():
-        keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
-        with open(JW_SETTINGS_FILE, 'w') as sf:
-            json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
-
-    pin = relay_pins[jw_state["relay_num"]]
-    today_str = datetime.now().strftime("%Y-%m-%d")
-    target_soc = float(jw_state.get("target_soc", 85))
-    target_v = float(jw_state.get("target_v", 28.5))
-
-    # Enforce cutoff whenever charging is active (or current > 0.3A)
-    if jw_state.get("is_charging") or c > 0.3:
-        if v >= target_v and v > 0:
-            wiringpi.digitalWrite(pin, wiringpi.HIGH)
-            jw_state["is_charging"] = False
-            jw_state["countdown"] = 0
-            jw_state["voltage_cutoff_date"] = today_str
-            _save_jw_state()
-            log_event(f"JW MAX SAFETY VOLTAGE ({v}V >= {target_v}V) reached at {soc}% SOC. Relay OFF until tomorrow.")
-        elif soc > 0 and soc >= target_soc:
-            wiringpi.digitalWrite(pin, wiringpi.HIGH)
-            jw_state["is_charging"] = False
-            jw_state["countdown"] = 0
-            _save_jw_state()
-            log_event(f"JW TARGET SOC ({soc}% >= {target_soc}%) reached at {v}V. Relay OFF.")
-
-    if jw_state.get("auto_charge_enabled"):
+    # Charge cutoffs + auto-charge trigger (rules in jw_charge.py)
+    if v > 0.0:
         try:
-            now_time = datetime.now().time()
-            start_t = datetime.strptime(jw_state.get("auto_charge_start", "09:00"), "%H:%M").time()
-            end_t = datetime.strptime(jw_state.get("auto_charge_end", "15:00"), "%H:%M").time()
-            if start_t <= now_time <= end_t:
-                locked_today = (jw_state.get("voltage_cutoff_date") == today_str)
-                if not jw_state.get("is_charging") and not locked_today and soc > 0 and soc <= float(jw_state.get("auto_charge_soc", 50)):
-                    wiringpi.digitalWrite(pin, wiringpi.LOW)
-                    jw_state["is_charging"] = True
-                    _save_jw_state()
-                    log_event(f"JW AUTO-CHARGE started at {soc}% SOC ({v}V). Target: {target_soc}% SOC / {target_v}V max.")
-                    if jw_state["mode"] == "timer" and not jw_state.get("thread_running"):
-                        jw_state["countdown"] = jw_state["timer_sec"]
-                        threading.Thread(target=jw_timer_thread, daemon=True).start()
-            else:
-                if jw_state.get("is_charging"):
-                    wiringpi.digitalWrite(pin, wiringpi.HIGH)
-                    jw_state["is_charging"] = False
-                    jw_state["countdown"] = 0
-                    _save_jw_state()
-                    log_event(f"JW AUTO-CHARGE window ended ({jw_state.get('auto_charge_end')}). Relay OFF.")
+            _jw_apply_charge_control(v, soc, "packet")
         except Exception as e:
-            log_event(f"JW Auto Time Parse Error: {e}")
+            log_event(f"JW CHARGE CONTROL ERROR: {e}")
 
     # Auto-stop discharge (turn AC breaker back ON) when target SOC OR 24.8V safety floor is met
     if jw_state.get("is_discharging"):
@@ -1720,7 +1759,7 @@ def jw_realtime_update():
                 ok = trigger_inv_tuya_device(dev_id, int(dp_str), True)
             if ok:
                 jw_state["is_discharging"] = False
-                _save_jw_state()
+                _save_jw_settings()
                 reason = f"SOC {soc}% <= {d_target}%" if soc_hit else f"Voltage {v}V <= 24.8V safety floor"
                 log_event(f"JW DISCHARGE COMPLETE ({reason}). AC Breaker verified ON.")
             else:
@@ -1728,7 +1767,7 @@ def jw_realtime_update():
 
     if v > 0.0:
         _evaluate_nas_lifepo4_shutdown(v, soc)
-    return jsonify({"status": "logged", "mode": jw_state["mode"], "relay_on": bool(jw_state.get("is_charging")), "is_discharging": bool(jw_state.get("is_discharging"))})
+    return jsonify({"status": "logged", "mode": jw_state["mode"], "relay_on": _jw_relay_on(), "is_discharging": bool(jw_state.get("is_discharging"))})
 
 @app.route('/bms/graph_data', methods=['GET'])
 def get_bms_graph_data():
@@ -1793,20 +1832,20 @@ def get_bms_history():
 def jw_control():
     action = request.json.get('action')
     pin = relay_pins[jw_state["relay_num"]]
-    if action == "start":
-        wiringpi.digitalWrite(pin, wiringpi.LOW)
-        jw_state["is_charging"] = True
-        jw_state["voltage_cutoff_date"] = ""
-        if jw_state["mode"] == "timer":
-            jw_state["countdown"] = jw_state["timer_sec"]
-            threading.Thread(target=jw_timer_thread, daemon=True).start()
-    else:
-        wiringpi.digitalWrite(pin, wiringpi.HIGH)
-        jw_state["is_charging"] = False
-        jw_state["countdown"] = 0
-    keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date"]
-    with open(JW_SETTINGS_FILE, 'w') as sf:
-        json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+    with _jw_charge_lock:
+        if action == "start":
+            wiringpi.digitalWrite(pin, wiringpi.LOW)
+            jw_state["is_charging"] = True
+            jw_state["auto_started"] = False
+            jw_state["voltage_cutoff_date"] = ""
+            jw_state["auto_hold_date"] = ""
+            _save_jw_settings()
+            if jw_state["mode"] == "timer" and not jw_state.get("thread_running"):
+                jw_state["countdown"] = jw_state["timer_sec"]
+                threading.Thread(target=jw_timer_thread, daemon=True).start()
+        else:
+            wiringpi.digitalWrite(pin, wiringpi.HIGH)
+            _jw_mark_stopped(hold_today=True)  # manual stop: no auto re-start until tomorrow
     return jsonify({"status": "ok"})
 
 @app.route('/jw/discharge', methods=['POST'])
@@ -1836,9 +1875,7 @@ def jw_discharge_control():
             jw_state['is_discharging'] = False
             log_event(f"JW DISCHARGE STOPPED: Breaker {sw} turned ON.")
 
-    keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
-    with open(JW_SETTINGS_FILE, 'w') as sf:
-        json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+    _save_jw_settings()
     return jsonify({'status': 'success', 'is_discharging': jw_state['is_discharging']})
     
 JW_NET_CONFIG_FILE = os.path.join(BASE_DIR, 'solar/jw_config.json')
@@ -5439,9 +5476,7 @@ def _sync_jw_breaker_hardware_state():
             physically_discharging = not ac_is_on
             if jw_state.get("is_discharging") != physically_discharging:
                 jw_state["is_discharging"] = physically_discharging
-                keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
-                with open(JW_SETTINGS_FILE, 'w') as sf:
-                    json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+                _save_jw_settings()
                 log_event(f"JW BOOT SYNC: Hardware AC Breaker DP {dp_str} is {'ON' if ac_is_on else 'OFF'} -> Resumed is_discharging={physically_discharging}.")
             else:
                 logger.info(f"[JW BOOT SYNC] Confirmed hardware AC Breaker DP {dp_str} matches is_discharging={physically_discharging}")
@@ -5459,8 +5494,20 @@ def _seed_jw_from_log_and_start_watchdog():
                     jw_state["v"] = float(parts[1])
                     jw_state["c"] = float(parts[2])
                     jw_state["soc"] = int(float(parts[3]))
+                    # Real reading time: a quick restart can act at once; old data is ignored
+                    jw_state["last_bms_ts"] = datetime.strptime(parts[0], "%Y-%m-%d %H:%M:%S").timestamp()
     except Exception as e:
         logger.warning(f"[JW SEED] Could not seed last telemetry: {e}")
+
+    # Boot: all relays were forced OFF at startup. If it was charging before the restart,
+    # clear the stale flag (so auto-charge isn't blocked) and let the first fresh reading resume it.
+    if jw_state.get("is_charging") and not _jw_relay_on():
+        jw_state["_resume_pending"] = bool(jw_state.get("auto_started"))
+        jw_state["is_charging"] = False
+        jw_state["auto_started"] = False
+        _save_jw_settings()
+        log_event(f"JW BOOT SYNC: charger relay is OFF after restart (was charging). Resume pending={jw_state['_resume_pending']}.")
+    _jw_periodic_charge_check("boot")
 
     _sync_jw_breaker_hardware_state()
     if jw_state.get("is_discharging") and not jw_state.get("last_bms_ts"):
@@ -5469,6 +5516,7 @@ def _seed_jw_from_log_and_start_watchdog():
     def _jw_stale_watchdog():
         while True:
             time.sleep(60)
+            _jw_periodic_charge_check()
             try:
                 if jw_state.get("is_discharging"):
                     last_ts = jw_state.get("last_bms_ts", 0)
@@ -5481,9 +5529,7 @@ def _seed_jw_from_log_and_start_watchdog():
                             ok = trigger_inv_tuya_device(dev_id, int(dp_str), True)
                         if ok:
                             jw_state["is_discharging"] = False
-                            keys_to_save = ["mode", "target_v", "target_soc", "timer_sec", "relay_num", "bms_mac", "auto_charge_enabled", "auto_charge_soc", "auto_charge_start", "auto_charge_end", "is_charging", "voltage_cutoff_date", "discharge_switch", "discharge_target_soc", "is_discharging"]
-                            with open(JW_SETTINGS_FILE, 'w') as sf:
-                                json.dump({k: jw_state[k] for k in keys_to_save if k in jw_state}, sf, indent=4)
+                            _save_jw_settings()
                             log_event("JW FAIL-SAFE: No ESP32 telemetry for >10 min during discharge. AC Breaker turned ON to protect NAS.")
             except Exception as we:
                 logger.error(f"[JW WATCHDOG] Error: {we}")
