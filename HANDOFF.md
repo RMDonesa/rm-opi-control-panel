@@ -1,21 +1,18 @@
 # Session Handoff
 - **Date:** 2026-12-03
-- **Current branch:** main (feat/ui-refresh and chore/deploy-skill-pull merged and deleted, local + GitHub)
+- **Current branch:** main (feat/ui-motion and fix/jw-charge-control merged in; Pi is back on main)
 - **Last AI used:** Claude Code (desktop app), Opus 5.5
 - **Completed & verified:**
-  - UI redesign "metro line" (Impeccable skill; direction recorded in `.impeccable/surfaces/templates-index-html.md`, product facts in `PRODUCT.md`).
-  - New `static/css/theme.css` (Overpass font, palette, one colour per house system, re-points Tailwind v4 colour vars so all tabs inherit) and `static/css/home.css`.
-  - New grouped tab bar + sticky top bar; Home (member panel) and Solar tab rebuilt around a live "power line" (solar/battery/house/grid) driven by `static/js/powerline.js` (reads DOM only, loading/stale states).
-  - Relays restyled with CSS only. No relay, alarm or backend JS changed. Emoji removed from headings.
-  - Checked in a static local preview with fake data at 375px and 1280px; Impeccable detector clean on reworked parts.
-  - Deployed: Pi on bc4071f, container restarted, `/`, new CSS/JS/fonts return 200, no log errors.
-  - deploy-opi skill now pulls `origin main`; Pi `main` now tracks `origin/main`. Main pushed at 9629546.
-- **Files modified:** templates/index.html, static/css/theme.css, static/css/home.css, static/js/powerline.js, static/fonts/*, PRODUCT.md, .impeccable/surfaces/, .agents/skills/deploy-opi/SKILL.md, HANDOFF.md
+  - New UI motion layer: `static/css/motion.css` + `static/js/motion.js` (UI only, no app/relay logic touched). Tap signal ring in the element's line colour, spring press on tappables, live solar values tick green/red on rise/fall, power-line station dots pop on, relay/fan status dots flash on ON/OFF flip, dial hover lift. All off under prefers-reduced-motion.
+  - Checked in local static preview via JS: ring spawns and cleans up, value tick + trend set, relay flash fires; no console errors after fixing an observer bug.
+  - Merged fix/jw-charge-control (b08dc7e) into main, pushed main at acf983b. Pi switched from fix/jw-charge-control to main, pulled, `docker restart rm_opi_dashboard`. Container up, `/`, motion.css, motion.js return 200, no log errors.
+  - Code map regenerated; CODEMAP.md frontend line mentions nav.js/motion.js.
+- **Files modified:** static/css/motion.css (new), static/js/motion.js (new), templates/index.html (2 include lines), docs/CODEMAP.md, docs/CODEMAP.generated.md, HANDOFF.md
 - **Not verified / risks:**
-  - Real signed-in view with live inverter data not checked by an AI (user should eyeball Home + Solar on phone).
-  - Other tabs (NAS, Printers, Alerts, Hotlines, MikroTik, etc.) inherit fonts/colours but keep old saturated buttons and cramped text (~159 detector findings there).
-  - Chart.js colours unchanged. No light mode. DESIGN.md not written; Impeccable finish review skipped (token budget).
-  - `.claude/launch.json` is a local preview config pointing at a temp folder; not committed.
+  - Signed-in view not seen by an AI (static preview stops at Google login); effects not tried on a phone with live data.
+  - motion.js observes the whole body (childList/characterData/class); cheap per mutation but watch for jank on CCTV-heavy tabs.
+  - Remote branches feat/ui-motion and fix/jw-charge-control not deleted.
+  - `.claude/launch.json` points at an old temp preview folder (local only).
 - **Current bug / blocker:** none
-- **Exact next step:** restyle the remaining tabs to the theme (start with Hotlines + Alerts, then NAS), reusing `.btn`, `.chip`, `.home__head`, ruled rows from home.css; then run `/impeccable document` to write DESIGN.md.
-- **Suggested model for next step:** Sonnet 5.5 (routine CSS/HTML); Opus 5.5 only if a tab needs restructuring.
+- **Exact next step:** user eyeballs motion on phone (Home, Solar, Relays, Hotlines) and reports any effect to tone down; then delete merged branches.
+- **Suggested model for next step:** Sonnet 5.5 (CSS tweaks)
