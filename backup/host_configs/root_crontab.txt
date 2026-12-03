@@ -25,10 +25,11 @@
 */5 * * * * /usr/local/bin/tailscale-watchdog.sh
 
 # Daily Wi-Fi Codes Generator
-1 0 * * * /usr/bin/python3 /home/orangepi/flask/generate_daily_codes.py >> /home/orangepi/flask/logs/daily_codes.log 2>&1
+1 0 * * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/generate_daily_codes.py >> /home/orangepi/flask/logs/daily_codes.log 2>&1
 
 # MikroTik Hotspot User Sync (Every 2 days with 1-hour staggered gaps)
-0 1 */2 * * /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --fetch >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
-0 2 */2 * * /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --consolidate >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
-0 3 */2 * * /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --provision >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
-0 2 * * 0 /home/orangepi/flask/backup_to_nas.sh >> /home/orangepi/flask/logs/nas_backup.log 2>&1
+0 1 */2 * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --fetch >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
+0 2 */2 * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --consolidate >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
+0 3 */2 * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --provision >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
+30 2 * * 6 /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/py/make_backup.py >> /home/orangepi/flask/logs/nas_backup.log 2>&1
+0 3 * * 0 /home/orangepi/flask/run_with_env.sh /home/orangepi/flask/backup_to_nas.sh >> /home/orangepi/flask/logs/nas_backup.log 2>&1

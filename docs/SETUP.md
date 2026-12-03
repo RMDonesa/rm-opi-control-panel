@@ -23,10 +23,14 @@
 - Gitignored runtime/secret paths: see `.gitignore` (tuya/, mikrotik/, config/, logs/, SSH keys, fstab, old .duckversions copies).
 - Optional hardening: replace the Pi's old `id_rsa` and the NAS SMB password (they were briefly in a private repo).
 
-## Pending (Part 7: deploy via git)
-1. Copy `.env` to the Pi: `scp .env opi:/home/orangepi/flask/.env` then `chmod 600`.
-2. Prefix the root cron jobs (hotspot_sync.py, generate_daily_codes.py, backup_to_nas.sh) with `/home/orangepi/flask/run_with_env.sh` so they get the .env values.
-3. Turn `/home/orangepi/flask` into a git checkout of this repo (read-only deploy key), keeping runtime folders untouched.
-4. Recreate the container once so it picks up `env_file`: `cd docker && docker compose up -d`.
-5. Verify MikroTik, SEMS/GoodWe, Tuya, Pushover, Jellyfin features after the switch.
-6. Known issue: `patch_goodwe.py` has non-breaking spaces (SyntaxError); one-off script, not used by the app.
+## Deploy via git (Part 7, done 2026-12-03)
+- `/home/orangepi/flask` on the Pi is a git checkout of this repo (read-only deploy key `/root/.ssh/github_deploy`, used via `/root/.ssh/config`).
+- `.env` copied to the Pi (chmod 600); the container loads it through `env_file`, verified with `docker exec`.
+- Root cron jobs run through `run_with_env.sh` (generate_daily_codes, hotspot_sync x3, py/make_backup.py, backup_to_nas.sh). Previous crontab: `/root/crontab.bak` on the Pi.
+- Pre-git backup of the whole folder: `/home/orangepi/flask-backup-before-git.tgz` on the Pi (delete after a week of stable running).
+- Future deploys: `/deploy-opi` skill (git pull + restart or rebuild).
+- Known issue: `patch_goodwe.py` has non-breaking spaces (SyntaxError); one-off script, not used by the app.
+
+## Still to do
+- Import the website from the NAS into `rmdonesa-website` (same flow: rsync dry run, secret scan, commit).
+- Optional: replace the Pi's old `id_rsa` and the NAS SMB password.
