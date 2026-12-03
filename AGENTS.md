@@ -1,19 +1,39 @@
-# Project Rules & Stack
+# Project Rules & Stack (RM OPi Control Panel)
 - **Local Hardware:** Orange Pi Zero 3 + NAS (`10.0.100.5` running `go2rtc`—never modify `go2rtc` ports).
 - **Domain:** `rmdonesa.com` (n8n + Flask webhooks).
 - **Safety Rule:** Never hardcode API keys or passwords. Output compiled/encrypted builds to `dist/` (ignored in `.gitignore`) so `main` stays unencrypted and reversible.
-- **Secrets Rule:** Never read, print or commit .env or anything in tuya/, mikrotik/, config/.
-- **Coding Style:** Keep files modular (under 250 lines). Explain all changes clearly.
+- **Secrets Rule:** Never read, print or commit `.env`, `tuya/`, `mikrotik/` or `logs/` (they hold keys and passwords). `config/` may be read only when its structure is needed; never paste its values. New secrets go in `.env` + a placeholder line in `.env.example`.
+- **Coding Style:** Keep new files modular (under 250 lines). Explain all changes clearly.
+
+## Project map
+- `app.py` (~5.5k lines, Flask, all routes). Locate code first (`grep -n "@app.route" app.py`, or grep a function name), then read only that line range. Never read the whole file.
+- UI: `templates/index.html`, `static/js/scripts.js`, `static/css/custom.css` (+ prebuilt `tailwind.min.css`), PWA: `static/sw.js`, `static/manifest.json`.
+- Host cron scripts (run by root cron outside Docker via `run_with_env.sh`, see `backup/host_configs/root_crontab.txt`): `hotspot_sync.py`, `generate_daily_codes.py`, `backup_to_nas.sh`.
+- `docker/`: `Dockerfile`, `docker-compose.yml` (container `rm_opi_dashboard`), `requirements.txt`.
+- Runtime data, gitignored, lives only on the Pi: `config/ tuya/ mikrotik/ solar/ data/ logs/ timelapse/`.
+
+## Deploy facts
+- Pi: `ssh opi` (root@10.0.100.40), app path `/home/orangepi/flask`. NAS: `ssh nas` (root@10.0.100.5).
+- Code is bind-mounted file by file (see compose `volumes`). Changed app.py/templates/static → `docker restart rm_opi_dashboard`. A NEW .py module must also be added to compose `volumes`. Changed Dockerfile/requirements/compose → `cd /home/orangepi/flask/docker && docker compose up -d --build`.
+- Secrets reach the container via `env_file: ../.env`. Cron scripts must source `.env` themselves.
+- Never edit files directly on the Pi: change here → commit → push → deploy with the `/deploy-opi` skill. Ask before any ssh command that restarts services or touches relays.
 
 ## Hardware safety
 - Ask before changing GPIO relay, MikroTik enrollment, or smoke/earthquake webhook code; they control real devices.
 - Work on a feature branch, never directly on main. Commit small working checkpoints.
 
 ## UI rules
-- Keep the current stack (Flask + vanilla HTML/CSS/JS) unless a change is agreed first.
+- Keep the current stack (Flask + vanilla HTML/CSS/JS + Tailwind) unless a change is agreed first.
 - Mobile-first: must work at 375px wide and on desktop. Use CSS variables; support dark mode.
 - Live data (solar, battery, relays) must show loading, error and stale states.
 
-## Relay protocol
-- Session start: read HANDOFF.md, then run git log --oneline -n 10.
-- Before stopping: update HANDOFF.md (under 35 lines), commit as "handoff: <from> to <to>".
+## Token efficiency (user is on Claude Pro)
+- Targeted reads only: grep -n first, then read line ranges. Don't re-read files already read this session.
+- One task per session. When the task is done or the context is getting long, run `/handoff` and tell the user to start a New session.
+- At the start of a task, if it is routine (CSS, text, small UI tweak), suggest Sonnet 5.5 once; for planning, architecture or hard bugs, Opus 5.5.
+- Keep replies short; show diffs, not whole files.
+
+## Relay protocol (Claude <-> Gemini)
+- Session start: read `HANDOFF.md`, then `git log --oneline -n 10`.
+- Session end or near a usage limit: run the `/handoff` skill.
+- Setup history and pending infra work: `docs/SETUP.md` (read only when relevant).

@@ -1,0 +1,64 @@
+/* Forces the browser to hide the native HTML5 video player control bar inside elements */
+iframe::-webkit-media-controls-panel,
+iframe::-webkit-media-controls-play-button,
+iframe::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+
+video::-webkit-media-controls {
+  display: none !important;
+}
+
+video::-webkit-media-controls-enclosure {
+  display: none !important;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes menuNudgeLoop {
+  0%, 15% { transform: translateX(0); }
+  65%     { transform: translateX(-40px); }
+  80%     { transform: translateX(0); }
+  100%    { transform: translateX(0); }
+}
+
+.menu-nudge-cue {
+  display: inline-flex;
+  animation: menuNudgeLoop 3s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Hard stop applied by JavaScript */
+.menu-nudge-cue.stopped {
+  animation: none !important;
+  transform: none !important;
+}
+
+@keyframes floatSwivel {
+  0%, 100% {
+    transform: translateY(0px) scale(1) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-2px) scale(1.03) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.06) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-2px) scale(1.03) rotate(2deg);
+  }
+}
+
+.hint-floating-pill {
+  animation: floatSwivel 2.4s ease-in-out infinite;
+  transform-origin: center center;
+  will-change: transform;
+}

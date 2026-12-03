@@ -1,0 +1,14 @@
+[Unit]
+Description=James Watt BMS Pushover Monitor
+After=network.target
+
+[Service]
+Type=simple
+User=orangepi
+WorkingDirectory=/home/orangepi
+ExecStart=/usr/bin/python3 -u /home/orangepi/bms_monitor.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

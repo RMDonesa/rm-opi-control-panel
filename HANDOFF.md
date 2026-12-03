@@ -1,16 +1,10 @@
 # Session Handoff
-- **Current branch:** chore/env-credentials
-- **Last AI used:** Claude (Opus 5.5)
-- **Completed & verified:** hardcoded creds moved to os.environ.get in app.py, hotspot_sync.py,
-  generate_daily_codes.py, test_sems*.py, probe_endpoints.py, patch_goodwe.py, backup_to_nas.sh.
-  Real values written to .env (chmod 600, gitignored). docker-compose has env_file: ../.env.
-  AGENTS.md has the secrets rule. Non-app.py scripts pass py_compile / bash -n.
-- **Files modified:** above + docker/docker-compose.yml, AGENTS.md
-- **Not verified:** app.py not compiled or run (privacy hook blocks tooling on it).
-- **Current bug / blocker:**
-  - .env.example blocked by a permission deny rule; template at scratchpad env.example, user to copy.
-  - patch_goodwe.py has 3 pre-existing U+00A0 chars -> SyntaxError (pre-existing, untouched).
-  - Host cron scripts (hotspot_sync, generate_daily_codes, backup_to_nas.sh) don't load .env
-    themselves; outside Docker they need the vars exported.
-- **Exact next step:** run app in container, confirm MikroTik/SEMS/Tuya/Pushover still work; decide
-  whether to commit the (previously untracked) app files.
+- **Date:** 2026-12-03
+- **Current branch:** main
+- **Last AI used:** Claude (setup chat)
+- **Completed & verified:** repo on GitHub (private, clean of secrets); 21 credentials moved to .env with .env.example; all code/UI files tracked; AGENTS.md has project map, deploy facts, token rules; /handoff skill added; app.py compiles.
+- **Files modified:** AGENTS.md, HANDOFF.md, docs/SETUP.md, .claude/settings.json, .agents/skills/handoff/
+- **Not verified / risks:** the Pi still runs the OLD code (hardcoded creds). New code has not run on the Pi yet; it needs .env on the Pi and cron jobs to source .env (docs/SETUP.md, Pending).
+- **Current bug / blocker:** none
+- **Exact next step:** Part 7 deploy (docs/SETUP.md, Pending 1-5), then first UI task via /grill-me.
+- **Suggested model for next step:** Opus 5.5 (deploy touches live hardware)

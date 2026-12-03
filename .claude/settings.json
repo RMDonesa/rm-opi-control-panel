@@ -1,5 +1,13 @@
 {
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(./**/*.pem)", "Read(./**/*.key)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./tuya/**)",
+      "Read(./mikrotik/**)",
+      "Read(./logs/**)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./backup/host_configs/orangepi_ssh/**)"
+    ]
   }
 }

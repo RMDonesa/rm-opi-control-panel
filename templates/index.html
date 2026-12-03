@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RM OPi Control Panel</title>
+  <link rel="stylesheet" href="/static/css/tailwind.min.css" />
+  <link rel="stylesheet" href="/static/css/custom.css?v=1.0" />
+  <script src="/static/js/chart.min.js"></script>
+  <script src="/static/js/qrcode.min.js"></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- PWA Settings -->
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#1f2937">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="OPi Panel">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/static/sw.js').catch(err => console.log('SW registration failed:', err));
+        });
+      }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-200 font-sans p-6">
+
+  <div id="login-form" class="flex h-screen items-center justify-center bg-gray-900 fixed inset-0 z-40">
+    <div class="bg-gray-700 p-8 rounded-2xl shadow-xl w-full max-w-sm text-center space-y-6 flex flex-col items-center">
+        <h2 class="text-2xl font-semibold text-white">Access Verification</h2>
+        <p class="text-xs text-gray-400 max-w-xs">Tap below to log in securely with your Google Account.</p>
+        
+        <!-- REPLACE YOUR EXISTING g_id_onload DIV BLOCK WITH THIS: -->
+<div id="g_id_onload"
+     data-client_id="***REMOVED***"
+     data-context="signin"
+     data-ux_mode="popup"
+     data-callback="handleGoogleAuthResponse"
+     data-auto_select="false"
+     data-auto_prompt="false"
+     data-itp_support="true"
+     data-close_on_tap_outside="false">
+</div>
+
+        <div class="g_id_signin"
+             data-type="standard"
+             data-shape="pill"
+             data-theme="filled_blue"
+             data-text="signin_with"
+             data-size="large"
+             data-logo_alignment="left">
+        </div>
+
+        <div id="error-message" class="text-red-500 text-sm font-medium hidden">
+            Unauthorized Google Account. Access Denied.
+        </div>
+    </div>
+</div>
+
+  <div id="control-panel" class="hidden">
+    
+    <div class="relative max-w-6xl mx-auto my-1">
+      <div class="flex overflow-x-auto gap-1 p-1 bg-gray-800/40 border border-gray-700/50 rounded-lg shadow-inner no-scrollbar whitespace-nowrap">
+      <div class="menu-nudge-cue gap-1 min-w-max">
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('member-panel-tab')">All</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-red-700 text-white hover:bg-red-600" onclick="showTab('hotlines-tab')">Hotlines</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('cctv-tab')">CCTV</button>
+<button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-emerald-700 text-white hover:bg-emerald-600" onclick="showTab('printers-tab')">Printers</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('mikrotik-tab')">MikroTik</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('wifi-codes-tab')">WiFi</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('backup-tab')">Backups</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('solar-tab')">Solar</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('tts-tab')">Speak</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('enroll-devices-tab')">Devices</button>
+<button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('tiny-tuya')">Tuya</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('fan-settings')">Fan</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('relay-control-tab')">Relays</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('info-tab')">Power</button>  
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('james-watt-tab')">JWatt</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('nas-tab')">NAS</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('unraid-tab')">Unraid</button>
+        <button id="btn-tab-settings" class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500 hidden" onclick="showTab('settings-tab')">Settings</button>
+        <button class="tab-link px-2 py-0.5 rounded text-[10px] font-semibold tracking-tight transition-all duration-150 bg-gray-700 text-gray-300 hover:bg-teal-500" onclick="showTab('alerts-tab')">Alerts</button>
+</div>
+</div>
+  </div>
+
+<!-- 1. MEMBER TAB -->
+
+<div id="member-panel-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto">   
+    
+    <!-- EMERGENCY STOP AUDIO BUTTON FOR MEMBERS -->
+    <div class="mb-6">
+        <button onclick="stopEarthquakeAlarm()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 border border-red-500 active:scale-95 transition-all">
+            <span class="text-xl">🛑</span> STOP EMERGENCY ALARM
+        </button>
+    </div>
+    
+    <div class="flex justify-between items-end mb-4 border-b border-gray-600 pb-2">
+        <h3 class="text-lg font-semibold text-white">☀️ Solar Power</h3>
+        <div class="flex flex-col items-end gap-1">
+            <span id="mem-solar-status-badge" class="bg-gray-700 text-gray-300 text-[10px] px-2 py-1 rounded border border-gray-600">Waiting...</span>
+            <span id="mem-solar-last-updated" class="text-gray-400 text-[9px] italic"></span>
+        </div>
+    </div>
+
+    <!-- Clean 4-Card Glance (PV, Battery + Estimation, Load, Grid) -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+        <div class="bg-gray-900 p-3 rounded-xl border border-orange-500/30 text-center shadow-inner">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Live PV</p>
+            <p class="text-xl font-mono text-orange-400 font-bold"><span id="mem-solar-live-pv">0</span> <span class="text-xs font-sans">W</span></p>
+            <p class="text-[10px] text-gray-500 mt-1"><span id="mem-solar-live-gen">0</span> kWh Today</p>
+        </div>
+        <div class="bg-gray-900 p-3 rounded-xl border border-green-500/30 text-center shadow-inner flex flex-col justify-center">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Battery</p>
+            <p class="text-xl font-mono text-green-400 font-bold"><span id="mem-solar-live-soc">0</span> <span class="text-xs font-sans">%</span></p>
+            <p class="text-[10px] text-gray-500 mt-1"><span id="mem-solar-live-battw">0</span> W Flow</p>
+            <!-- Member Battery Estimation: Hours left to charge / discharge -->
+            <div id="mem-bat-estimate-container" class="hidden mt-2 pt-2 border-t border-gray-700/50">
+                <p id="mem-solar-live-time-left" class="text-yellow-400 text-xs font-bold font-mono">N/A</p>
+                <p id="mem-solar-live-depletion" class="text-gray-400 text-[9px] mt-0.5 font-mono">N/A</p>
+            </div>
+        </div>
+        <div class="bg-gray-900 p-3 rounded-xl border border-blue-500/30 text-center shadow-inner">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Home Load</p>
+            <p class="text-xl font-mono text-blue-400 font-bold"><span id="mem-solar-live-load">0</span> <span class="text-xs font-sans">W</span></p>
+        </div>
+        <div class="bg-gray-900 p-3 rounded-xl border border-red-500/30 text-center shadow-inner">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Grid Power</p>
+            <p class="text-xl font-mono text-red-400 font-bold"><span id="mem-solar-live-grid">0</span> <span class="text-xs font-sans">W</span></p>
+            <p class="text-[10px] text-gray-500 mt-1"><span id="mem-solar-live-gridv">0</span> V AC</p>
+        </div>
+    </div>
+
+    <h3 class="text-lg font-semibold text-white mb-4 border-b border-gray-600 pb-2">Active Internet</h3>
+    <div class="bg-gray-900 rounded-xl border border-gray-700 mb-8 shadow-inner overflow-hidden">
+      <!-- LED Buttons Row -->
+      <div class="grid grid-cols-3 gap-2 sm:gap-4 p-3 sm:p-4">
+        <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 bg-gray-800 py-2 px-1 sm:px-4 rounded-lg border border-gray-600 justify-center shadow-sm text-center">
+          <div id="led-PLDT" class="w-3 h-3 rounded-full bg-red-700 transition-all duration-500 shrink-0"></div>
+          <span class="text-gray-300 font-bold text-[10px] sm:text-xs tracking-widest uppercase truncate">PLDT</span>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 bg-gray-800 py-2 px-1 sm:px-4 rounded-lg border border-gray-600 justify-center shadow-sm text-center">
+          <div id="led-DITO" class="w-3 h-3 rounded-full bg-red-700 transition-all duration-500 shrink-0"></div>
+          <span class="text-gray-300 font-bold text-[10px] sm:text-xs tracking-widest uppercase truncate">DITO</span>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 bg-gray-800 py-2 px-1 sm:px-4 rounded-lg border border-gray-600 justify-center shadow-sm text-center">
+          <div id="led-Converge" class="w-3 h-3 rounded-full bg-red-700 transition-all duration-500 shrink-0"></div>
+          <span class="text-gray-300 font-bold text-[10px] sm:text-xs tracking-widest uppercase truncate">S2S</span>
+        </div>
+      </div>
+
+      <!-- Integrated Supporting Info Footer -->
+      <div id="pldt-icmp-bar" class="border-t border-gray-800 bg-gray-950/40 px-4 py-2 flex flex-wrap justify-between items-center gap-2 font-mono select-none text-[11px] sm:text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Latency:</span>
+          <span id="pldt-latency" class="text-teal-400 font-bold">-- ms</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Loss:</span>
+          <span id="pldt-loss" class="text-green-400 font-bold">0%</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Jitter:</span>
+          <span id="pldt-jitter" class="text-gray-300 font-bold">-- ms</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Down Since:</span>
+          <span id="pldt-since" class="text-gray-400 font-bold">--:--:--</span>
+        </div>
+      </div>
+      
+      <!-- Integrated Supporting Info Footer: DITO Mobile Data Telemetry -->
+      <div id="dito-telemetry-bar" class="border-t border-gray-800/80 bg-gray-950/70 px-4 py-2 flex flex-wrap justify-between items-center gap-2 font-mono select-none text-[11px] sm:text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Data Left:</span>
+          <span id="dito-data-left" class="text-teal-400 font-bold">-- GB</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Today's Usage:</span>
+          <span id="dito-today-usage" class="text-amber-400 font-bold">-- MB</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Total Consumed:</span>
+          <span id="dito-total-consumed" class="text-purple-400 font-bold">-- MB</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-gray-500 font-bold uppercase tracking-wider text-[10px]">Allocation:</span>
+          <span id="dito-alloc-display" class="text-gray-400 font-bold">-- GB</span>
+        </div>
+      </div>
+            <div class="border-t border-gray-800 bg-gray-950/40 p-3">
+                <button id="hotspot-profile-toggle" onclick="toggleHotspotProfile()" class="w-full bg-teal-700 hover:bg-teal-600 text-white font-bold py-3 px-4 rounded-lg border border-teal-500/50 transition-colors" type="button">
+                    Change Internet Profile
+                </button>
+                <div class="mt-2 flex items-center justify-center gap-2 text-xs font-mono">
+                    <span id="hotspot-profile-led" class="h-3 w-3 rounded-full bg-gray-600" aria-hidden="true"></span>
+                    <span id="hotspot-profile-label" class="text-gray-400">Stable (slow): checking profile...</span>
+                </div>
+            </div>
+    </div>
+
+    <!-- Member Tuya Quick Controls -->
+    <h3 class="text-lg font-semibold text-white mb-4 border-b border-gray-600 pb-2">Quick Controls</h3>
+    <div id="member-tuya-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8"></div>
+    
+    <div class="mb-8 max-w-4xl mx-auto">
+      <style>
+          @keyframes subtle-wiggle-grow {
+              0%, 100% { transform: scale(1) rotate(0deg); }
+              10%, 30% { transform: scale(1.02) rotate(-1deg); }
+              20%, 40% { transform: scale(1.02) rotate(1deg); }
+              50% { transform: scale(1) rotate(0deg); }
+          }
+          .animate-wiggle-grow {
+              animation: subtle-wiggle-grow 2.5s ease-in-out infinite;
+          }
+      </style>
+
+      <a href="https://movies.rmdonesa.com" target="_blank" rel="opener" referrerpolicy="unsafe-url" class="animate-wiggle-grow group bg-gradient-to-br from-indigo-600 to-violet-900 hover:from-indigo-500 hover:to-violet-800 text-white font-bold py-4 rounded-xl shadow-[0_0_15px_rgba(79,70,229,0.15)] hover:shadow-[0_0_25px_rgba(79,70,229,0.35)] transition-all duration-300 active:scale-[0.98] border border-indigo-500/50 flex items-center justify-center gap-3 no-underline w-full">
+          <span class="text-2xl drop-shadow-md group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300">🍿</span>
+          <span class="tracking-widest text-sm uppercase">Watch Movies Here</span>
+      </a>
+    </div>
+
+    <!-- Big Bold Centered Action Launchers -->
+    <div class="space-y-3 max-w-xl mx-auto w-full my-4">
+      
+      <!-- 1. Immich Photos Button (Vibrant Emerald / Green Glow) -->
+      <button type="button" onclick="launchApp('immich')" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%);" class="w-full text-white font-black py-4 px-5 rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.4)] border border-emerald-400/60 flex items-center justify-center gap-3 transition-all duration-200 active:scale-[0.98]">
+        <span class="text-2xl drop-shadow">📸</span>
+        <span class="tracking-widest text-sm uppercase font-extrabold drop-shadow">Backup Photos Here</span>
+      </button>
+
+      <!-- 2. Jellyfin Media Button (Vibrant Royal Blue / Cyan Glow) -->
+      <button type="button" onclick="launchApp('jellyfin')" style="background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);" class="w-full text-white font-black py-4 px-5 rounded-2xl shadow-[0_0_20px_rgba(37,99,235,0.4)] border border-blue-400/60 flex items-center justify-center gap-3 transition-all duration-200 active:scale-[0.98]">
+        <span class="text-2xl drop-shadow">🎬</span>
+        <span class="tracking-widest text-sm uppercase font-extrabold drop-shadow">Photo Gallery & Media</span>
+      </button>
+
+      <!-- 3. Clean Quick Connect Card -->
+      <div class="bg-gray-900 border border-gray-700 p-5 rounded-2xl shadow-xl space-y-3">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">📱</span>
+            <span class="font-bold text-xs uppercase tracking-wider text-white">Jellyfin Quick Connect</span>
+          </div>
+          <span class="text-[10px] text-gray-400 font-mono">Phone / TV</span>
+        </div>
+        
+        <p class="text-xs text-gray-400 text-center">
+          Tap <strong>"Quick Connect"</strong> on TV or App, then enter the 6-digit code:
+        </p>
+        
+        <input type="text" id="tv-quick-code" maxlength="6" placeholder="E.G. 287351" class="w-full bg-black border border-gray-700 rounded-xl py-3 text-center font-mono font-bold text-2xl uppercase tracking-widest text-teal-300 focus:border-teal-400 outline-none">
+        
+        <button type="button" onclick="submitTvQuickConnect()" style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);" class="w-full text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-lg transition-all active:scale-95 border border-indigo-400/40">
+          Authorize Device
+        </button>
+        <div id="tv-connect-status" class="hidden text-xs text-center font-bold pt-1"></div>
+      </div>
+
+      <!-- 4. Setup Guide Button -->
+      <div class="flex justify-center pt-2">
+        <button type="button" id="btn-user-instructions" onclick="openInstructionsModal()" class="w-full bg-gray-800 hover:bg-gray-700 border border-teal-500/50 text-teal-300 font-bold text-xs uppercase tracking-wider py-3.5 px-6 rounded-2xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-2">
+          <span>⚙️</span>
+          <span id="btn-user-instructions-text">App Setup & Server Links</span>
+        </button>
+      </div>
+
+    </div>
+
+</div>
+
+
+<!-- 2. SYSTEM RESOURCES TAB -->
+
+    
+
+<!-- 3. TUYA DEVICES TAB -->
+
+    <div id="tiny-tuya" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
+      <div class="flex flex-col items-center mb-4">
+        <h2 class="text-lg font-semibold text-teal-300 mb-4 text-center">TinyTuya Device Control</h2>
+        <div class="flex gap-4 items-center justify-center flex-wrap">
+          <button onclick="runWizard()" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded">Run Device Wizard</button>
+          <span id="device-loading" class="text-sm text-gray-400 hidden">Loading...</span>
+        </div>
+      </div>
+      <div id="tuya-devices-container" class="space-y-6"></div>
+    </div>
+
+<!-- 4. FAN SETTINGS TAB -->
+
+    <div id="fan-settings" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto space-y-6">
+      <!-- 1. CPU FAN BOX -->
+      <div class="bg-gray-900 p-5 rounded-xl border border-gray-700">
+        <h2 class="text-lg font-semibold text-teal-300 mb-2">Orange Pi CPU Fan Control</h2>
+        <div class="mb-4">
+          <p class="text-sm text-gray-300">Current CPU Temp: <span id="cpu-temp-display" class="font-mono text-yellow-300 font-bold">Loading...</span></p>
+        </div>
+        <form id="fan-control-form" class="space-y-4">
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="fan-status" class="accent-teal-500 w-4 h-4">
+            <label for="fan-status" class="text-sm font-semibold">Enable Fan (Relay 7)</label>
+            <div id="fan-led" class="w-3 h-3 rounded-full bg-red-500"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="min-temp" class="text-xs text-gray-400 font-bold uppercase">Min Temp (°C)</label>
+              <input type="number" id="min-temp" name="min-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="max-temp" class="text-xs text-gray-400 font-bold uppercase">Max Temp (°C)</label>
+              <input type="number" id="max-temp" name="max-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="fan-on-time" class="text-xs text-gray-400 font-bold uppercase">Fan On Time (minutes)</label>
+              <input type="number" id="fan-on-time" name="fan-on-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="fan-off-time" class="text-xs text-gray-400 font-bold uppercase">Fan Off Time (minutes)</label>
+              <input type="number" id="fan-off-time" name="fan-off-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+          </div>
+          <button type="submit" class="bg-teal-500 hover:bg-teal-600 text-white font-bold px-4 py-2 rounded text-sm transition-all active:scale-95">Save CPU Fan Settings</button>
+        </form>
+      </div>
+
+      <!-- 2. INVERTER SMART TUYA FAN BOX -->
+      <div class="bg-gray-900 p-5 rounded-xl border border-yellow-500/40">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="text-lg font-semibold text-yellow-400">☀️ Inverter Cooling Fan (Tuya Controlled)</h2>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-gray-400">Plug State:</span>
+            <div id="inv-fan-plug-led" class="w-3 h-3 rounded-full bg-red-600 shadow-none transition-all"></div>
+          </div>
+        </div>
+        <div class="mb-4">
+          <p class="text-sm text-gray-300">Live Inverter Core Temp: <span id="inv-fan-live-temp" class="font-mono text-yellow-300 font-bold">-- °C</span></p>
+        </div>
+        <form id="inv-fan-control-form" class="space-y-4">
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="inv-fan-status" class="accent-yellow-500 w-4 h-4">
+            <label for="inv-fan-status" class="text-sm font-semibold text-white">Enable Automated Cooling</label>
+          </div>
+          <div>
+            <label for="inv-fan-device-select" class="text-xs text-gray-400 font-bold uppercase">Target Tuya Device / Switch</label>
+            <select id="inv-fan-device-select" class="w-full p-2.5 bg-gray-800 border border-gray-600 rounded text-sm text-white outline-none focus:border-yellow-500 mt-1">
+              <option value="">-- Choose Tuya Switch --</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="inv-min-temp" class="text-xs text-gray-400 font-bold uppercase">Trigger OFF Below (°C)</label>
+              <input type="number" id="inv-min-temp" name="inv-min-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="inv-max-temp" class="text-xs text-gray-400 font-bold uppercase">Trigger ON Above (°C)</label>
+              <input type="number" id="inv-max-temp" name="inv-max-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="inv-fan-on-time" class="text-xs text-gray-400 font-bold uppercase">Hold ON Time (minutes)</label>
+              <input type="number" id="inv-fan-on-time" name="inv-fan-on-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="inv-fan-off-time" class="text-xs text-gray-400 font-bold uppercase">Cooldown Wait (minutes)</label>
+              <input type="number" id="inv-fan-off-time" name="inv-fan-off-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+          </div>
+          <button type="submit" class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold px-4 py-2 rounded text-sm transition-all active:scale-95">Save Inverter Fan Settings</button>
+        </form>
+      </div>
+    </div>
+
+<!-- 5. MANUAL RELAY TAB -->
+    <div id="relay-control-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
+      <h2 class="text-lg font-semibold text-teal-300 mb-4">Manual Relay Control</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <!-- Empty container for JavaScript to populate safely -->
+      </div>
+    </div>
+
+<!-- 6. JAMES WATT TAB -->
+
+<div id="james-watt-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-teal-500 shadow-2xl">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 text-center flex flex-col justify-center">
+            <div id="jw-v-display" class="text-7xl font-mono font-bold text-white">00.00V</div>
+            <div id="jw-soc-display" class="text-2xl text-orange-400 mt-2">0% SOC</div>
+            <div class="mt-6 p-3 bg-gray-800 rounded-lg font-mono text-teal-400 text-sm" id="jw-cd-display">STATUS: OFF</div>
+        </div>
+
+        <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
+            <div class="flex justify-between items-center p-3 bg-gray-800 rounded border border-gray-700">
+                <span class="text-xs font-bold text-teal-300">CHARGE CONTROL MODE:</span>
+                <select id="jw-mode-toggle" class="bg-gray-700 p-1 rounded text-xs text-white" onchange="switchJwUi()">
+                    <option value="timer">TIMER (SECONDS)</option>
+                    <option value="realtime">REAL-TIME (VOLTS)</option>
+                </select>
+            </div>
+
+            <div id="jw-timer-box">
+                <label class="text-[10px] text-gray-500 uppercase font-bold">Countdown Duration</label>
+                <input type="number" id="jw-time-input" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-teal-300">
+            </div>
+
+            <div id="jw-volt-box" class="hidden space-y-4">
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase font-bold">Max Safety Voltage (V)</label>
+                    <input type="number" id="jw-volt-input" step="0.1" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-orange-400">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase font-bold">Target Cutoff SOC (%)</label>
+                    <input type="number" id="jw-soc-input" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-green-400">
+                </div>
+            </div>
+            
+            <!-- NEW: AUTO CHARGE SETTINGS -->
+            <div class="p-4 bg-gray-800 rounded border border-teal-500/30 space-y-3 mt-4">
+                <label class="flex items-center gap-2 cursor-pointer text-teal-300 font-bold text-sm">
+                    <input type="checkbox" id="jw-auto-enabled" class="accent-teal-500 w-4 h-4"> ENABLE AUTO-CHARGE
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase font-bold">Trigger SOC (%)</label>
+                        <input type="number" id="jw-auto-soc" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white" placeholder="50">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase font-bold">Start Time</label>
+                        <input type="time" id="jw-auto-start" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase font-bold">End Time</label>
+                        <input type="time" id="jw-auto-end" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white">
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="saveJwConfig()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">
+                💾 SAVE PERSISTENT SETTINGS
+            </button>
+            
+            <div class="grid grid-cols-2 gap-4 pt-2">
+                <button onclick="jwAction('start')" class="bg-green-600 hover:bg-green-500 text-white font-bold py-5 rounded-xl shadow-xl transform active:scale-95">START</button>
+                <button onclick="jwAction('stop')" class="bg-red-600 hover:bg-red-500 text-white font-bold py-5 rounded-xl shadow-xl transform active:scale-95">STOP</button>
+            </div>
+        </div>
+        
+        <!-- DISCHARGE CONTROL SECTION -->
+        <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-amber-500/30 shadow-inner space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-amber-400 font-bold uppercase text-xs tracking-widest">⚡ Ideal Diode Discharge Control (AC Breaker)</h3>
+                <span id="jw-discharge-badge" class="px-2.5 py-1 rounded text-xs font-mono bg-gray-800 text-gray-400">IDLE (AC ON)</span>
+            </div>
+            <p class="text-xs text-gray-400">Turning the AC breaker <strong>OFF</strong> discharges the LiFePO4 pack via the ideal diode. It automatically turns the breaker back <strong>ON</strong> once Target SOC is reached.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">AC Breaker Smart Switch</label>
+                    <select id="jw-discharge-switch" onchange="saveJwDischargeConfig()" class="w-full bg-gray-800 p-3 rounded border border-gray-600 text-sm text-white font-mono">
+                        <option value="">-- Choose Tuya Smart Switch --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Target Stop Discharge SOC (%)</label>
+                    <input type="number" id="jw-discharge-soc" onchange="saveJwDischargeConfig()" min="10" max="95" value="50" class="w-full bg-gray-800 p-3 rounded border border-gray-600 text-center text-xl font-mono text-amber-400">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 pt-1">
+                <button onclick="jwDischargeAction('start')" class="bg-amber-600 hover:bg-amber-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">START DISCHARGE (BREAKER OFF)</button>
+                <button onclick="jwDischargeAction('stop')" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">STOP DISCHARGE (BREAKER ON)</button>
+            </div>
+        </div>
+
+        <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
+            <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">Battery History (Voltage & SOC)</h3>
+            <div style="position: relative; height:350px; width:100%">
+                <canvas id="bmsChart"></canvas>
+            </div>
+        </div>
+
+        <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700">
+    <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">Network & Device Config</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+            <label class="text-[10px] text-gray-500 uppercase">WiFi SSID</label>
+            <input type="text" id="jw-ssid" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-white font-mono">
+        </div>
+        <div>
+            <label class="text-[10px] text-gray-500 uppercase">WiFi Password</label>
+            <input type="password" id="jw-password" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-white font-mono">
+        </div>
+        <div>
+            <label class="text-[10px] text-gray-500 uppercase">Orange Pi Server IP:Port</label>
+            <input type="text" id="jw-server-ip" placeholder="10.0.100.40:5000" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-yellow-400 font-mono">
+        </div>
+        <div>
+            <label class="text-[10px] text-gray-500 uppercase">Device MAC Address (BMS ESP32)</label>
+            <input type="text" id="jw-mac" placeholder="AA:BB:CC:DD:EE:FF" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-teal-300 font-mono">
+        </div>
+    </div>
+    <button onclick="saveNetworkConfig()" class="w-full mt-4 bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 rounded-lg transition-all">
+        📡 UPDATE NETWORK & MAC
+    </button>
+</div>
+        
+    </div>
+</div>
+
+<!-- 7. SOLAR TAB (Full Hardware & Telemetry Details) -->
+
+<div id="solar-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-6xl mx-auto shadow-2xl">
+    <div class="flex flex-col md:flex-row justify-between items-center mb-6 border-b border-gray-700 pb-4 gap-4">
+        <div class="flex flex-col items-center md:items-start gap-1">
+            <h2 class="text-2xl font-bold text-yellow-400 text-center">☀️ Solar Dashboard</h2>
+            <div class="flex items-center gap-2 mt-1">
+                <span id="solar-status-badge" class="bg-gray-700 text-gray-300 text-[10px] px-3 py-1 rounded-full border border-gray-600 text-center">Status: Waiting...</span>
+                <span id="solar-last-updated" class="text-gray-400 text-[10px] italic"></span>
+            </div>
+        </div>
+        <button id="btn-refresh-solar" onclick="loadSolarGraph()" class="w-full md:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 md:py-2 md:px-4 rounded-lg shadow transition-all active:scale-95 text-sm flex items-center justify-center gap-2">
+    <span>🔄</span> Refresh Graph
+</button>
+    </div>
+
+    <!-- Live Stat Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-gray-900 p-4 rounded-lg border border-orange-500/30 text-center">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Live PV</p>
+            <p class="text-2xl font-mono text-orange-400 font-bold"><span id="solar-live-pv">0</span> <span class="text-sm">W</span></p>
+            <p class="text-[10px] text-gray-500 mt-1"><span id="solar-live-gen">0</span> kWh Today</p>
+        </div>
+        <div class="bg-gray-900 p-4 rounded-lg border border-green-500/30 text-center flex flex-col justify-center">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Battery</p>
+            <p class="text-2xl font-mono text-green-400 font-bold"><span id="solar-live-soc">0</span> <span class="text-sm">%</span></p>
+            <p class="text-[10px] text-gray-500 mt-1"><span id="solar-live-battw">0</span> W Flow</p>
+            <div id="bat-estimate-container" class="hidden mt-3 pt-2 border-t border-gray-700">
+                <p id="solar-live-time-left" class="text-yellow-400 text-xs font-bold font-mono">N/A</p>
+                <p id="solar-live-depletion" class="text-gray-400 text-[9px] mt-1 font-mono">N/A</p>
+            </div>
+        </div>
+        <div class="bg-gray-900 p-4 rounded-lg border border-blue-500/30 text-center">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Home Load</p>
+            <p class="text-2xl font-mono text-blue-400 font-bold"><span id="solar-live-load">0</span> <span class="text-sm">W</span></p>
+        </div>
+        <div class="bg-gray-900 p-4 rounded-lg border border-red-500/30 text-center">
+            <p class="text-gray-400 text-[10px] font-bold uppercase mb-1 tracking-widest">Grid Power</p>
+            <p class="text-2xl font-mono text-red-400 font-bold"><span id="solar-live-grid">0</span> <span class="text-sm">W</span></p>
+            <p class="text-[10px] text-gray-500 mt-1"><span id="solar-live-gridv">0</span> V AC</p>
+        </div>
+    </div>
+
+    <!-- Expanded 8-Card Detailed Telemetry -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3 mb-6">
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">PV Strings Status</p>
+            <div class="space-y-1 text-xs font-mono">
+                <div class="flex justify-between"><span class="text-gray-400">PV1:</span><span><span id="solar-pv1-v">0</span>V @ <span id="solar-pv1-c">0</span>A</span></div>
+                <div class="flex justify-between"><span class="text-gray-400">PV2:</span><span><span id="solar-pv2-v">0</span>V @ <span id="solar-pv2-c">0</span>A</span></div>
+            </div>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Battery DC Bus</p>
+            <div class="flex justify-between text-xs font-mono font-bold">
+                <span id="solar-batt-v">0.0V</span>
+                <span id="solar-batt-c">0.0A</span>
+            </div>
+            <p class="text-[9px] text-gray-500 mt-1">Health (SOH): <span id="solar-soh" class="text-teal-400 font-bold">100%</span></p>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">AC Inverter Output</p>
+            <div class="flex justify-between text-xs font-mono font-bold">
+                <span><span id="solar-out-v">0.0</span> V</span>
+                <span><span id="solar-out-c">0.0</span> A</span>
+            </div>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Grid Frequency</p>
+            <p class="text-sm font-mono text-gray-200 font-bold"><span id="solar-out-freq">0.0</span> <span class="text-xs text-gray-500">Hz</span></p>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-purple-500/30 flex flex-col justify-center text-center">
+            <p class="text-gray-400 text-[9px] uppercase font-bold tracking-widest mb-1">Backup Port Load</p>
+            <p class="text-base font-mono text-purple-400 font-bold"><span id="solar-backup-pwr">0</span> <span class="text-xs font-sans">W</span></p>
+            <p class="text-[9px] text-gray-500">Critical Circuits</p>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Inverter Core Temp</p>
+            <p class="text-sm font-mono text-yellow-300 font-bold"><span id="solar-inv-temp">--</span> <span class="text-xs text-gray-400">°C</span></p>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">BMS Battery Temp</p>
+            <p class="text-sm font-mono text-green-300 font-bold"><span id="solar-bms-temp">--</span> <span class="text-xs text-gray-400">°C</span></p>
+        </div>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
+            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Inverter Mode</p>
+            <p class="text-xs font-mono text-yellow-400 font-bold truncate"><span id="solar-work-mode">Loading...</span></p>
+            <p class="text-[9px] text-gray-500 mt-1">Discharge Limit: <span id="solar-bms-discharge">225</span>A</p>
+        </div>
+    </div>
+
+    <!-- Chart Toggle Checkboxes -->
+    <div class="bg-gray-900 p-4 rounded-xl border border-gray-700 flex flex-wrap gap-4 mb-6 justify-center" id="solar-checkboxes">
+        <label class="flex items-center gap-2 cursor-pointer text-orange-500 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-orange-500 w-4 h-4" checked onchange="toggleSolarDataset(0)"> PV (W)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-green-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-green-500 w-4 h-4" checked onchange="toggleSolarDataset(1)"> SOC (%)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-emerald-300 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-emerald-300 w-4 h-4" checked onchange="toggleSolarDataset(2)"> Batt Pwr (W)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-red-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-red-500 w-4 h-4" checked onchange="toggleSolarDataset(3)"> Grid (W)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-blue-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-blue-500 w-4 h-4" checked onchange="toggleSolarDataset(4)"> Load (W)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-purple-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-purple-500 w-4 h-4" onchange="toggleSolarDataset(5)"> Gen (kWh)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-pink-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-pink-500 w-4 h-4" onchange="toggleSolarDataset(6)"> Import (kWh)
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer text-teal-300 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
+            <input type="checkbox" class="accent-teal-500 w-4 h-4" onchange="toggleSolarDataset(7)"> Consumed (kWh)
+        </label>
+    </div>
+
+    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
+        <div style="position: relative; height:400px; width:100%">
+            <canvas id="goodweChart"></canvas>
+        </div>
+    </div>
+
+        <!-- INVERTER & BMS HEALTH METRICS GRAPH -->
+    <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-teal-400 font-bold uppercase text-xs tracking-widest">🌡️ Thermal Health Metrics (Inverter Core vs BMS Battery)</h3>
+            <span class="text-gray-500 text-[10px] font-mono">°C Over Time</span>
+        </div>
+        <div style="position: relative; height:300px; width:100%">
+            <canvas id="solarHealthChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- 8. ALERTS TAB -->
+
+<div id="alerts-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
+    <h2 class="text-2xl font-bold text-teal-300 mb-6 text-center">🔊 Voice Notification Settings</h2>
+    
+    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
+        <!-- Alert Toggles -->
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">Solar Insufficient (>100W Discharge)</span>
+            <input type="checkbox" id="alert-discharge" class="w-6 h-6 accent-teal-500">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">Low Battery (25% and dropping)</span>
+            <input type="checkbox" id="alert-soc" class="w-6 h-6 accent-teal-500">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">Battery Fully Charged (100%)</span>
+            <input type="checkbox" id="alert-full" class="w-6 h-6 accent-teal-500">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">ISP Failover / Restored</span>
+            <input type="checkbox" id="alert-isp" class="w-6 h-6 accent-teal-500">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">Inverter Overload (>7kW)</span>
+            <input type="checkbox" id="alert-overload" class="w-6 h-6 accent-teal-500">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">Peak Sun Milestone (>5kW)</span>
+            <input type="checkbox" id="alert-peaksun" class="w-6 h-6 accent-teal-500">
+        </label>
+        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
+            <span class="text-white font-bold">Sunset / End of Generation</span>
+            <input type="checkbox" id="alert-sunset" class="w-6 h-6 accent-teal-500">
+        </label>
+
+        <div class="pt-4 border-t border-gray-700">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-white font-bold">Speaker Volume</span>
+                <span id="vol-display" class="text-teal-400 font-mono font-bold text-xl">100%</span>
+            </div>
+            <input type="range" id="alert-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('vol-display').innerText = this.value + '%'">
+            
+            <div class="mt-4 flex justify-end">
+                <button onclick="testAlertAudio()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-lg shadow-md transition-all active:scale-95 flex items-center gap-2 border border-blue-400">
+                    <span>▶️</span> Test Volume
+                </button>
+            </div>
+        </div>
+
+        <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
+        <div class="pt-6 mt-4 border-t border-gray-700 space-y-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h3 class="text-white font-bold text-base">📴 Automated Mute Schedules</h3>
+                    <p class="text-xs text-gray-400">Define periods where the speaker stays silent (e.g. sleep hours).</p>
+                </div>
+                <button onclick="addMuteScheduleRow()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">
+                    ➕ Add Mute Window
+                </button>
+            </div>
+
+            <div class="overflow-x-auto bg-gray-950 p-2 rounded-xl border border-gray-800">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+    <tr class="text-gray-400 text-[10px] font-bold uppercase border-b border-gray-800 tracking-wider">
+        <th class="pb-2 pl-2">Label Description</th>
+        <th class="pb-2">Mute Start</th>
+        <th class="pb-2">Mute End</th>
+        <th class="pb-2">Target Volume</th> <!-- Added Column Header -->
+        <th class="pb-2 text-center w-16">Remove</th>
+    </tr>
+</thead>
+                    <tbody id="mute-schedule-table-body" class="space-y-1">
+                        <!-- Dynamic schedule rows load here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <button onclick="saveAlertSettings(true)" class="w-full mt-6 bg-teal-600 hover:bg-teal-500 text-white font-bold py-4 rounded-lg shadow-lg transition-all active:scale-95 text-lg">
+        💾 SAVE ALERT SETTINGS
+    </button>
+
+    <div id="quake-section" class="mt-8 pt-6 border-t border-gray-700">
+<h3 class="text-xl font-bold text-red-400 mb-4 text-center">🚨 Emergency Alarms (Earthquake & Fire)</h3>
+    
+    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
+        
+        <!-- NEW LED STATUS INDICATOR -->
+        <div class="flex items-center justify-center gap-3 bg-gray-800 p-3 rounded-lg border border-gray-600 shadow-inner">
+            <span class="text-gray-300 font-bold tracking-wide uppercase text-sm">System Status:</span>
+            <div id="emergency-led" class="w-4 h-4 rounded-full bg-red-600 transition-colors duration-300"></div>
+            <span id="emergency-text" class="text-xs font-bold text-red-500 uppercase tracking-widest">IDLE / STANDBY</span>
+        </div>
+
+        <div>
+            <button onclick="stopEarthquakeAlarm()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg flex items-center justify-center gap-2 border border-red-500 active:scale-95 text-lg transition-all">
+                <span>🛑</span> STOP ACTIVE ALARM NOW
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="text-xs text-gray-400 uppercase font-bold">EQ Sound Effect</label>
+                <select id="eq-sound-select" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white mt-1 outline-none focus:border-red-500"></select>
+            </div>
+            <div>
+                <label class="text-xs text-gray-400 uppercase font-bold">EQ Duration (Seconds)</label>
+                <input type="number" id="eq-duration" min="5" max="300" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white mt-1 outline-none focus:border-red-500 font-mono" placeholder="30">
+            </div>
+        </div>
+
+        <div>
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs text-gray-400 uppercase font-bold">Master Alarm Volume</span>
+                <span id="eq-vol-display" class="text-red-400 font-mono font-bold text-lg">100%</span>
+            </div>
+            <input type="range" id="eq-volume" min="0" max="100" value="100" class="w-full accent-red-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('eq-vol-display').innerText = this.value + '%'">
+        </div>
+
+        <div class="flex gap-4 pt-2">
+            <button onclick="testEarthquakeTrigger()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
+                ⚡ Test EQ
+            </button>
+            <button onclick="testFireTrigger()" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
+                🔥 Test Fire
+            </button>
+            <button onclick="saveEarthquakeSettings()" class="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
+                💾 Save Setup
+            </button>
+        </div>
+    </div>
+    </div>
+</div>
+
+<!-- 9.  EMERGENCY SETTINGS TAB -->
+
+
+
+<!-- 10. SPEAKER TAB -->
+
+<div id="tts-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
+    <h2 class="text-2xl font-bold text-teal-300 mb-6 text-center">🗣️ Text-to-Speech</h2>
+    
+    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
+        
+        <p class="text-xs text-gray-400 uppercase tracking-widest font-bold mb-2">Custom Announcement</p>
+        <textarea id="tts-input" rows="4" class="w-full bg-gray-800 p-4 rounded-lg border border-gray-600 text-white font-mono text-lg focus:border-teal-500 outline-none resize-none" placeholder="Type something for the Pi to say..."></textarea>
+        
+        <!-- Hidden Native HTML5 Audio Player Element -->
+        <audio id="phone-audio-player" class="hidden"></audio>
+
+        <!-- Dedicated TTS Tab Volume Control Slider -->
+        <div class="pt-2 pb-4 border-b border-gray-800">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Device Playback Volume</span>
+                <span id="tts-vol-display" class="text-teal-400 font-mono font-bold text-base">100%</span>
+            </div>
+            <input type="range" id="tts-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="adjustTtsTabVolume(this.value)">
+        </div>
+
+        <!-- UNIVERSAL KILL SWITCH BUTTON ROW -->
+        <div class="w-full">
+            <button onclick="stopAllActiveAudio()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-2.5 px-4 rounded-lg shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 border border-red-500 uppercase text-xs tracking-wider">
+                <span>🛑</span> Stop All Current Audio
+            </button>
+        </div>
+
+        <div class="flex justify-end pt-2 pb-4 border-b border-gray-800">
+            <button onclick="dispatchTtsAnnouncement()" id="btn-main-tts" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                <span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi Speaker</span>
+            </button>
+        </div>
+
+        <!-- SEPARATE DYNAMIC SOUNDBOARD BOX FRAME SECTION WITH INTEGRATED ROUTING TOGGLE -->
+        <div class="pt-2 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+                <h3 class="text-teal-400 font-bold text-sm uppercase tracking-wider">🎵 Dynamic Audio Soundboard</h3>
+                
+                <div class="flex items-center gap-4">
+                    <!-- TARGET ROUTING TOGGLE SWITCH (Defaults to checked/Pi Speaker) -->
+                    <div class="flex items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
+                        <span id="sfx-routing-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">💻 THIS DEVICE</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="sfx-routing-toggle" class="sr-only peer" checked onchange="toggleSfxOutputRoute(this.checked)">
+                            <div class="w-9 h-5 bg-amber-600/40 border border-amber-500/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600 peer-checked:border-blue-500/30"></div>
+                        </label>
+                        <span class="text-[10px] font-mono font-bold text-blue-400 tracking-wider">🔊 PI SPEAKER</span>
+                    </div>
+
+                    <button onclick="loadDynamicSoundboardButtons()" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-300 text-[11px] px-2.5 py-1 rounded transition-all active:scale-95">🔄 Reload</button>
+                </div>
+            </div>
+            
+            <div class="p-4 bg-gray-950 rounded-xl border border-gray-800/80">
+                <div id="sfx-buttons-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <!-- Dynamic audio soundboard target buttons populate here natively -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- 11. NAS TAB -->
+
+    <div id="nas-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto">
+      <div class="flex flex-col items-center">
+        
+        <div class="flex items-center gap-3 mb-6 bg-gray-900 px-6 py-3 rounded-full border border-gray-600">
+          <span class="text-gray-300 font-bold tracking-wide">NAS STATUS:</span>
+          <div id="nasStatusIndicator" class="w-4 h-4 rounded-full bg-gray-600 shadow-lg"></div>
+          <span id="nasStatusText" class="text-xs text-gray-500 font-mono">Checking...</span>
+        </div>
+        
+        <div class="flex items-center justify-between bg-gray-900 px-6 py-4 rounded-xl border border-teal-500/50 mb-8 w-full max-w-sm shadow-[0_0_15px_rgba(20,184,166,0.15)] transition-all" id="work-mode-container">
+          <div class="flex flex-col">
+            <span class="text-teal-400 font-bold tracking-wide">WORK MODE</span>
+            <span class="text-xs text-gray-400">Prioritize SMB & Lock Core 0</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="work-mode-toggle" class="sr-only peer" onchange="toggleWorkMode()">
+            <div class="w-14 h-7 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-teal-500"></div>
+          </label>
+        </div>
+
+        <div id="service-health-grid" class="grid grid-cols-2 md:grid-cols-3 gap-2 w-full mb-8">
+           <p class="text-xs text-gray-500 text-center col-span-3">Loading Service Health...</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+          
+          <div class="flex flex-col gap-4 bg-gray-900 p-4 rounded-xl border border-gray-700">
+            <h3 class="text-teal-400 font-bold text-center border-b border-gray-700 pb-2 mb-2">ACCESS & GUI</h3>
+            <button onclick="sendNasCommand('wake')" class="bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-lg shadow-lg flex flex-col items-center gap-1 transition-all active:scale-95">
+              <span class="text-2xl">⚡</span>
+              <span>POWER ON (WoL)</span>
+            </button>
+            <button onclick="sendNasCommand('restart_gui')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-md flex items-center justify-center gap-2 transition-all active:scale-95">
+              <span>🔄</span> Restart WebGUI
+            </button>
+            <p class="text-xs text-gray-500 text-center">Fixes "Unresponsive" Dashboard</p>
+          </div>
+
+          <div class="flex flex-col gap-4 bg-gray-900 p-4 rounded-xl border border-gray-700">
+            <h3 class="text-orange-400 font-bold text-center border-b border-gray-700 pb-2 mb-2">SERVICES</h3>
+            <button onclick="sendNasCommand('restart_docker')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg shadow-md transition-all active:scale-95">
+              🐳 Restart Docker
+            </button>
+            <button onclick="sendNasCommand('stop_array')" class="bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg shadow-md transition-all active:scale-95">
+              🛑 Stop Array
+            </button>
+            <p class="text-xs text-gray-500 text-center">Unmount Disks safely</p>
+          </div>
+
+          <div class="flex flex-col gap-4 bg-gray-900 p-4 rounded-xl border border-red-900/50">
+            <h3 class="text-red-500 font-bold text-center border-b border-gray-700 pb-2 mb-2">SYSTEM POWER</h3>
+            
+            <div class="flex items-center justify-center gap-2 mb-2">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="safety-toggle" class="sr-only peer" onchange="toggleSafetyMode()">
+                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-600"></div>
+                <span class="ml-3 text-xs font-bold text-gray-400">UNLOCK</span>
+              </label>
+            </div>
+
+            <button onclick="confirmNasAction('reboot', 'REBOOT')" class="btn-danger opacity-50 cursor-not-allowed bg-gray-700 text-white font-bold py-3 rounded-lg shadow-md transition-all border border-gray-600" disabled>
+              System Reboot
+            </button>
+
+            <button onclick="confirmNasAction('shutdown', 'SHUTDOWN')" class="btn-danger opacity-50 cursor-not-allowed bg-red-700 text-white font-bold py-4 rounded-lg shadow-lg flex flex-col items-center gap-1 transition-all" disabled>
+              <span class="text-2xl">💤</span>
+              <span>SAFE SHUTDOWN</span>
+            </button>
+
+            <button onclick="confirmNasAction('soft_shutdown', '40m COOLDOWN & SHUTDOWN')" class="btn-danger opacity-50 cursor-not-allowed bg-purple-700 hover:bg-purple-600 border border-purple-500 text-white font-bold py-4 rounded-lg shadow-lg flex flex-col items-center gap-1 transition-all" disabled>
+              <span class="text-2xl">❄️</span>
+              <span class="text-center">SOFT SHUTDOWN<br><span class="text-xs font-normal text-purple-200">(Standby > Max Fan > Power Off)</span></span>
+            </button>
+
+            <button onclick="sendNasCommand('cancel_shutdown')" class="btn-danger opacity-50 cursor-not-allowed bg-gray-700 hover:bg-gray-600 border border-gray-500 text-white font-bold py-2 rounded-lg shadow-sm flex items-center justify-center gap-2 transition-all mt-2" disabled>
+              <span>🛑</span> Abort Cooldown
+            </button>
+          </div>
+
+        </div>
+      </div>
+      <div class="w-full mt-8 pt-6 border-t border-gray-700">
+      <h3 class="text-teal-400 font-bold text-center mb-6 tracking-widest text-sm">HDD ARRAY STATUS (IRONWOLF)</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl mx-auto">
+        
+        <div class="bg-gray-900 p-5 rounded-xl border border-gray-700 flex flex-col items-center gap-3 shadow-inner">
+          <div class="flex justify-between w-full items-center mb-2">
+            <span class="text-white font-bold tracking-wide">DISK 1</span>
+            <div id="disk1-indicator" class="w-4 h-4 rounded-full bg-gray-600 transition-colors duration-300"></div>
+          </div>
+          <span id="disk1-status-text" class="text-xs text-gray-400 font-mono uppercase">Checking...</span>
+          <button onclick="wakeDisk('1')" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded shadow transition-all active:scale-95 mt-2">
+            Spin Up Disk 1
+          </button>
+        </div>
+
+        <div class="bg-gray-900 p-5 rounded-xl border border-gray-700 flex flex-col items-center gap-3 shadow-inner">
+          <div class="flex justify-between w-full items-center mb-2">
+            <span class="text-white font-bold tracking-wide">DISK 2</span>
+            <div id="disk2-indicator" class="w-4 h-4 rounded-full bg-gray-600 transition-colors duration-300"></div>
+          </div>
+          <span id="disk2-status-text" class="text-xs text-gray-400 font-mono uppercase">Checking...</span>
+          <button onclick="wakeDisk('2')" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded shadow transition-all active:scale-95 mt-2">
+            Spin Up Disk 2
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-center mt-6">
+         <button onclick="wakeDisk('both')" class="bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg flex items-center gap-2 transform active:scale-95 transition-all">
+            <span class="text-xl">⚡</span>
+            <span>WAKE BOTH DISKS</span>
+         </button>
+      </div>
+    </div>
+      <div class="w-full mt-8 pt-6 border-t border-gray-700" id="nas-lifepo4-shutdown-section">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-amber-400 font-bold tracking-widest text-sm">LIFEPO4 BATTERY AUTO-SHUTDOWN</h3>
+          <span id="nasLifepo4StateBadge" class="text-xs font-mono px-2.5 py-1 rounded bg-gray-900 border border-gray-600 text-gray-300">Status: Idle</span>
+        </div>
+
+        <div class="bg-gray-900 p-5 rounded-xl border border-gray-700 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="nasShutdownVoltage" class="block text-xs font-bold text-gray-300 uppercase mb-1">Trigger Voltage (V)</label>
+              <input id="nasShutdownVoltage" type="number" step="0.1" min="0" max="60" value="12.3" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono text-sm focus:outline-none focus:border-amber-400" />
+              <p class="text-[11px] text-gray-500 mt-1">12V LiFePO4 safe trigger ~12.2V–12.4V (0 = disabled)</p>
+            </div>
+            <div>
+              <label for="nasShutdownSoc" class="block text-xs font-bold text-gray-300 uppercase mb-1">Optional Trigger SOC (%)</label>
+              <input id="nasShutdownSoc" type="number" step="1" min="0" max="100" value="15" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono text-sm focus:outline-none focus:border-amber-400" />
+              <p class="text-[11px] text-gray-500 mt-1">Triggers if SOC drops to or below this % (0 = ignore SOC)</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-800 text-sm text-gray-200">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="nasShutdownEnabled" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Enable LiFePO4 Auto-Shutdown</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="nasShutdownSync" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Run <code class="text-teal-300">sync</code> before shutdown</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="nasShutdownStopDocker" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Stop Docker containers first</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input id="nasShutdownStopArray" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Stop Unraid array before poweroff</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer select-none sm:col-span-2">
+              <input id="nasShutdownConfirmSample" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Require 2 consecutive low readings before triggering</span>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-800">
+            <span id="nasLifepo4SaveMsg" class="text-xs font-mono text-gray-400"></span>
+            <button type="button" onclick="saveNasLifepo4Shutdown()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 px-6 rounded-lg shadow transition-all active:scale-95">
+              💾 Save Shutdown Settings
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    
+<!-- 12. CCTV TAB -->
+    
+<div id="cctv-tab" class="tab hidden fixed inset-0 bg-black z-[9999] flex flex-col p-2 select-none">
+    
+    <div class="flex justify-between items-center px-4 py-2 border-b border-gray-800/60 bg-gray-900/40 backdrop-blur-sm rounded-t-xl">
+        <div class="flex items-center gap-3">
+            <span class="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+            <h2 class="text-sm font-bold tracking-wider text-gray-400 uppercase">Live Monitor Console</h2>
+            
+            <div class="flex items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
+    <span id="cctv-quality-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">LOW</span>
+    <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" id="cctv-quality-toggle" class="sr-only peer" onchange="toggleCctvStreamQuality()">
+        <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-500"></div>
+    </label>
+    <span class="text-[10px] font-mono font-bold text-teal-400 tracking-wider">HIGH</span>
+</div>
+
+            <button onclick="launchICSeeApp()" class="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] uppercase px-2.5 py-1 rounded tracking-wide transition-all active:scale-95 shadow-md">
+                <span>📱</span> Open iCSee
+            </button>
+        </div>
+        <button onclick="closeCctvModal()" class="text-gray-400 hover:text-white text-3xl leading-none font-light px-2 focus:outline-none transition-colors">&times;</button>
+    </div>
+
+    <div id="cctv-grid-mount" class="flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10">
+        <div id="dynamic-cctv-grid"></div>
+    </div>
+</div>
+
+<!-- 12.5 3D PRINTER CAM TAB -->
+<div id="printers-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-emerald-500/40 max-w-5xl mx-auto shadow-2xl space-y-6">
+    <div class="flex items-center justify-between pb-3 border-b border-gray-700">
+      <div>
+        <h2 class="text-base font-bold text-gray-100 flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          3D Printers & Telemetry Safety Interlock
+        </h2>
+        <p class="text-xs text-gray-400">Real-time Moonraker/MQTT telemetry and automated Tuya safety shutdown</p>
+      </div>
+      <button onclick="fetchPrinterStatus()" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded text-xs text-gray-200 transition">Refresh Telemetry</button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Snapmaker U1 Card -->
+      <div class="bg-gray-900/60 rounded-xl border border-gray-700 p-4 space-y-3.5 shadow-lg">
+        <div class="flex items-center justify-between border-b border-gray-700/60 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span id="badge-snapmaker-u1" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-700 text-gray-300">Offline</span>
+            <span class="font-bold text-gray-100 text-sm">Snapmaker U1</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-gray-400 font-mono hidden sm:inline">10.0.100.85:7125</span>
+            <button type="button" id="btn-poweron-snapmaker-u1" onclick="powerOnPrinter('snapmaker_u1')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer">⚡ Turn On</button>
+            <button type="button" id="btn-poweroff-snapmaker-u1" onclick="powerOffPrinter('snapmaker_u1')" disabled class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed opacity-60">⏻ Turn Off</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
+            <span class="text-[10px] uppercase text-gray-400 block">State</span>
+            <span id="state-snapmaker-u1" class="text-xs font-semibold text-gray-200 uppercase">--</span>
+          </div>
+          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
+            <span class="text-[10px] uppercase text-gray-400 block">T0 Hotend</span>
+            <span id="temp-ext-snapmaker-u1" class="text-sm font-bold text-amber-400">--°C</span>
+          </div>
+          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
+            <span class="text-[10px] uppercase text-gray-400 block">Heatbed</span>
+            <span id="temp-bed-snapmaker-u1" class="text-sm font-bold text-sky-400">--°C</span>
+          </div>
+        </div>
+
+        <div>
+          <span class="text-[10px] text-gray-400 uppercase tracking-wider block mb-1">4-Toolhead Assembly</span>
+          <div class="grid grid-cols-4 gap-2 text-center bg-gray-800/60 p-2 rounded-lg border border-gray-700/50">
+            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
+              <span class="text-[9px] text-gray-400 block font-mono">T0</span>
+              <span id="temp-t0-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
+            </div>
+            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
+              <span class="text-[9px] text-gray-400 block font-mono">T1</span>
+              <span id="temp-t1-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
+            </div>
+            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
+              <span class="text-[9px] text-gray-400 block font-mono">T2</span>
+              <span id="temp-t2-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
+            </div>
+            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
+              <span class="text-[9px] text-gray-400 block font-mono">T3</span>
+              <span id="temp-t3-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+            <span>Progress</span>
+            <span id="prog-snapmaker-u1" class="font-bold text-gray-200">0%</span>
+          </div>
+          <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden border border-gray-700/50">
+            <div id="progbar-snapmaker-u1" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-2 text-center">
+            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
+              <span class="text-[10px] text-gray-400 uppercase">Print Time</span>
+              <span id="ptime-snapmaker-u1" class="text-[11px] font-mono font-semibold text-gray-200">--</span>
+            </div>
+            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
+              <span class="text-[10px] text-gray-400 uppercase">Time Left</span>
+              <span id="tleft-snapmaker-u1" class="text-[11px] font-mono font-semibold text-teal-300">--</span>
+            </div>
+            <div class="col-span-2 bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
+              <span class="text-[10px] text-gray-400 uppercase">Est. Finish</span>
+              <span id="estfin-snapmaker-u1" class="text-[11px] font-mono font-semibold text-amber-300">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-gray-800/70 p-2.5 rounded-lg border border-gray-700/60 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-200">📷 Live Camera</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="cam-toggle-snapmaker-u1" class="sr-only peer" onchange="togglePrinterCamera('snapmaker-u1')">
+              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+            </label>
+          </div>
+          <div id="cam-box-snapmaker-u1" class="hidden rounded-lg overflow-hidden bg-black border border-gray-700 aspect-video relative">
+            <img id="cam-img-snapmaker-u1" alt="Snapmaker U1 Camera" class="w-full h-full object-contain">
+            <span id="cam-status-snapmaker-u1" class="absolute bottom-1.5 right-2 text-[10px] font-mono bg-black/70 text-teal-300 px-1.5 py-0.5 rounded">OFF</span>
+          </div>
+        </div>
+
+        <div class="bg-gray-800/70 p-3 rounded-lg border border-gray-700/60 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-200">Auto-Shutdown Interlock</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="rule-enable-snapmaker-u1" class="sr-only peer" onchange="savePrinterRule('snapmaker_u1')">
+              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-gray-400 mb-1">Tuya Smart Switch Relay</label>
+            <select id="rule-tuya-snapmaker-u1" onfocus="populatePrinterDropdownsFromCctvCache()" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1.5 focus:border-emerald-500 outline-none" onchange="savePrinterRule('snapmaker_u1')">
+              <option value="">-- Select Smart Switch --</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-gray-400 mb-1">Safety Cooldown</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="rule-temp-snapmaker-u1" value="50" min="30" max="80" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('snapmaker_u1')">
+                <span class="text-xs text-gray-400">°C</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] text-gray-400 mb-1">Cooldown Buffer</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="rule-delay-snapmaker-u1" value="5" min="0" max="60" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('snapmaker_u1')">
+                <span class="text-xs text-gray-400">min</span>
+              </div>
+            </div>
+          </div>
+              <button type="button" id="btn-save-snapmaker-u1" onclick="savePrinterRule('snapmaker_u1')" class="w-full mt-3 py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer">
+                <span>💾 Save Snapmaker Settings</span>
+              </button>
+          <div id="rule-status-snapmaker-u1" class="mt-2 p-2 rounded-lg bg-gray-900/90 border border-gray-700 text-center text-[11px] font-mono text-gray-400">
+            ⚪ Interlock status loading...
+          </div>
+        </div>
+      </div>
+
+      <!-- Elegoo Centauri Carbon 2 Card -->
+      <div class="bg-gray-900/60 rounded-xl border border-gray-700 p-4 space-y-3.5 shadow-lg">
+        <div class="flex items-center justify-between border-b border-gray-700/60 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span id="badge-elegoo-cc2" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-700 text-gray-300">Offline</span>
+            <span class="font-bold text-gray-100 text-sm">Elegoo CC2</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-gray-400 font-mono hidden sm:inline">10.0.100.82:1883</span>
+            <button type="button" id="btn-poweron-elegoo-cc2" onclick="powerOnPrinter('elegoo_cc2')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer">⚡ Turn On</button>
+            <button type="button" id="btn-poweroff-elegoo-cc2" onclick="powerOffPrinter('elegoo_cc2')" disabled class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed opacity-60">⏻ Turn Off</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
+            <span class="text-[10px] uppercase text-gray-400 block">State</span>
+            <span id="state-elegoo-cc2" class="text-xs font-semibold text-gray-200 uppercase">--</span>
+          </div>
+          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
+            <span class="text-[10px] uppercase text-gray-400 block">Hotend</span>
+            <span id="temp-ext-elegoo-cc2" class="text-sm font-bold text-amber-400">--°C</span>
+          </div>
+          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
+            <span class="text-[10px] uppercase text-gray-400 block">Heatbed</span>
+            <span id="temp-bed-elegoo-cc2" class="text-sm font-bold text-sky-400">--°C</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+            <span>Progress</span>
+            <span id="prog-elegoo-cc2" class="font-bold text-gray-200">0%</span>
+          </div>
+          <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden border border-gray-700/50">
+            <div id="progbar-elegoo-cc2" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-2 text-center">
+            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
+              <span class="text-[10px] text-gray-400 uppercase">Print Time</span>
+              <span id="ptime-elegoo-cc2" class="text-[11px] font-mono font-semibold text-gray-200">--</span>
+            </div>
+            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
+              <span class="text-[10px] text-gray-400 uppercase">Time Left</span>
+              <span id="tleft-elegoo-cc2" class="text-[11px] font-mono font-semibold text-teal-300">--</span>
+            </div>
+            <div class="col-span-2 bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
+              <span class="text-[10px] text-gray-400 uppercase">Est. Finish</span>
+              <span id="estfin-elegoo-cc2" class="text-[11px] font-mono font-semibold text-amber-300">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-gray-800/70 p-2.5 rounded-lg border border-gray-700/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-gray-200">📷 Live Camera</span>
+            <div class="flex items-center gap-2">
+              <select id="cam-source-elegoo-cc2" onchange="switchElegooCamSource()" class="bg-gray-900 text-gray-200 text-[11px] border border-gray-600 rounded px-1.5 py-0.5 outline-none focus:border-teal-500">
+                <option value="builtin">Built-in</option>
+                <option value="tapo">Tapo C100</option>
+              </select>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="cam-toggle-elegoo-cc2" class="sr-only peer" onchange="togglePrinterCamera('elegoo-cc2')">
+                <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+              </label>
+            </div>
+          </div>
+          <div id="cam-box-elegoo-cc2" class="hidden rounded-lg overflow-hidden bg-black border border-gray-700 aspect-video relative">
+            <img id="cam-img-elegoo-cc2" alt="Elegoo CC2 Camera" class="w-full h-full object-contain">
+            <span id="cam-status-elegoo-cc2" class="absolute bottom-1.5 right-2 text-[10px] font-mono bg-black/70 text-teal-300 px-1.5 py-0.5 rounded">OFF</span>
+          </div>
+        </div>
+
+        <div class="bg-gray-800/70 p-3 rounded-lg border border-gray-700/60 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-gray-200">Auto-Shutdown Interlock</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="rule-enable-elegoo-cc2" class="sr-only peer" onchange="savePrinterRule('elegoo_cc2')">
+              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-gray-400 mb-1">Tuya Smart Switch Relay</label>
+            <select id="rule-tuya-elegoo-cc2" onfocus="populatePrinterDropdownsFromCctvCache()" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1.5 focus:border-emerald-500 outline-none" onchange="savePrinterRule('elegoo_cc2')">
+              <option value="">-- Select Smart Switch --</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-gray-400 mb-1">Safety Cooldown</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="rule-temp-elegoo-cc2" value="50" min="30" max="80" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('elegoo_cc2')">
+                <span class="text-xs text-gray-400">°C</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] text-gray-400 mb-1">Cooldown Buffer</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="rule-delay-elegoo-cc2" value="5" min="0" max="60" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('elegoo_cc2')">
+                <span class="text-xs text-gray-400">min</span>
+              </div>
+            </div>
+          </div>
+              <button type="button" id="btn-save-elegoo-cc2" onclick="savePrinterRule('elegoo_cc2')" class="w-full mt-3 py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer">
+                <span>💾 Save Elegoo Settings</span>
+              </button>
+          <div id="rule-status-elegoo-cc2" class="mt-2 p-2 rounded-lg bg-gray-900/90 border border-gray-700 text-center text-[11px] font-mono text-gray-400">
+            ⚪ Interlock status loading...
+          </div>
+        </div>
+      
+    
+</div>
+    </div>
+  
+<div id="cam3d-section" class="bg-gray-900/70 p-5 rounded-xl border border-indigo-500/40 shadow-xl mt-6">
+    <div class="flex flex-col sm:flex-row justify-between items-center mb-4 border-b border-gray-700 pb-3 gap-3">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl">🖨️</span>
+            <div>
+                <h2 class="text-lg font-bold text-white uppercase tracking-wide">3D Printer Cam (Tapo C100)</h2>
+                <p class="text-xs text-gray-400 font-mono">CC2 External Stream &bull; 10.0.100.91</p>
+            </div>
+        </div>
+
+        <!-- Recording Indicator Badge -->
+        <div class="flex items-center gap-2 bg-gray-900 px-4 py-2 rounded-xl border border-gray-700">
+            <span id="cam3d-rec-dot" class="w-3 h-3 rounded-full bg-gray-600 transition-colors duration-300"></span>
+            <span id="cam3d-rec-text" class="text-xs font-mono font-bold text-gray-400 tracking-wider">STANDBY</span>
+            <span id="cam3d-frame-count" class="text-[10px] font-mono text-gray-500 hidden">(0 frames)</span>
+        </div>
+    </div>
+
+    <!-- Live Stream Screen -->
+    <div class="relative w-full h-64 sm:h-96 md:h-[450px] bg-black rounded-xl overflow-hidden border border-gray-700 shadow-inner flex items-center justify-center mb-5">
+        <img id="cam3d-live-stream" src="" alt="" class="w-full h-full object-contain z-10">
+        <div id="cam3d-stream-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-950 text-gray-400 gap-2 z-0">
+            <span class="text-3xl animate-pulse">📷</span>
+            <span class="text-xs font-mono">Connecting to camera feed...</span>
+        </div>
+    </div>
+
+    <!-- Action Controls with Auto-Stop Timer -->
+    <div class="bg-gray-900 p-4 rounded-xl border border-gray-700 mb-6">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 gap-2">
+            <div>
+                <span class="text-xs font-bold text-gray-300 uppercase tracking-wider">1080p FHD Timelapse Controls</span>
+                <p class="text-[10px] text-gray-500">Auto-stops & renders after timer expires</p>
+            </div>
+            <!-- Live Timer Countdown Display -->
+            <div id="cam3d-timer-badge" class="hidden px-2.5 py-1 bg-indigo-950/80 border border-indigo-500/40 rounded-lg text-xs font-mono font-bold text-indigo-300">
+                ⏳ Auto-Stop in: <span id="cam3d-countdown-display" class="text-amber-400">00h 00m</span>
+            </div>
+        </div>
+
+        <!-- Duration Inputs (Slicer + Offset) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 bg-gray-950 p-2.5 rounded-xl border border-gray-800">
+            <div>
+                <label class="text-[9px] uppercase font-bold text-gray-400">Hours</label>
+                <input type="number" id="cam3d-input-hours" min="0" max="72" value="2" class="w-full bg-gray-800 p-2 rounded text-white font-mono text-center text-sm border border-gray-700 outline-none focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="text-[9px] uppercase font-bold text-gray-400">Minutes</label>
+                <input type="number" id="cam3d-input-mins" min="0" max="59" value="30" class="w-full bg-gray-800 p-2 rounded text-white font-mono text-center text-sm border border-gray-700 outline-none focus:border-indigo-500">
+            </div>
+            <div class="col-span-2 flex flex-col justify-end">
+                <span class="text-[10px] text-gray-400 leading-tight">💡 Enter slicer estimated time plus ~15-20 mins safety offset. Leave 0 for manual stop.</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="btn-cam3d-start" onclick="triggerCam3dTimelapse('start')" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 text-xs uppercase tracking-wide">
+                <span>⏺️</span> Start with Timer
+            </button>
+            <button id="btn-cam3d-stop" onclick="triggerCam3dTimelapse('stop')" class="w-full bg-rose-700 hover:bg-rose-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 text-xs uppercase tracking-wide">
+                <span>⏹️</span> Stop & Render Now
+            </button>
+        </div>
+    </div>
+
+    <!-- Saved Recordings & Timelapses Explorer -->
+    <div class="bg-gray-900 p-4 rounded-xl border border-gray-700">
+        <div class="flex flex-wrap items-center justify-between mb-3 gap-2">
+            <div class="flex items-center gap-2">
+                <span class="text-sm">📁</span>
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Rendered Videos (/media/3drecord)</h3>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="checkCam3dStatus()" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded border border-gray-600 transition-all">🔄 Refresh</button>
+                <button onclick="deleteSelectedVideos()" class="text-[11px] bg-red-800 hover:bg-red-700 text-white font-bold px-2.5 py-1 rounded border border-red-600 transition-all">🗑️ Delete Selected</button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="text-gray-400 text-[10px] font-bold uppercase border-b border-gray-800 tracking-wider">
+                        <th class="p-2 w-8 text-center"><input type="checkbox" id="check-all-videos" onchange="toggleSelectAllVideos(this.checked)" class="accent-indigo-500"></th>
+                        <th class="p-2">Video File</th>
+                        <th class="p-2">Date & Time</th>
+                        <th class="p-2">Size</th>
+                        <th class="p-2 text-center w-24">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="cam3d-video-list" class="text-xs font-mono text-gray-300 divide-y divide-gray-800/60">
+                    <tr>
+                        <td colspan="5" class="p-4 text-center text-gray-500 italic">No timelapses rendered yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</div>
+
+
+<!-- 13. MIKROTIK TAB -->
+
+<!-- 13. MIKROTIK TAB -->
+
+    <div id="mikrotik-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto">
+      <div class="flex flex-col gap-6">
+
+        <!-- Router Switcher Pill Toggle Inside Tab -->
+        <div class="flex justify-center items-center gap-3 bg-gray-900/90 px-4 py-2.5 rounded-2xl border border-gray-700 w-fit mx-auto select-none shadow-inner">
+          <span id="label-mt-home" class="text-xs font-mono font-bold text-teal-400 tracking-wider">🏠 HOME</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="mt-router-toggle" class="sr-only peer" onchange="toggleMikrotikRouter(this.checked)">
+            <div class="w-12 h-6 bg-teal-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+          </label>
+          <span id="label-mt-redtop" class="text-xs font-mono font-bold text-gray-500 tracking-wider">🌐 REDTOP</span>
+        </div>
+        
+        <!-- Priority Scripts Box -->
+        <div class="bg-gray-900 p-5 rounded-xl border border-teal-500/40 shadow-inner">
+          <h2 class="text-sm font-bold tracking-widest text-teal-300 uppercase mb-3 text-center">⭐ Priority Scripts</h2>
+          <div id="priority-scripts" class="flex flex-wrap gap-2 justify-center">
+            <span class="text-gray-500 italic text-sm">Loading priority scripts...</span>
+          </div>
+        </div>
+
+        <!-- Other Scripts Box -->
+        <div class="bg-gray-900/60 p-5 rounded-xl border border-gray-700 shadow-inner">
+          <h2 class="text-sm font-bold tracking-widest text-gray-400 uppercase mb-3 text-center">📜 Other Scripts</h2>
+          <div id="other-scripts" class="flex flex-wrap gap-2 justify-center">
+            <span class="text-gray-500 italic text-sm">Loading scripts...</span>
+          </div>
+        </div>
+
+        <!-- System Telemetry -->
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-2">Router Telemetry</h2>
+          <p id="mt-info" class="bg-gray-900 text-teal-300 font-mono text-sm p-3 rounded-xl border border-gray-700 shadow-inner">Loading...</p>
+        </div>
+
+      </div>
+
+      <!-- Backups Section -->
+      <div class="mt-6 border-t border-gray-700 pt-6">
+        <h2 class="text-sm font-bold uppercase tracking-widest text-teal-300 mb-4">Daily Router Backups</h2>
+        <div id="backup-list" class="space-y-2 max-h-60 overflow-y-auto pr-2">
+          <p class="text-gray-500 italic">Loading backups...</p>
+        </div>
+      </div>
+    </div>
+
+<!-- 14. BACKUP TAB -->
+
+    <div id="backup-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
+      <h2 class="text-lg font-semibold text-teal-300 mb-6 text-center">Cloud Backup Monitor</h2>
+      <div id="backup-container" class="space-y-4">
+          <p class="text-center text-gray-500">Loading...</p>
+      </div>
+    </div>
+    
+<!-- 15. UNRAID TAB -->
+    
+    <div id="unraid-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
+      <h2 class="text-lg font-semibold text-teal-300 mb-6 text-center">Unraid User Scripts</h2>
+      
+      <div id="unraid-scripts-list" class="flex flex-wrap gap-4 justify-center">
+        <span class="text-gray-500 italic">Click tab to load scripts...</span>
+      </div>
+      
+      <div class="mt-8 p-4 bg-gray-900 rounded border border-gray-600">
+         <p class="text-xs text-gray-400 mb-1">Status:</p>
+         <div id="unraid-status-log" class="text-green-400 font-mono text-sm">Ready</div>
+      </div>
+    </div>
+
+
+
+<!-- 16. SETTINGS TAB -->
+
+<div id="settings-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto">
+      <h2 class="text-xl font-bold text-teal-300 mb-6 text-center">Dashboard Settings</h2>
+      
+      <div class="space-y-6">
+        
+
+        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+            <h3 class="text-white font-bold mb-3">Default Startup Tabs</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="text-xs text-gray-400 uppercase">Admin Default</label>
+                    <select id="cfg-admin-default" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></select>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-400 uppercase">Member Default</label>
+                    <select id="cfg-member-default" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></select>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+            <h3 class="text-white font-bold mb-1">Member Access</h3>
+            <p class="text-xs text-gray-400 mb-3">Select which tabs are visible to Members.</p>
+            <div id="cfg-member-tabs" class="grid grid-cols-2 md:grid-cols-3 gap-2">
+                </div>
+        </div>
+
+        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+            <h3 class="text-white font-bold mb-1">Member Tuya Devices</h3>
+            <p class="text-xs text-gray-400 mb-3">Select the switches you want members to control and assign a friendly Nickname.</p>
+            
+            <div id="cfg-tuya-selector" class="space-y-2 max-h-80 overflow-y-auto pr-2">
+                <p class="text-gray-500 text-sm italic">Loading scanned devices...</p>
+            </div>
+        </div>
+
+<!-- DITO Mobile Data Budget Config -->
+        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+            <div class="flex justify-between items-center mb-2">
+                <div>
+                    <h3 class="text-white font-bold">📱 DITO Mobile Data Budget</h3>
+                    <p class="text-xs text-gray-400">Set total data allowance and the starting date/hour for usage tracking.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <div>
+                    <label class="text-[10px] text-gray-400 uppercase font-bold">Data Allocation (MB)</label>
+                    <input type="number" id="cfg-dito-alloc" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1 font-mono text-sm outline-none focus:border-teal-500" placeholder="10240">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-400 uppercase font-bold">Billing / Reset Date</label>
+                    <input type="date" id="cfg-dito-date" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1 font-mono text-sm outline-none focus:border-teal-500">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-400 uppercase font-bold">Start Hour (00 - 23)</label>
+                    <input type="number" id="cfg-dito-hour" min="0" max="23" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1 font-mono text-sm outline-none focus:border-teal-500" placeholder="0">
+                </div>
+            </div>
+        </div>
+
+<div class="bg-gray-900 p-4 rounded-lg border border-gray-600 mt-6">
+    <div class="flex justify-between items-center mb-3">
+        <div>
+            <h3 class="text-white font-bold">📷 CCTV Camera Overlays Map</h3>
+            <p class="text-xs text-gray-400">Map scanned Tuya elements to generate overlay command rows.</p>
+        </div>
+        <button onclick="addCctvMappingRow()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow transition-all transform active:scale-95">
+            ➕ Add Row
+        </button>
+    </div>
+    
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="text-gray-400 text-xs font-bold uppercase border-b border-gray-700">
+    <th class="pb-2">Source Camera</th>
+    <th class="pb-2">Custom Nickname</th>
+    <th class="pb-2">Mapped Target Tuya Switch</th>
+    <th class="pb-2 text-center w-16">Action</th>
+</tr>
+            </thead>
+            <tbody id="cctv-mapping-table-body" class="space-y-2">
+                </tbody>
+        </table>
+    </div>
+</div>
+
+        <button onclick="saveAppSettings()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg active:scale-95">
+            💾 SAVE SETTINGS
+        </button>
+      </div>
+
+    </div>
+
+<!-- 17. ENERGY MONITOR TAB -->
+
+    <div id="info-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-6xl mx-auto shadow-2xl">
+    <div class="flex justify-between items-center mb-6 border-b border-gray-700 pb-4">
+        <h2 class="text-2xl font-bold text-yellow-400">⚡ Home Energy Hub</h2>
+        <button onclick="rescanPowerMeters()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded shadow transition-all active:scale-95 text-sm flex items-center gap-2">
+            <span>🔄</span> Rescan Devices
+        </button>
+    </div>
+
+    <div class="bg-gray-900 p-8 rounded-xl border border-yellow-500/50 text-center mb-8 shadow-[0_0_20px_rgba(234,179,8,0.15)] flex flex-col items-center">
+        <span class="text-gray-400 font-bold tracking-widest uppercase text-sm mb-2">Total Live Consumption</span>
+        <div class="flex items-baseline gap-2">
+            <span id="power-total-w" class="text-7xl font-mono font-bold text-white">0.0</span>
+            <span class="text-2xl text-yellow-400 font-bold">W</span>
+        </div>
+    </div>
+
+    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner mb-8">
+        <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">24-Hour Power History (Watts)</h3>
+        <div style="position: relative; height:300px; width:100%">
+            <canvas id="powerChart"></canvas>
+        </div>
+    </div>
+
+    <h3 class="text-gray-400 font-bold mb-4 uppercase text-xs tracking-widest">Individual Active Meters</h3>
+    <div id="power-meters-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <p class="text-gray-500 text-sm">Scanning for devices...</p>
+    </div>
+</div>
+
+<!-- 18. ENROLL DEVICE TAB -->
+
+<div id="enroll-devices-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-5xl mx-auto">
+  <div class="flex flex-col items-center mb-6 text-center">
+    <h2 class="text-2xl font-bold text-teal-300 mb-2">Main Hotspot IoT Enrollment</h2>
+    <p class="text-xs text-gray-400 max-w-2xl">Pair your IoT device directly to the <span class="text-white font-mono font-bold">Main Open Hotspot Wi-Fi</span>. Click Start Scan to lock a baseline and isolate new IoT MACs (static IP <span class="text-teal-300 font-mono">10.0.100.50–149</span>).</p>
+  </div>
+
+  <div class="flex flex-wrap justify-center gap-4 mb-6">
+    <button onclick="startHotspotEnrollScan()" id="btn-hotspot-on" class="bg-green-600 hover:bg-green-500 text-white font-bold py-3 px-6 rounded-lg shadow transition-all flex items-center gap-2">
+      🔍 Start Enrollment Scan
+    </button>
+    <button type="button" onclick="stopHotspotEnrollScan()" id="btn-hotspot-off" class="bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-6 rounded-lg shadow transition-all opacity-50 cursor-not-allowed">
+      🛑 Stop Scan
+    </button>
+  </div>
+
+  <div id="enroll-scanning-indicator" class="hidden mb-5 text-center bg-gray-900/90 border border-teal-500/40 rounded-xl p-3 max-w-xl mx-auto shadow-inner">
+    <div class="flex items-center justify-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-green-400 animate-ping"></span>
+      <span class="text-yellow-400 font-bold text-sm">Scanning Main Hotspot (MikroTik Global Status: ONGOING)</span>
+    </div>
+    <p id="enroll-scan-timer" class="text-xs text-teal-300 mt-1 font-mono font-bold">Time Remaining: 05:00</p>
+  </div>
+
+  <div id="enroll-last-result" class="hidden mb-5"></div>
+
+  <!-- Primary Detected New IoT Devices Table -->
+  <div class="bg-gray-900 rounded-xl border border-gray-600 overflow-x-auto mb-4 shadow-lg">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="bg-gray-700/90 text-teal-300 text-xs uppercase tracking-wider">
+          <th class="p-3">MAC &amp; Device Name</th>
+          <th class="p-3">Temp IP</th>
+          <th class="p-3">Time Detected</th>
+          <th class="p-3">Label / Comment</th>
+          <th class="p-3 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody id="scanned-devices-list" class="text-gray-300 text-sm">
+        <tr>
+          <td colspan="5" class="p-6 text-center text-gray-500 italic">Click "Start Enrollment Scan" before pairing your IoT device to the main Wi-Fi.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
+  <div id="enroll-show-more-wrapper" class="hidden mb-4">
+    <div class="flex justify-center">
+      <button onclick="toggleFilteredDevicesDrawer()" id="btn-toggle-filtered-devices" class="bg-gray-700 hover:bg-gray-600 text-gray-200 border border-gray-600 font-semibold text-xs px-4 py-2 rounded-lg shadow transition-all flex items-center gap-2">
+        👁️ Show More (Other Filtered Devices: <span id="filtered-devices-count">0</span>)
+      </button>
+    </div>
+
+    <div id="filtered-devices-drawer" class="hidden mt-4 bg-gray-950/90 rounded-xl border border-gray-700 overflow-x-auto">
+      <div class="px-4 py-2 bg-gray-800/80 border-b border-gray-700 flex justify-between items-center">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Filtered / Pre-Existing Unauthenticated Devices</span>
+        <span class="text-[11px] text-gray-400">Use this if an older or already-booted device didn't trigger a new captive login</span>
+      </div>
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-800/50 text-gray-400 text-[11px] uppercase tracking-wider">
+            <th class="p-3">MAC &amp; Device Name</th>
+            <th class="p-3">Temp IP</th>
+            <th class="p-3">Filter Reason</th>
+            <th class="p-3">Label / Comment</th>
+            <th class="p-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody id="filtered-devices-list" class="text-gray-300 text-sm"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
+<div id="wifi-codes-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-md mx-auto shadow-2xl">
+  <h2 class="text-2xl font-bold text-teal-300 mb-2 text-center">Consolidated Wi-Fi Codes</h2>
+  <p id="dash-codes-updated" class="text-[10px] text-gray-400 text-center mb-6 border-b border-gray-700 pb-3">Updated: Loading...</p>
+  
+  <div class="space-y-6 text-center">
+    <div>
+      <h5 class="text-gray-400 uppercase text-xs font-bold tracking-widest mb-2">Guest Code (24h)</h5>
+      <code id="dash-code-guest" onclick="copyDashCode('dash-code-guest')" class="block bg-gray-900 border border-gray-600 p-4 text-4xl text-teal-300 font-mono font-bold rounded-xl cursor-pointer hover:border-teal-400 hover:text-white transition-all select-none">Loading...</code>
+    </div>
+    <div>
+      <h5 class="text-gray-400 uppercase text-xs font-bold tracking-widest mb-2">Helper Code (24h)</h5>
+      <code id="dash-code-helper" onclick="copyDashCode('dash-code-helper')" class="block bg-gray-900 border border-gray-600 p-4 text-4xl text-amber-300 font-mono font-bold rounded-xl cursor-pointer hover:border-amber-400 hover:text-white transition-all select-none">Loading...</code>
+    </div>
+    <div id="dash-copy-msg" class="hidden text-green-400 font-bold mt-4 text-sm animate-pulse">✅ Code Copied to Clipboard!</div>
+  </div>
+</div>
+
+
+<!-- 20. EMERGENCY HOTLINES TAB -->
+<div id="hotlines-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-red-500/40 max-w-4xl mx-auto shadow-2xl">
+  <div id="hotline-main-header">
+    <div class="flex flex-col items-center mb-6">
+      <h2 class="text-2xl font-bold text-red-400 mb-1 uppercase tracking-wide">Emergency Hotlines</h2>
+      <p class="text-xs text-amber-400 font-bold uppercase tracking-wider text-center bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full mt-1">👉 Press any item to call</p>
+    </div>
+
+    <!-- Top 4 Priority Quick-Dial Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      <button onclick="confirmDial('911', 'National Emergency (Police/Fire/Medical)')" class="bg-red-950/80 hover:bg-red-900 border-2 border-red-600 p-3 rounded-xl flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
+        <span class="text-xs font-bold text-red-300 uppercase">Emergency</span>
+        <span class="text-3xl font-black text-white font-mono my-0.5">911</span>
+        <span class="text-[10px] text-gray-400">All-in-One</span>
+      </button>
+      <button onclick="confirmDial('160', 'BFP Fire Emergency')" class="bg-red-950/80 hover:bg-red-900 border-2 border-red-600 p-3 rounded-xl flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
+        <span class="text-xs font-bold text-red-300 uppercase">Fire Dept</span>
+        <span class="text-3xl font-black text-white font-mono my-0.5">160</span>
+        <span class="text-[10px] text-gray-400">Bureau of Fire</span>
+      </button>
+      <button onclick="confirmDial('143', 'Philippine Red Cross')" class="bg-red-950/80 hover:bg-red-900 border-2 border-red-600 p-3 rounded-xl flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
+        <span class="text-xs font-bold text-red-300 uppercase">Red Cross</span>
+        <span class="text-3xl font-black text-white font-mono my-0.5">143</span>
+        <span class="text-[10px] text-gray-400">Ambulance/Blood</span>
+      </button>
+      <button onclick="confirmDial('171', 'PLDT Repairs Hotline')" class="bg-sky-950/80 hover:bg-sky-900 border-2 border-sky-600 p-3 rounded-xl flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
+        <span class="text-xs font-bold text-sky-300 uppercase">PLDT Repair</span>
+        <span class="text-3xl font-black text-white font-mono my-0.5">171</span>
+        <span class="text-[10px] text-gray-400">Toll-Free Helpline</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- VIEW 1: Category Selection Grid (Using showHotlineDetails) -->
+  <div id="hotline-categories-view" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <button onclick="showHotlineDetails('police')" class="bg-gradient-to-r from-blue-900 to-indigo-950 hover:from-blue-800 hover:to-indigo-900 border border-blue-500/50 p-5 rounded-2xl shadow-lg flex items-center gap-4 text-left active:scale-[0.98] transition-all">
+      <span class="text-4xl bg-blue-950/80 border border-blue-500/40 p-3 rounded-xl shadow-inner">👮</span>
+      <div class="flex-1">
+        <h3 class="text-lg font-bold text-white uppercase tracking-wide">Police & Security</h3>
+        <p class="text-xs text-blue-300">Station 4, City Heights, GSCPO, Mobile Patrol, JTF</p>
+      </div>
+      <span class="text-blue-400 font-bold text-xl">➔</span>
+    </button>
+
+    <button onclick="showHotlineDetails('fire')" class="bg-gradient-to-r from-red-900 to-rose-950 hover:from-red-800 hover:to-rose-900 border border-red-500/50 p-5 rounded-2xl shadow-lg flex items-center gap-4 text-left active:scale-[0.98] transition-all">
+      <span class="text-4xl bg-red-950/80 border border-red-500/40 p-3 rounded-xl shadow-inner">🚒</span>
+      <div class="flex-1">
+        <h3 class="text-lg font-bold text-white uppercase tracking-wide">Fire & Disaster Rescue</h3>
+        <p class="text-xs text-red-300">BFP Main, CDRRMO Ambulance, Fil-Chinese, Delta 9, KCC</p>
+      </div>
+      <span class="text-red-400 font-bold text-xl">➔</span>
+    </button>
+
+    <button onclick="showHotlineDetails('hospital')" class="bg-gradient-to-r from-emerald-900 to-teal-950 hover:from-emerald-800 hover:to-teal-900 border border-emerald-500/50 p-5 rounded-2xl shadow-lg flex items-center gap-4 text-left active:scale-[0.98] transition-all">
+      <span class="text-4xl bg-emerald-950/80 border border-emerald-500/40 p-3 rounded-xl shadow-inner">🏥</span>
+      <div class="flex-1">
+        <h3 class="text-lg font-bold text-white uppercase tracking-wide">Hospitals & Medical</h3>
+        <p class="text-xs text-emerald-300">St. Elizabeth, Royeca, GenSan Doctors, MMC, Socsargen</p>
+      </div>
+      <span class="text-emerald-400 font-bold text-xl">➔</span>
+    </button>
+
+    <button onclick="showHotlineDetails('utilities')" class="bg-gradient-to-r from-amber-900 to-orange-950 hover:from-amber-800 hover:to-orange-900 border border-amber-500/50 p-5 rounded-2xl shadow-lg flex items-center gap-4 text-left active:scale-[0.98] transition-all">
+      <span class="text-4xl bg-amber-950/80 border border-amber-500/40 p-3 rounded-xl shadow-inner">⚡</span>
+      <div class="flex-1">
+        <h3 class="text-lg font-bold text-white uppercase tracking-wide">Utilities & Public Units</h3>
+        <p class="text-xs text-amber-300">SOCOTECO II, Water District, Traffic TMU, Coast Guard</p>
+      </div>
+      <span class="text-amber-400 font-bold text-xl">➔</span>
+    </button>
+  </div>
+
+  <!-- VIEW 2: In-Page Detail View -->
+  <div id="hotline-detail-view" class="hidden space-y-4">
+    <div class="flex flex-col gap-3 bg-gray-900/80 p-4 rounded-xl border border-gray-700 mb-5 text-center">
+      <button onclick="backToHotlineCategories()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold text-xs uppercase px-4 py-3 rounded-lg border border-red-500 active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-md">
+        <span>⬅</span> Back to Categories
+      </button>
+      <div>
+        <h3 id="hotline-detail-title" class="text-base font-extrabold text-white uppercase tracking-wider"></h3>
+        <p id="hotline-detail-subtitle" class="text-xs text-gray-400 font-medium mt-0.5"></p>
+      </div>
+    </div>
+
+    <!-- Active List of Numbers -->
+    <div id="hotline-detail-list" class="space-y-3">
+      <!-- Dynamic list injects here -->
+    </div>
+  </div>
+</div>
+
+    <div class="flex flex-col items-center gap-4 mt-8 border-t border-gray-800 pt-6 w-full max-w-md mx-auto">
+      <button id="btn-restart-flask" onclick="restartFlaskServer()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 rounded-lg w-full shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2">
+        <span class="text-xl">🔄</span> 
+        <span>Refresh Flask Server</span>
+      </button>
+      
+      <div class="flex flex-col md:flex-row justify-center gap-2 w-full">
+        <button id="btn-restart-opi" onclick="restartOrangePi()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg w-full md:w-1/2">Restart Orange Pi</button>
+        <button id="btn-logout" onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg w-full md:w-1/2">Logout</button>
+      </div>
+    </div>
+
+
+
+
+  </div> 
+  
+  
+  
+  <div id="safety-modal" class="fixed inset-0 bg-black bg-opacity-80 hidden flex items-center justify-center z-[9999]">
+    <div class="bg-gray-800 border border-gray-600 rounded-xl p-6 max-w-sm w-full shadow-2xl transform transition-all scale-100">
+      <h3 class="text-xl font-bold text-red-500 mb-2">⚠️ Upload Confirmation</h3>
+      <p class="text-gray-300 mb-4">
+        Are you sure you want to upload <span id="modal-filename" class="font-mono text-teal-300 font-bold"></span> to the MikroTik router?
+      </p>
+      <div class="flex flex-col gap-3">
+        <button id="btn-confirm-upload" disabled onclick="executeUpload()"
+          class="bg-gray-600 text-gray-400 font-bold py-3 px-4 rounded cursor-not-allowed transition-all">
+          Wait <span id="countdown-timer">3</span>s...
+        </button>
+        <button onclick="closeModal()" class="text-gray-400 hover:text-white text-sm py-2">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+
+  
+
+  <!-- QR Code & Link Modal -->
+  <div id="qr-modal" class="fixed inset-0 bg-black bg-opacity-80 hidden flex items-center justify-center z-[9999] transition-opacity p-4" onclick="closeQrModal(event)">
+    <div class="bg-gray-800 border border-gray-600 rounded-2xl p-6 max-w-sm w-full shadow-2xl flex flex-col items-center relative select-none">
+      <button onclick="closeQrModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl leading-none">&times;</button>
+      
+      <h3 class="text-xl font-bold text-teal-300 mb-1">Wi-Fi Access Pass</h3>
+      <p class="text-gray-400 text-xs mb-4 text-center">Scan the QR code or share the direct link below.</p>
+      
+      <!-- QR Code Container -->
+      <div id="qrcode-container" class="bg-white p-4 rounded-xl shadow-inner mb-4 flex items-center justify-center"></div>
+
+      <!-- Action Buttons Row -->
+      <div class="flex gap-2 w-full mb-4">
+        <button id="btn-native-share" onclick="triggerWebShare()" class="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all active:scale-95">
+          <span>📤</span> Share Link
+        </button>
+        <button onclick="copyModalLinkOnly()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-gray-600 shadow transition-all active:scale-95">
+          <span>📋</span> Copy Link
+        </button>
+      </div>
+      
+      <div class="w-full bg-gray-900 rounded-xl p-3 text-center border border-gray-700">
+        <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold mb-1">Direct Login URL</p>
+        <p id="qr-copied-link" class="text-xs text-teal-300 font-mono break-all"></p>
+      </div>
+
+      <div id="modal-toast-msg" class="hidden text-green-400 font-bold text-xs mt-3 animate-pulse text-center">
+        ✅ Link Copied to Clipboard!
+      </div>
+    </div>
+  </div>
+
+<!-- Clean App Setup Guide Modal -->
+  <div id="instructions-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md hidden flex items-center justify-center z-[9999] p-4" onclick="closeInstructionsModal(event)">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl relative select-none space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 class="text-base font-black text-white uppercase tracking-wider flex items-center gap-2">
+          <span>📱</span> App Setup Guide
+        </h3>
+        <button type="button" onclick="document.getElementById('instructions-modal').classList.add('hidden')" class="text-gray-400 hover:text-white text-3xl leading-none">&times;</button>
+      </div>
+
+      <!-- Immich Setup Card -->
+      <div class="bg-gray-800 border border-emerald-500/40 p-4 rounded-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-sm text-white">📸 Immich Photos</span>
+          <a id="modal-immich-store" href="#" target="_blank" style="background: #059669;" class="text-white font-black text-xs px-3.5 py-1.5 rounded-lg shadow uppercase tracking-wide inline-block hover:opacity-90 transition-opacity">
+            App Store ↗
+          </a>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] uppercase font-bold text-gray-400">Server Address:</label>
+          <div class="bg-black border border-gray-700 rounded-lg p-2.5 flex items-center justify-between">
+            <span class="text-xs font-mono text-gray-200 truncate select-all pr-2">https://photos.rmdonesa.com</span>
+            <button type="button" onclick="copyModalUrl('https://photos.rmdonesa.com', this)" style="background: #047857;" class="text-white text-xs font-bold px-3 py-1 rounded transition-colors shrink-0">
+              Copy
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-gray-300 leading-normal">
+          Open app → paste address → tap <strong>"login Google"</strong>.
+        </p>
+      </div>
+
+      <!-- Jellyfin Setup Card -->
+      <div class="bg-gray-800 border border-blue-500/40 p-4 rounded-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-sm text-white">🎬 Jellyfin Media</span>
+          <a id="modal-jellyfin-store" href="#" target="_blank" style="background: #2563eb;" class="text-white font-black text-xs px-3.5 py-1.5 rounded-lg shadow uppercase tracking-wide inline-block hover:opacity-90 transition-opacity">
+            App Store ↗
+          </a>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[10px] uppercase font-bold text-gray-400">Server Address:</label>
+          <div class="bg-black border border-gray-700 rounded-lg p-2.5 flex items-center justify-between">
+            <span class="text-xs font-mono text-gray-200 truncate select-all pr-2">https://media.rmdonesa.com</span>
+            <button type="button" onclick="copyModalUrl('https://media.rmdonesa.com', this)" style="background: #1d4ed8;" class="text-white text-xs font-bold px-3 py-1 rounded transition-colors shrink-0">
+              Copy
+            </button>
+          </div>
+        </div>
+        <div class="bg-blue-950/70 border border-blue-500/40 rounded-lg p-2.5 text-[11px] text-gray-200 space-y-1 leading-normal">
+          <p class="font-bold text-blue-300">💡 Recommended Pairing:</p>
+          <p>1. Open app → paste address → tap <strong>"Quick Connect"</strong>.</p>
+          <p>2. Enter the 6-digit code in the box on this dashboard.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
+<div id="swipe-hint-overlay" class="fixed top-4 right-4 z-[9999] pointer-events-auto transition-all duration-500 opacity-0 -translate-y-2 hidden sm:hidden">
+  <div class="hint-floating-pill" style="background-color: #facc15; color: #000; padding: 6px 18px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.45); border: 2px solid #eab308; white-space: nowrap;">
+    <span style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;">Swipe to switch tabs</span>
+  </div>
+  </div>
+
+
+
+
+
+<!-- Translucent Floating Edge Navigation Buttons -->
+<button id="nav-arrow-left" onclick="if(window.navigateTabs) window.navigateTabs('prev')" aria-label="Previous Tab" class="edge-nav-btn edge-nav-left idle-breathe">
+    <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+</button>
+
+<button id="nav-arrow-right" onclick="if(window.navigateTabs) window.navigateTabs('next')" aria-label="Next Tab" class="edge-nav-btn edge-nav-right idle-breathe">
+    <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+</button>
+
+<style>
+/* Sleek Edge Navigation Rectangle Bars */
+.edge-nav-btn {
+    position: fixed !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    z-index: 99999 !important;
+    width: 22px !important;
+    height: 76px !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: rgba(17, 24, 39, 0.35) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: rgba(229, 231, 235, 0.75) !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
+    user-select: none !important;
+    outline: none !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+    transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.2s ease !important;
+}
+
+.edge-nav-left {
+    left: 0 !important;
+    border-left: none !important;
+    border-radius: 0 10px 10px 0 !important;
+}
+
+.edge-nav-right {
+    right: 0 !important;
+    border-right: none !important;
+    border-radius: 10px 0 0 10px !important;
+}
+
+.edge-nav-btn svg {
+    width: 16px !important;
+    height: 16px !important;
+}
+
+/* Subtle Idle Breathing Effect */
+@keyframes edgeBreathe {
+    0%, 100% {
+        opacity: 0.35;
+    }
+    50% {
+        opacity: 0.75;
+    }
+}
+
+.idle-breathe {
+    animation: edgeBreathe 4s ease-in-out infinite !important;
+}
+
+.edge-nav-btn:hover, .edge-nav-btn:active {
+    animation: none !important;
+    opacity: 0.95 !important;
+    background: rgba(31, 41, 55, 0.75) !important;
+    border-color: rgba(255, 255, 255, 0.35) !important;
+    color: #ffffff !important;
+}
+
+/* Directional tab sliding transitions */
+.tab.slide-in-right {
+    animation: tabSlideRight 0.22s cubic-bezier(0.2, 0, 0.2, 1) forwards;
+}
+.tab.slide-in-left {
+    animation: tabSlideLeft 0.22s cubic-bezier(0.2, 0, 0.2, 1) forwards;
+}
+@keyframes tabSlideRight {
+    from { opacity: 0; transform: translateX(28px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes tabSlideLeft {
+    from { opacity: 0; transform: translateX(-28px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+body, .tab {
+    touch-action: pan-y pinch-zoom;
+}
+</style>
+
+
+<script>
+async function loadNasLifepo4Shutdown() {
+  try {
+    const res = await fetch('/nas/lifepo4_shutdown');
+    const data = await res.json();
+    if (!data || data.status !== 'success') return;
+    const cfg = data.settings || {};
+    document.getElementById('nasShutdownVoltage').value = cfg.trigger_voltage ?? 12.3;
+    document.getElementById('nasShutdownSoc').value = cfg.trigger_soc ?? 15;
+    document.getElementById('nasShutdownEnabled').checked = Boolean(cfg.enabled);
+    document.getElementById('nasShutdownSync').checked = cfg.sync_before_shutdown !== false;
+    document.getElementById('nasShutdownStopDocker').checked = cfg.stop_docker !== false;
+    document.getElementById('nasShutdownStopArray').checked = cfg.stop_array !== false;
+    document.getElementById('nasShutdownConfirmSample').checked = cfg.require_confirm_sample !== false;
+    const badge = document.getElementById('nasLifepo4StateBadge');
+    if (badge) {
+      badge.textContent = cfg.triggered ? 'Status: Triggered' : (cfg.enabled ? 'Status: Armed' : 'Status: Disabled');
+    }
+  } catch (e) {
+    console.error('Failed loading NAS LiFePO4 shutdown config:', e);
+  }
+}
+
+async function saveNasLifepo4Shutdown() {
+  const msgEl = document.getElementById('nasLifepo4SaveMsg');
+  const payload = {
+    trigger_voltage: parseFloat(document.getElementById('nasShutdownVoltage').value || '0'),
+    trigger_soc: parseInt(document.getElementById('nasShutdownSoc').value || '0', 10),
+    enabled: document.getElementById('nasShutdownEnabled').checked,
+    sync_before_shutdown: document.getElementById('nasShutdownSync').checked,
+    stop_docker: document.getElementById('nasShutdownStopDocker').checked,
+    stop_array: document.getElementById('nasShutdownStopArray').checked,
+    require_confirm_sample: document.getElementById('nasShutdownConfirmSample').checked,
+    triggered: false
+  };
+  try {
+    const res = await fetch('/nas/lifepo4_shutdown', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const out = await res.json();
+    if (msgEl) {
+      msgEl.textContent = out.message || (out.status === 'success' ? 'Saved.' : 'Save failed.');
+      msgEl.className = 'text-xs font-mono ' + (out.status === 'success' ? 'text-emerald-400' : 'text-red-400');
+    }
+    loadNasLifepo4Shutdown();
+  } catch (e) {
+    if (msgEl) {
+      msgEl.textContent = 'Error saving settings.';
+      msgEl.className = 'text-xs font-mono text-red-400';
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadNasLifepo4Shutdown);
+</script>
+
+
+<footer id="opi-compact-footer" class="w-full bg-gray-900/95 border-t border-gray-800 px-3 py-1.5 text-[11px] font-mono text-gray-300 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+  <span>CPU: <strong id="footerCpu" class="text-teal-300">--%</strong></span>
+  <span class="text-gray-600">|</span>
+  <span>Mem: <strong id="footerMem" class="text-teal-300">--%</strong></span>
+  <span class="text-gray-600">|</span>
+  <span>Temp: <strong id="footerTemp" class="text-amber-300">--°C</strong></span>
+  <span class="text-gray-600">|</span>
+  <span>Swap: <strong id="footerSwap" class="text-sky-300">--%</strong></span>
+  <span class="text-gray-600">|</span>
+  <span>Uptime: <strong id="footerUptime" class="text-gray-200">--</strong></span>
+</footer>
+
+</body>
+</html>

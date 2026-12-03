@@ -1,0 +1,12 @@
+[Unit]
+Description=Orange Pi ONVIF Scanner API
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/orangepi/onvif_api.py
+Restart=always
+User=orangepi
+WorkingDirectory=/home/orangepi
+
+[Install]
+WantedBy=multi-user.target
