@@ -3277,6 +3277,12 @@ function confirmHotspotEnroll(mac, fallbackName) {
 let goodweChartObj;
 let solarHealthChartObj;
 
+// Axis shows HH:MM only; the tooltip keeps the full date.
+function solarTimeTick(value) {
+    const lbl = String(this.getLabelForValue(value) || '');
+    return lbl.length > 11 ? lbl.slice(11) : lbl;
+}
+
 function loadSolarGraph() {
     const tab = document.getElementById('solar-tab');
     if (tab && tab.classList.contains('hidden')) return;
@@ -3325,7 +3331,7 @@ function loadSolarGraph() {
                     interaction: { mode: 'index', intersect: false },
                     plugins: { legend: { display: false } },
                     scales: {
-                        x: { ticks: { maxTicksLimit: 12, color: '#9ca3af' } },
+                        x: { ticks: { maxTicksLimit: 12, color: '#9ca3af', callback: solarTimeTick } },
                         y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Watts (W)', color: '#9ca3af' }, ticks: { color: '#9ca3af' } },
                         y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'SOC % / kWh', color: '#9ca3af' }, ticks: { color: '#9ca3af' } }
                     }
@@ -3389,7 +3395,7 @@ function loadSolarGraph() {
                         }
                     },
                     scales: {
-                        x: { ticks: { maxTicksLimit: 12, color: '#9ca3af' } },
+                        x: { ticks: { maxTicksLimit: 12, color: '#9ca3af', callback: solarTimeTick } },
                         y: {
                             beginAtZero: false,
                             title: { display: true, text: 'Temperature (°C)', color: '#9ca3af' },

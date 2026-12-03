@@ -2288,9 +2288,17 @@ def get_solar_live_data():
 @app.route('/solar/graph_data', methods=['GET'])
 def get_solar_graph_data():
     sanitized = []
+    # Only the last 24h: after a restart the cache is refilled from the CSV tail,
+    # which can be weeks old and would pin the time axis to stale dates.
+    cutoff = datetime.now() - timedelta(hours=24)
     for item in list(solar_history_cache):
         try:
             row = dict(item)
+            try:
+                if datetime.strptime(str(row.get("Time") or "").strip(), '%Y-%m-%d %H:%M') < cutoff:
+                    continue
+            except ValueError:
+                pass
             # Catch extra fields if any row still has misaligned columns
             if None in row and row[None]:
                 extra = row[None]
