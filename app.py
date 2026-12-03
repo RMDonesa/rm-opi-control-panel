@@ -535,6 +535,7 @@ def restart():
         def do_reboot():
             import time
             try:
+                flush_solar_pending()
                 _flush_jw_ram_on_exit()
                 os.sync()
             except Exception:
@@ -1501,6 +1502,7 @@ def restart_flask():
         def do_exit():
             import time
             try:
+                flush_solar_pending()
                 _flush_jw_ram_on_exit()
                 os.sync()
             except Exception:
@@ -1894,6 +1896,32 @@ if os.path.exists(SOLAR_CSV_FILE):
     except Exception as e:
         logger.error(f"[SOLAR CACHE INIT] Error: {e}")
 
+SOLAR_CSV_HEADER = ['Time', 'PV Power (W)', 'Battery SOC (%)', 'Battery Power (W)', 'Grid Power (W)', 'Load Power (W)', 'Daily Gen (kWh)', 'Daily Import (kWh)', 'Daily Consumed (kWh)', 'Inv Temp (C)', 'BMS Temp (C)']
+SOLAR_FLUSH_SECS = 3600  # hourly: at most 1h of history lost on power cut, light SD wear
+_solar_pending_rows = []
+_solar_pending_lock = threading.Lock()
+_solar_last_flush = [time.time()]
+
+def flush_solar_pending():
+    """Append buffered solar rows to the CSV. Safe to call from any thread or exit path."""
+    with _solar_pending_lock:
+        rows = list(_solar_pending_rows)
+        _solar_pending_rows.clear()
+        _solar_last_flush[0] = time.time()
+    if not rows:
+        return
+    try:
+        file_exists = os.path.isfile(SOLAR_CSV_FILE)
+        with open(SOLAR_CSV_FILE, mode='a', newline='') as f:
+            writer = csv.writer(f)
+            if not file_exists:
+                writer.writerow(SOLAR_CSV_HEADER)
+            writer.writerows(rows)
+    except Exception as e:
+        logger.error(f"[SOLAR CSV] Flush failed: {e}")
+        with _solar_pending_lock:
+            _solar_pending_rows[:0] = rows  # keep them for the next try
+
 def solar_watchdog_thread():
     """Restarts flask service if GoodWe/SEMS polling hangs/freezes for over 20 minutes"""
     global last_solar_successful_time
@@ -1902,6 +1930,7 @@ def solar_watchdog_thread():
         if SOLAR_POLLING_ACTIVE:
             if time.time() - last_solar_successful_time > 1200:  # 20 minutes freeze threshold
                 logger.error("[WATCHDOG] Solar polling frozen. Triggering service auto-restart...")
+                flush_solar_pending()
                 os._exit(1)
                 break
 
@@ -2252,20 +2281,11 @@ def solar_polling_thread():
                 'BMS Temp (C)': str(bms_temp)
             })
 
-            # 2. Buffer in RAM and flush to SD card every 12 hours
-            if not hasattr(poll_solar_data, "pending_rows"):
-                poll_solar_data.pending_rows = []
-                poll_solar_data.last_flush = time.time()
-            poll_solar_data.pending_rows.append([now_ts, pv_w, soc_perc, batt_w, grid_w, load_w, e_day, e_buyd, e_use, inv_temp, bms_temp])
-            if time.time() - poll_solar_data.last_flush >= 172800:
-                poll_solar_data.last_flush = time.time()
-                file_exists = os.path.isfile(SOLAR_CSV_FILE)
-                with open(SOLAR_CSV_FILE, mode='a', newline='') as file:
-                    writer = csv.writer(file)
-                    if not file_exists:
-                        writer.writerow(['Time', 'PV Power (W)', 'Battery SOC (%)', 'Battery Power (W)', 'Grid Power (W)', 'Load Power (W)', 'Daily Gen (kWh)', 'Daily Import (kWh)', 'Daily Consumed (kWh)', 'Inv Temp (C)', 'BMS Temp (C)'])
-                    writer.writerows(poll_solar_data.pending_rows)
-                poll_solar_data.pending_rows.clear()
+            # 2. Buffer in RAM and flush to SD card every hour (12 rows)
+            with _solar_pending_lock:
+                _solar_pending_rows.append([now_ts, pv_w, soc_perc, batt_w, grid_w, load_w, e_day, e_buyd, e_use, inv_temp, bms_temp])
+            if time.time() - _solar_last_flush[0] >= SOLAR_FLUSH_SECS:
+                flush_solar_pending()
 
         except Exception as e:
             print(f"[SOLAR] Polling runtime failed: {e}")
@@ -5367,9 +5387,7 @@ def _flush_ram_on_exit():
                 json.dump(power_polling_thread.ram_history, f)
     except Exception: pass
     try:
-        if hasattr(poll_solar_data, "pending_rows") and poll_solar_data.pending_rows:
-            with open(SOLAR_CSV_FILE, mode='a', newline='') as f:
-                csv.writer(f).writerows(poll_solar_data.pending_rows)
+        flush_solar_pending()
     except Exception: pass
     try:
         if hasattr(jw_realtime_update, "ram_lines") and jw_realtime_update.ram_lines:
@@ -5391,6 +5409,7 @@ def _flush_jw_ram_on_exit(*args):
 
 atexit.register(_flush_jw_ram_on_exit)
 def _sigterm_handler(signum, frame):
+    flush_solar_pending()
     _flush_jw_ram_on_exit()
     sys.exit(0)
 
