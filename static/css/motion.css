@@ -1,0 +1,72 @@
+/* Interaction motion: press, tap signal ring, live value ticks.
+   Uses the `scale` property so it never fights existing `transform` rules.
+   Paired with static/js/motion.js. */
+
+:root {
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+/* ---------- Press: everything tappable gives a little ---------- */
+button, .btn, .tab-link, .dial, .hl-cat, .chip, [role="switch"], a.card, label[for] {
+  transition-property: scale, background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: .18s;
+  transition-timing-function: var(--ease-spring);
+}
+button:active:not(:disabled), .btn:active, .tab-link:active, .dial:active,
+.hl-cat:active, [role="switch"]:active { scale: .96; transition-duration: .06s; }
+
+/* ---------- Tap signal: a ring that radiates from the finger ---------- */
+.tap-ring {
+  position: fixed; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  border-radius: 50%; border: 2px solid var(--tap-c, var(--line-power));
+  pointer-events: none; z-index: 9999;
+  animation: tap-ring .5s var(--ease-out) forwards;
+}
+.tap-ring::after { /* soft fill under the ring */
+  content: ""; position: absolute; inset: -2px; border-radius: inherit;
+  background: var(--tap-c, var(--line-power)); opacity: .25;
+}
+@keyframes tap-ring {
+  0%   { transform: scale(.4); opacity: .9; }
+  100% { transform: scale(4.2); opacity: 0; }
+}
+
+/* ---------- Live values: a short tick when a reading changes ---------- */
+.val-tick { animation: val-tick .7s var(--ease-out); }
+.val-tick[data-trend="up"] { --tick-c: var(--ok); }
+.val-tick[data-trend="down"] { --tick-c: #ff8a78; }
+@keyframes val-tick {
+  0%   { color: var(--tick-c, var(--line-power)); transform: translateY(-3px); }
+  60%  { color: var(--tick-c, var(--line-power)); }
+  100% { transform: none; }
+}
+.station__val > span, .dial__num { display: inline-block; }
+
+/* ---------- Power line: stations pop when they switch on ---------- */
+.station[data-active="true"] .station__dot { animation: dot-on .45s var(--ease-spring); }
+@keyframes dot-on {
+  0%   { transform: scale(.6); }
+  60%  { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- Switches: flash the line when state flips ---------- */
+.flip-flash { animation: flip-flash .55s var(--ease-out); }
+@keyframes flip-flash {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--tap-c, var(--ok)) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+
+/* ---------- Hover lift on cards and dials (pointer devices only) ---------- */
+@media (hover: hover) {
+  .dial { transition-property: scale, translate, box-shadow, border-color, background-color, transform; }
+  .dial:hover { translate: 0 -2px; box-shadow: 0 6px 18px -10px var(--c, #000); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap-ring { display: none; }
+  .val-tick, .flip-flash, .station[data-active="true"] .station__dot { animation: none; }
+  button:active, .btn:active, .tab-link:active, .dial:active { scale: 1; }
+  .dial:hover { translate: none; }
+}
