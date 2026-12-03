@@ -13,7 +13,7 @@ disable-model-invocation: true
    - docker/Dockerfile, docker/requirements.txt, docker/docker-compose.yml, or a NEW .py module → rebuild (and the new module must be in compose volumes)
 4. Ask the user to confirm, naming the restart type. This touches live hardware.
 5. Run one of:
-   - restart: `ssh opi "cd /home/orangepi/flask && git pull --ff-only && docker restart rm_opi_dashboard"`
-   - rebuild: `ssh opi "cd /home/orangepi/flask && git pull --ff-only && cd docker && docker compose up -d --build"`
+   - restart: `ssh opi "cd /home/orangepi/flask && git pull --ff-only origin main && docker restart rm_opi_dashboard"`
+   - rebuild: `ssh opi "cd /home/orangepi/flask && git pull --ff-only origin main && cd docker && docker compose up -d --build"`
 6. Check: `ssh opi "docker ps --filter name=rm_opi_dashboard --format '{{.Status}}' && docker logs --tail 30 rm_opi_dashboard"`. Report errors briefly.
 7. Rollback if broken: `ssh opi "cd /home/orangepi/flask && git reset --hard HEAD@{1} && docker restart rm_opi_dashboard"`, then tell the user.
