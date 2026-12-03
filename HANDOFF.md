@@ -1,18 +1,20 @@
 # Session Handoff
 - **Date:** 2026-12-03
-- **Current branch:** main (feat/ui-motion and fix/jw-charge-control merged in; Pi is back on main)
+- **Current branch:** fix/login-logout (fully pushed to main at 8e9ddf7; Pi on main, deployed)
 - **Last AI used:** Claude Code (desktop app), Opus 5.5
 - **Completed & verified:**
-  - New UI motion layer: `static/css/motion.css` + `static/js/motion.js` (UI only, no app/relay logic touched). Tap signal ring in the element's line colour, spring press on tappables, live solar values tick green/red on rise/fall, power-line station dots pop on, relay/fan status dots flash on ON/OFF flip, dial hover lift. All off under prefers-reduced-motion.
-  - Checked in local static preview via JS: ring spawns and cleans up, value tick + trend set, relay flash fires; no console errors after fixing an observer bug.
-  - Merged fix/jw-charge-control (b08dc7e) into main, pushed main at acf983b. Pi switched from fix/jw-charge-control to main, pulled, `docker restart rm_opi_dashboard`. Container up, `/`, motion.css, motion.js return 200, no log errors.
-  - Code map regenerated; CODEMAP.md frontend line mentions nav.js/motion.js.
-- **Files modified:** static/css/motion.css (new), static/js/motion.js (new), templates/index.html (2 include lines), docs/CODEMAP.md, docs/CODEMAP.generated.md, HANDOFF.md
+  - Logout no longer re-logs-in. Cause: signed-cookie session was re-set by in-flight polls after logout, and the client trusted localStorage over the server. Fix: `auth_sessions.py` sid registry (`data/auth_sessions.json`); logout revokes the sid; `enforce_auth_session` before_request clears revoked/expired sessions; old pre-deploy sessions get a sid once (stay signed in).
+  - Remember-me: 30-day sliding cookie, HttpOnly, SameSite=Lax, Secure only on HTTPS (LAN http still works). `/logout` JSON POST only (CSRF). `/` sent `no-store`. `sw.js` network-only, ignores pages/auth/api, clears old caches. Client shows login whenever server says no session.
+  - Login box centered: JS set `display:flex` which broke grid centering; now flex + `margin:auto`. Measured equal margins at 375x812/667/420 and desktop (headless Edge).
+  - Sign-in feedback: "Signing in…" spinner, "Still signing in…" at 5 s, 15 s timeout, messages for 403/401/5xx/timeout/offline, button blocked while in flight, console logs `/login` timing.
+  - Tested in a local Flask harness: 30-day cookie, form logout 400, stale cookie rejected. Live: container up, `/` no-store, check_session 401 when signed out, new JS/CSS served. Google key fetch from Pi 0.2 s; `/login` 0.4–0.8 s via Cloudflare.
+- **Files modified:** auth_sessions.py (new), app.py, docker/docker-compose.yml (mount), static/js/scripts.js, static/css/home.css, static/sw.js, templates/index.html, docs/CODEMAP.md, docs/CODEMAP.generated.md, HANDOFF.md
 - **Not verified / risks:**
-  - Signed-in view not seen by an AI (static preview stops at Google login); effects not tried on a phone with live data.
-  - motion.js observes the whole body (childList/characterData/class); cheap per mutation but watch for jank on CCTV-heavy tabs.
-  - Remote branches feat/ui-motion and fix/jw-charge-control not deleted.
-  - `.claude/launch.json` points at an old temp preview folder (local only).
+  - No real Google sign-in/logout/browser-restart by an AI; needs a phone test.
+  - `app.py` not compiled locally (privacy plugin blocks commands that read it); it starts fine on the Pi.
+  - The original "slow Google popup" cause is unconfirmed; the new messages should show which step stalls.
+  - A pre-deploy cookie resurrected during the very first logout after deploy could be re-registered (one-time edge case).
+  - `.claude/launch.json` still points at another session's temp folder.
 - **Current bug / blocker:** none
-- **Exact next step:** user eyeballs motion on phone (Home, Solar, Relays, Hotlines) and reports any effect to tone down; then delete merged branches.
-- **Suggested model for next step:** Sonnet 5.5 (CSS tweaks)
+- **Exact next step:** user signs in and out on a phone, closes/reopens the browser, and reports any sign-in message shown.
+- **Suggested model for next step:** Sonnet 5.5 (testing/UI follow-up); Opus 5.5 if the popup delay turns out to be a real bug

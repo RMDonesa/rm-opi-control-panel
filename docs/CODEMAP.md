@@ -38,7 +38,7 @@ Search terms are starting points for `grep -n`. ⚠ = controls real hardware: as
 | ISP status and DITO data | status cards on `member-panel-tab`; DITO budget in `settings-tab` | `/api/isp_status`, `/api/pldt_icmp`; §11 `/api/dito/*` | `updateIspStatus`, `updatePldtIcmp`, `updateDitoTelemetry`, `loadDitoSettings` | `config/isp_status.json`, `data/dito/` |
 | Settings | `settings-tab` | `/api/app_settings`, fan routes, `/jw/network_settings`, `/api/dito/settings` | `populateSettingsMenu`, `saveAppSettings`, `loadFanSettings`, `loadInvFanSettings`, `saveNetworkConfig` | `config/app_settings.json`, `config/fan_settings.json` |
 | Hotlines | `hotlines-tab` | none (frontend only) | `showHotlineDetails`, `confirmDial` | — |
-| Login (Google) | grep `login` | `/login`, `/logout`; "GOOGLE OAUTH SECURITY WHITELIST" | `handleGoogleAuthResponse`, `logout` | — |
+| Login (Google) | grep `login` | `/login`, `/logout` (JSON POST only), `enforce_auth_session` before_request; "GOOGLE OAUTH SECURITY WHITELIST"; `auth_sessions.py` (sid registry, per-request Secure cookie) | `handleGoogleAuthResponse`, `setLoginState`, `logout`; `.login*` in `home.css`; `sw.js` network-only | `data/auth_sessions.json` |
 | Jellyfin and Immich | setup modal near the end of index.html (grep `Instructions`) | §14: `/api/jellyfin/quick_connect`, `/launch/*` | `submitTvQuickConnect`, `launchApp`, `openInstructionsModal` | — |
 
 ## Rules when changing code
