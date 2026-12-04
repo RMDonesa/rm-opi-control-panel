@@ -46,3 +46,10 @@ def test_track_when_no_playlist():
 
 def test_nothing():
     assert pick_match("xyz", R()) is None
+
+
+def test_wake_stub_raises_wake_error():
+    import pytest
+    from hub_wake import wake_hub, WakeError
+    with pytest.raises(WakeError):
+        wake_hub("10.0.100.69", "")
