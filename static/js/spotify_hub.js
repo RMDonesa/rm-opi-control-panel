@@ -26,7 +26,7 @@
       let data = {};
       try { data = await r.json(); } catch (e) { /* non-JSON reply */ }
       const notes = (data.notes || []).length ? ` · ${data.notes.join(' · ')}` : '';
-      if (r.ok && data.ok) setStatus(`Now playing: ${data.now_playing}${notes}`, 'ok');
+      if (r.ok && data.ok) { setStatus(`Now playing: ${data.now_playing}${notes}`, 'ok'); showPlaying(true); }
       else setStatus((data.error || `Dashboard error (${r.status}).`) + notes, 'error');
     } catch (e) {
       setStatus(e.name === 'AbortError' ? 'No reply from the dashboard. Check the speaker and try again.'
@@ -40,6 +40,18 @@
   const CTL_LABEL = { toggle: 'Play/pause', stop: 'Stop', previous: 'Previous',
                       next: 'Next', vol_up: 'Volume up', vol_down: 'Volume down' };
 
+  function showPlaying(on) {
+    const t = $('sp-toggle');
+    if (!t) return;
+    t.dataset.state = on ? 'playing' : 'paused';
+    t.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+
+  function showVolume(v) {
+    if ($('sp-vol')) $('sp-vol').textContent = v;
+    if ($('sp-vol-bar')) $('sp-vol-bar').style.width = `${v}%`;
+  }
+
   async function spotifyControl(action, btn) {
     if (btn) btn.disabled = true;
     setStatus(`${CTL_LABEL[action] || action}…`, 'busy');
@@ -51,7 +63,9 @@
       let data = {};
       try { data = await r.json(); } catch (e) { /* non-JSON reply */ }
       if (!(r.ok && data.ok)) { setStatus(data.error || `Dashboard error (${r.status}).`, 'error'); return; }
-      if (data.volume != null) setStatus(`Volume ${data.volume}%`, 'ok');
+      if (data.volume != null) showVolume(data.volume);
+      if (data.state) showPlaying(data.state === 'playing');
+      if (action.startsWith('vol_')) setStatus(`Volume ${data.volume}%`, 'ok');
       else setStatus({ paused: 'Paused', stopped: 'Stopped', playing: 'Playing' }[data.state] || 'Done', 'ok');
     } catch (e) {
       setStatus(e.name === 'TimeoutError' ? 'No reply from the dashboard. Try again.'

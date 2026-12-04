@@ -198,10 +198,40 @@
 .sp__input:focus { outline: 2px solid var(--line-media); outline-offset: 1px; }
 .sp__play { flex: none; width: 52px; padding: 0; }
 .sp__play:disabled, .sp__input:disabled { opacity: .55; cursor: progress; }
-.sp__ctl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
-.sp__ctl .btn { min-height: 44px; padding: 0; display: grid; place-items: center; }
-.sp__ctl svg { width: 20px; height: 20px; fill: currentColor; }
-.sp__ctl .btn:disabled { opacity: .55; cursor: progress; }
+.sp .btn--line { background: var(--line-media); }
+.sp .btn--line:hover { background: color-mix(in oklab, var(--line-media) 82%, black); }
+
+/* Transport deck: one flat strip on the Music line. */
+.sp__deck {
+  display: flex; align-items: center; gap: 4px; margin-top: 10px; padding: 4px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 12px;
+}
+.sp__transport, .sp__vol { display: flex; align-items: center; gap: 2px; }
+.sp__vol { flex: 1; min-width: 0; justify-content: flex-end; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--rule); }
+.sp__btn {
+  flex: none; display: grid; place-items: center; width: 42px; height: 44px; padding: 0;
+  border: 0; border-radius: var(--r-md); background: none; color: var(--ink-2); cursor: pointer;
+  transition: background-color .15s, color .15s, transform .1s;
+}
+.sp__btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sp__btn svg .f { fill: currentColor; stroke: none; }
+.sp__btn:hover { background: var(--panel-2); color: var(--ink); }
+.sp__btn:active { transform: scale(.94); }
+.sp__btn:focus-visible { outline: 2px solid var(--line-media); outline-offset: 1px; }
+.sp__btn:disabled { opacity: .45; cursor: progress; }
+.sp__btn--main { width: 48px; height: 48px; margin: 0 2px; border-radius: 50%; background: var(--line-media); color: #fff; }
+.sp__btn--main:hover { background: color-mix(in oklab, var(--line-media) 82%, black); color: #fff; }
+.sp__btn--main svg { width: 22px; height: 22px; }
+.sp__btn--main .i-pause, .sp__btn--main[data-state="playing"] .i-play { display: none; }
+.sp__btn--main[data-state="playing"] .i-pause { display: block; }
+
+.sp__level { flex: 0 1 200px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.sp__track { flex: 1; max-width: 160px; height: 4px; border-radius: 999px; background: var(--rule-strong); overflow: hidden; }
+.sp__fill { display: block; height: 100%; width: 0; background: var(--line-media); border-radius: inherit; transition: width .25s cubic-bezier(.2, .8, .2, 1); }
+.sp__num { min-width: 3.2ch; text-align: right; font: 700 15px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); }
+.sp__num small { margin-left: 1px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+@media (max-width: 400px) { .sp__track { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sp__btn, .sp__fill { transition: none; } }
 .sp__status { margin: 8px 0 0; min-height: 1.2em; font-size: 13px; color: var(--ink-3); }
 .sp__status[data-state="ok"] { color: var(--ok); }
 .sp__status[data-state="error"] { color: #ff8a78; }

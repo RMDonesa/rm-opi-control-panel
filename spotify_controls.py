@@ -25,7 +25,7 @@ def control(action, http=requests):
         p = _player(token, http)
         if not p or not p.get("device"):
             return {"ok": False, "error": "Nothing is playing on Spotify right now."}
-        out = {"ok": True}
+        out = {"ok": True, "volume": p["device"].get("volume_percent")}
         if action == "toggle":
             if p.get("is_playing"):
                 r = http.put(f"{API}/me/player/pause", headers=h, timeout=5)

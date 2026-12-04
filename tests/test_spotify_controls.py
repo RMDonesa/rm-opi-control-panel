@@ -41,7 +41,7 @@ P = {"is_playing": True, "device": {"volume_percent": 95, "supports_volume": Tru
 
 def test_toggle_pauses_when_playing(monkeypatch):
     out, calls = run("toggle", P, monkeypatch)
-    assert out == {"ok": True, "state": "paused"} and calls[0][1] == "pause"
+    assert out == {"ok": True, "state": "paused", "volume": 95} and calls[0][1] == "pause"
 
 
 def test_toggle_resumes_when_paused(monkeypatch):
