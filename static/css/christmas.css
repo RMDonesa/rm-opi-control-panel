@@ -1,0 +1,64 @@
+/* Christmas season layer, driven by static/js/christmas.js.
+   Everything is gated on html.xmas and never takes taps. */
+#xmas { display: none; position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+html.xmas #xmas { display: block; }
+.xmas-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Light string: a wire with four repeating bulb colours; two sets twinkle in turn. */
+.xmas-lights { position: absolute; top: 0; left: 0; right: 0; height: 12px; border-top: 1px solid #2f6b45; }
+.xmas-lights::before, .xmas-lights::after {
+  content: ""; position: absolute; inset: 0;
+  background-repeat: repeat-x; background-size: 64px 12px;
+}
+.xmas-lights::before {
+  background-image:
+    radial-gradient(ellipse 3px 4.5px at 8px 5px, #ff4d4d 95%, transparent),
+    radial-gradient(ellipse 3px 4.5px at 40px 5px, #4da3ff 95%, transparent);
+  animation: xmas-twinkle 1.6s ease-in-out infinite alternate;
+}
+.xmas-lights::after {
+  background-image:
+    radial-gradient(ellipse 3px 4.5px at 24px 5px, #ffd24a 95%, transparent),
+    radial-gradient(ellipse 3px 4.5px at 56px 5px, #4ade80 95%, transparent);
+  animation: xmas-twinkle 1.6s ease-in-out -1.6s infinite alternate;
+}
+@keyframes xmas-twinkle { from { opacity: 1; } to { opacity: .35; } }
+
+.xmas-santa {
+  position: absolute; top: 0; left: 0; width: clamp(180px, 34vw, 300px);
+  visibility: hidden; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .5));
+}
+.xmas-santa svg { display: block; width: 100%; height: auto; }
+
+/* Santa hat on the round RM badge */
+html.xmas .wordmark__rm { position: relative; }
+html.xmas .wordmark__rm::after {
+  content: ""; position: absolute; top: -9px; left: -5px; width: 24px; height: 18px;
+  transform: rotate(-18deg); pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 13C5 4 12 0 21 7L17 13Z' fill='%23d7263d'/%3E%3Crect x='1' y='12' width='19' height='5' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='21' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Header on/off button: 44px tap target without making the bar taller */
+.xmas-toggle {
+  width: 44px; height: 44px; margin: -10px -10px -10px 0; flex: none;
+  background: none; border: 0; cursor: pointer; font-size: 18px; color: var(--ink-3);
+}
+html.xmas .xmas-toggle { color: #9fd3ff; }
+.topbar__clock:has(+ .xmas-toggle) { margin-left: auto; }
+
+.xmas-greet {
+  display: none; margin: 0 0 16px; padding: 10px 14px; text-align: center;
+  border: 1px solid #8f2430; border-radius: var(--r-sm);
+  background: linear-gradient(90deg, rgb(215 38 61 / .18), rgb(47 168 102 / .18));
+  color: var(--ink-2); font-size: 14px;
+}
+.xmas-greet b { color: var(--ink); }
+html.xmas .xmas-greet { display: block; }
+
+/* A live smoke or earthquake alarm hides all decorations */
+html.xmas.xmas-alarm #xmas, html.xmas.xmas-alarm .xmas-greet { display: none; }
+html.xmas.xmas-alarm .wordmark__rm::after { content: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-lights::before, .xmas-lights::after { animation: none; }
+}
