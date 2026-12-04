@@ -966,6 +966,94 @@ def handle_app_settings():
             return jsonify({"status": "error", "message": str(e)}), 500
     return jsonify(load_app_settings())
 
+# --- Spotify on the Nest Hub (logic in spotify_hub.py) ---
+import secrets as _secrets
+import spotify_hub
+import spotify_desktop
+
+@app.route('/api/spotify/play', methods=['POST'])
+def spotify_play():
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
+    query = ((request.get_json(silent=True) or {}).get('query') or '').strip()
+    if not query:
+        return jsonify({'ok': False, 'error': 'Type a song, artist or playlist first.'}), 400
+    result = spotify_hub.play(query)
+    logger.info(f"Spotify play by {session.get('user_role')}: ok={result.get('ok')}")
+    return jsonify(result), (200 if result.get('ok') else 502)
+
+@app.route('/api/spotify/settings', methods=['GET', 'POST'])
+def spotify_settings():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin only'}), 403
+    if request.method == 'POST':
+        try:
+            return jsonify({'status': 'success', 'settings': spotify_hub.save_settings(request.get_json(silent=True))})
+        except (ValueError, TypeError) as e:
+            return jsonify({'status': 'error', 'message': f'Invalid value: {e}'}), 400
+    switches = []
+    try:
+        with open(DEVICES_FILE) as f:
+            for d in json.load(f):
+                if not (d.get('ip') or '').strip():
+                    continue
+                for dp, info in (d.get('mapping') or {}).items():
+                    if (info or {}).get('type') == 'Boolean':
+                        switches.append({'id': d.get('id'), 'name': d.get('name'), 'dp': int(dp)})
+    except Exception:
+        logger.exception("Spotify settings: could not read Tuya devices")
+    return jsonify({'status': 'success', 'settings': spotify_hub.load_settings(),
+                    'connected': spotify_hub.is_connected(),
+                    'wake_connected': spotify_desktop.is_connected(), 'switches': switches})
+
+@app.route('/api/spotify/wake_login', methods=['GET'])
+def spotify_wake_login():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin only'}), 403
+    url, verifier, state = spotify_desktop.login_url()
+    session['spotify_wake_verifier'], session['spotify_wake_state'] = verifier, state
+    return jsonify({'status': 'success', 'url': url})
+
+@app.route('/api/spotify/wake_connect', methods=['POST'])
+def spotify_wake_connect():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin only'}), 403
+    verifier = session.get('spotify_wake_verifier')
+    state = session.get('spotify_wake_state')
+    if not verifier or not state:
+        return jsonify({'status': 'error', 'message': 'Press "Start wake-up sign-in" first.'}), 400
+    try:
+        code = spotify_desktop.parse_pasted_url((request.get_json(silent=True) or {}).get('url'), state)
+        spotify_desktop.exchange(code, verifier)
+    except spotify_desktop.DesktopAuthError as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 400
+    session.pop('spotify_wake_verifier', None)
+    session.pop('spotify_wake_state', None)
+    return jsonify({'status': 'success', 'message': 'Hub wake-up connected.'})
+
+@app.route('/spotify/login')
+def spotify_login():
+    if session.get('user_role') != 'admin':
+        return redirect('/')
+    try:
+        session['spotify_state'] = _secrets.token_urlsafe(16)
+        return redirect(spotify_hub.authorize_url(session['spotify_state']))
+    except spotify_hub.NotConnected as e:
+        return f"Spotify setup incomplete: {e}", 500
+
+@app.route('/spotify/callback')
+def spotify_callback():
+    if session.get('user_role') != 'admin':
+        return redirect('/')
+    state = session.pop('spotify_state', None)
+    if not state or request.args.get('state') != state or not request.args.get('code'):
+        return "Spotify sign-in failed (state mismatch or cancelled). Open Settings and try again.", 400
+    try:
+        spotify_hub.exchange_code(request.args['code'])
+    except spotify_hub.NotConnected as e:
+        return f"Spotify sign-in failed: {e}", 502
+    return redirect('/')
+
 # ==============================================================================
 # 5. UNRAID CORE NODES & SYSTEM BACKUP MANAGEMENT (NAS Endpoints Restored)
 # ==============================================================================
