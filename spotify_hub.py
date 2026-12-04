@@ -1,8 +1,5 @@
-"""Spotify on the Nest Hub: search, pick, Tuya power-on and playback.
-
-See docs/superpowers/specs/2026-12-04-spotify-hub-design.md.
-Secrets come only from env (SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_SP_DC).
-"""
+"""Spotify on the Nest Hub (spec: docs/superpowers/specs/2026-12-04-spotify-hub-design.md).
+Secrets only from env: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_SP_DC."""
 import ipaddress
 import json
 import os
@@ -97,7 +94,7 @@ def save_settings(new):
     if "tuya_dp" in new:
         s["tuya_dp"] = max(1, min(int(new["tuya_dp"]), 255))
     if "bt_wait_s" in new:
-        s["bt_wait_s"] = max(0, min(int(new["bt_wait_s"]), 30))
+        s["bt_wait_s"] = max(0, min(int(new["bt_wait_s"]), 15))
     if "hub_ip" in new:
         s["hub_ip"] = str(ipaddress.ip_address(str(new["hub_ip"]).strip()))
     os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
@@ -132,7 +129,7 @@ def _save_token(tok, old=None):
 
 
 def _token_request(form):
-    r = requests.post(f"{ACCOUNTS}/api/token", data=form, auth=_client(), timeout=10)
+    r = requests.post(f"{ACCOUNTS}/api/token", data=form, auth=_client(), timeout=5)
     if r.status_code != 200:
         raise NotConnected(f"Spotify token request failed ({r.status_code})")
     return r.json()
@@ -169,7 +166,8 @@ def tuya_on(devices_file, device_id, dp):
             dev = next((d for d in json.load(f) if d.get("id") == device_id), None)
         if not dev or not dev.get("ip") or not dev.get("key"):
             return False
-        out = tinytuya.OutletDevice(device_id, dev["ip"], dev["key"])
+        out = tinytuya.OutletDevice(device_id, dev["ip"], dev["key"],
+                                    connection_retry_limit=1, connection_retry_delay=0)
         out.set_socketTimeout(0.4)
         for v in (3.5, 3.4, 3.3, 3.1):
             try:
@@ -185,7 +183,7 @@ def tuya_on(devices_file, device_id, dp):
 
 
 def find_device(token, hub_name, http=requests):
-    r = http.get(f"{API}/me/player/devices", headers=_h(token), timeout=10)
+    r = http.get(f"{API}/me/player/devices", headers=_h(token), timeout=5)
     want = (hub_name or "").strip().lower()
     for d in (r.json() or {}).get("devices", []) if r.status_code == 200 else []:
         if want and (d.get("name") or "").strip().lower() == want:
@@ -203,7 +201,7 @@ def _body(match, token, http):
     uris = [match["track_uri"]]
     if match.get("artist_id"):
         r = http.get(f"{API}/artists/{match['artist_id']}/top-tracks", headers=_h(token),
-                     params={"market": "from_token"}, timeout=10)
+                     params={"market": "from_token"}, timeout=5)
         if r.status_code == 200:
             uris += [t["uri"] for t in (r.json() or {}).get("tracks", [])
                      if t and t.get("uri") and t["uri"] not in uris]
@@ -224,23 +222,25 @@ def play(query, sleep=time.sleep, http=requests):
         notes.append("no speaker switch chosen in Settings")
     try:
         token = access_token()
-        r = http.get(f"{API}/search", headers=_h(token), timeout=10,
+        r = http.get(f"{API}/search", headers=_h(token), timeout=5,
                      params={"q": query[:200], "type": "track,artist,playlist", "limit": TOP_N})
         if r.status_code != 200:
             return {"ok": False, "error": f"Spotify search failed ({r.status_code})."}
         match = pick_match(query, r.json())
         if not match:
             return {"ok": False, "error": f"No Spotify results for \"{query}\".", "notes": notes}
+        if not s["hub_name"]:
+            return {"ok": False, "error": "Set the Hub name in Settings first.", "notes": notes}
         device = find_device(token, s["hub_name"], http)
         if not device:
             device = wake_hub(s["hub_ip"], os.environ.get("SPOTIFY_SP_DC", ""))
         r = http.put(f"{API}/me/player/play?device_id={device}", headers=_h(token),
-                     json=_body(match, token, http), timeout=10)
+                     json=_body(match, token, http), timeout=5)
         if r.status_code not in (200, 202, 204):
             return {"ok": False, "error": f"Spotify could not start playback ({r.status_code}).",
                     "notes": notes}
     except NotConnected as e:
-        return {"ok": False, "error": f"{e or 'Spotify not connected'}. Connect Spotify in Settings.",
+        return {"ok": False, "error": f"{str(e) or 'Spotify not connected'}. Connect Spotify in Settings.",
                 "notes": notes}
     except WakeError:
         return {"ok": False, "error": WAKE_MSG, "notes": notes}

@@ -167,3 +167,43 @@ def test_track_plays_uris(env):
     h = FakeHTTP(R([T], [A], [P]), [HUB], top)
     sh.play("Halo", sleep=env["sleep_fn"], http=h)
     assert h.puts[0][1] == {"uris": ["spotify:track:t1", "spotify:track:t2", "spotify:track:t3"]}
+
+
+# ---------- final review fixes ----------
+def test_tuya_on_single_retry(monkeypatch, tmp_path):
+    import json as _j
+    import types
+    seen = {}
+
+    class Dev:
+        def __init__(self, *a, **k):
+            seen.update(k)
+
+        def set_socketTimeout(self, t): pass
+        def set_version(self, v): pass
+        def set_status(self, on, dp): return {"dps": {str(dp): on}}
+
+    monkeypatch.setitem(sys.modules, "tinytuya", types.SimpleNamespace(OutletDevice=Dev))
+    f = tmp_path / "devices.json"
+    f.write_text(_j.dumps([{"id": "d1", "ip": "1.2.3.4", "key": "k"}]))
+    assert sh.tuya_on(str(f), "d1", 1) is True
+    assert seen.get("connection_retry_limit") == 1 and seen.get("connection_retry_delay") == 0
+
+
+def test_play_no_hub_name(env, monkeypatch):
+    monkeypatch.setattr(sh, "load_settings", lambda: dict(sh.DEFAULT_SETTINGS, tuya_device_id="dev1"))
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), [HUB]))
+    assert r["ok"] is False and "Hub name" in r["error"] and env["wake"] == 0
+
+
+def test_bt_wait_capped(monkeypatch, tmp_path):
+    monkeypatch.setattr(sh, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    assert sh.save_settings({"bt_wait_s": 30})["bt_wait_s"] == 15
+
+
+def test_not_connected_message_clean(env, monkeypatch):
+    def boom():
+        raise sh.NotConnected()
+    monkeypatch.setattr(sh, "access_token", boom)
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), [HUB]))
+    assert r["error"].startswith("Spotify not connected")
