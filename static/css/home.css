@@ -196,7 +196,7 @@
   font: 400 16px/1.2 var(--font-sans);
 }
 .sp__input:focus { outline: 2px solid var(--line-media); outline-offset: 1px; }
-.sp__play { flex: none; width: 52px; padding: 0; }
+.sp__play { flex: none; padding: 0 20px; font-size: 15px; letter-spacing: .01em; color: #fff; }
 .sp__play:disabled, .sp__input:disabled { opacity: .55; cursor: progress; }
 .sp .btn--line { background: var(--line-media); }
 .sp .btn--line:hover { background: color-mix(in oklab, var(--line-media) 82%, black); }
