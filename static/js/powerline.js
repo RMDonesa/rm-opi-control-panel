@@ -31,21 +31,43 @@
   };
   const seen = new Map(); // line id -> { stamp, changedAt }
 
+  // Plain-words summary of where power is going (tooltip / screen readers).
+  function describeFlow(pv, batt, grid) {
+    const parts = [];
+    if (pv > 10) parts.push('Solar is producing');
+    if (batt < -10) parts.push('battery is supplying the house');
+    else if (batt > 10) parts.push(pv > 10 ? 'battery is charging' : 'battery is charging from the grid');
+    if (grid > 10) parts.push('house is drawing from the grid');
+    else if (grid < -10) parts.push('extra power is going to the grid');
+    return parts.length ? parts.join(', ') + '.' : 'No power flowing.';
+  }
+
   function syncLine1(line) {
     const pre = line.dataset.prefix;
     const pv = num(`${pre}-live-pv`);
     if (Number.isNaN(pv)) { line.dataset.state = 'loading'; return; }
 
-    const active = {
-      pv: pv > 10,
-      battery: Math.abs(num(`${pre}-live-battw`)) > 10,
-      load: num(`${pre}-live-load`) > 10,
-      grid: num(`${pre}-live-grid`) > 10,
+    // Signs from the backend: battery + = charging, - = discharging; grid + = importing, - = exporting.
+    const batt = num(`${pre}-live-battw`) || 0;
+    const grid = num(`${pre}-live-grid`) || 0;
+    const load = num(`${pre}-live-load`) || 0;
+    const active = { pv: pv > 10, battery: Math.abs(batt) > 10, load: load > 10, grid: Math.abs(grid) > 10 };
+    // Net power crossing each segment, + = moving right. Layout: Solar | Battery | House | Grid.
+    const segs = {
+      pv: pv,              // Solar -> rest of the line
+      battery: pv - batt,  // solar left after charging, plus battery discharge, toward House (- = grid charging battery)
+      load: -grid,         // House -> Grid when exporting, Grid -> House when importing
     };
     Object.entries(active).forEach(([k, on]) => {
       const st = line.querySelector(`[data-station="${k}"]`);
-      if (st) st.dataset.active = on ? 'true' : 'false';
+      if (!st) return;
+      st.dataset.active = on ? 'true' : 'false';
+      if (!(k in segs)) return;
+      const w = segs[k];
+      st.dataset.flow = w > 10 ? 'fwd' : w < -10 ? 'rev' : 'off';
+      st.dataset.weak = Math.abs(w) < 150 ? 'true' : 'false';
     });
+    line.title = describeFlow(pv, batt, grid);
 
     const stamp = (document.getElementById(line.dataset.stamp) || {}).textContent || '';
     const rec = seen.get(line.id) || { stamp: null, changedAt: 0 };

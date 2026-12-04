@@ -90,14 +90,21 @@
   content: ""; position: absolute; top: 8px; left: 12.5%; right: 12.5%; height: 6px; border-radius: 3px;
   background: color-mix(in oklab, var(--line-power) 30%, var(--panel-2));
 }
-.powerline::after { /* energy moving along the track */
-  content: ""; position: absolute; top: 8px; left: 12.5%; right: 12.5%; height: 6px; border-radius: 3px;
+/* Energy on each segment (station -> next station), set by powerline.js from live values:
+   data-flow="fwd" moves right, "rev" moves left, "off" shows nothing. data-weak = small trickle. */
+.station::after {
+  content: ""; position: absolute; top: 8px; left: 50%; width: 100%; height: 6px; border-radius: 3px; z-index: -1;
   background: repeating-linear-gradient(90deg, var(--line-power) 0 14px, transparent 14px 30px);
-  animation: flow 1.4s linear infinite; opacity: .9;
-  -webkit-mask: linear-gradient(90deg, #000, #000); mask: linear-gradient(90deg, #000, #000);
+  animation: flow 1.4s linear infinite; opacity: 0; transition: opacity .3s ease-out;
 }
-.powerline[data-state="loading"]::after, .powerline[data-state="stale"]::after, .powerline[data-state="error"]::after { animation: none; opacity: 0; }
+.station[data-station="grid"]::after { display: none; }
+.station[data-flow="fwd"]::after, .station[data-flow="rev"]::after { opacity: .9; }
+.station[data-flow="rev"]::after { animation-direction: reverse; }
+.station[data-weak="true"]::after { animation-duration: 3.2s; opacity: .55; }
+.station[data-station="load"]::after { background-image: repeating-linear-gradient(90deg, var(--ink-2) 0 14px, transparent 14px 30px); }
+.powerline[data-state="loading"] .station::after, .powerline[data-state="stale"] .station::after, .powerline[data-state="error"] .station::after { animation: none; opacity: 0; }
 @keyframes flow { to { background-position: 30px 0; } }
+@media (prefers-reduced-motion: reduce) { .station::after { animation-duration: 4s; } }
 
 .station { display: grid; align-content: start; justify-items: center; text-align: center; gap: 2px; position: relative; z-index: 1; min-width: 0; padding: 0 2px; }
 .station__dot {
