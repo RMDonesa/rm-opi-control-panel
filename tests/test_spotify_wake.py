@@ -146,3 +146,37 @@ def test_wake_hub_glue_with_fake_cast(monkeypatch):
     assert hw.wake_hub("10.0.100.69", timeout=1) == "dev9"
     assert seen["host"] == ("10.0.100.69", 8009, "u1", "Google Nest Hub", "Living Room Display")
     assert seen["sent"] == ["getInfo", "addUser"] and seen["closed"] and seen["ns"] == hw.NAMESPACE
+
+
+# ---------- server-side pending sign-ins (cookie session was racy) ----------
+@pytest.fixture
+def pending(monkeypatch, tmp_path):
+    monkeypatch.setattr(sd, "PENDING_FILE", str(tmp_path / "pending.json"))
+    return tmp_path
+
+
+def test_pending_roundtrip_single_use(pending):
+    sd.pending_save("s1", {"verifier": "v1"})
+    assert sd.pending_pop("s1") == {"verifier": "v1"}
+    assert sd.pending_pop("s1") is None
+
+
+def test_pending_expires(pending, monkeypatch):
+    sd.pending_save("s1", {"verifier": "v1"})
+    real = sd.time.time
+    monkeypatch.setattr(sd.time, "time", lambda: real() + 16 * 60)
+    assert sd.pending_pop("s1") is None
+
+
+def test_finish_login_uses_saved_verifier(pending, monkeypatch):
+    url, verifier, state = sd.login_url()
+    sd.pending_save(state, {"verifier": verifier})
+    got = {}
+    monkeypatch.setattr(sd, "exchange", lambda code, v: got.update(code=code, v=v))
+    sd.finish_login(f"http://127.0.0.1:8080/login?code=abc&state={state}&ubi=x")
+    assert got == {"code": "abc", "v": verifier}
+
+
+def test_finish_login_unknown_state(pending):
+    with pytest.raises(sd.DesktopAuthError, match="Start wake-up sign-in"):
+        sd.finish_login("http://127.0.0.1:8080/login?code=abc&state=nope")

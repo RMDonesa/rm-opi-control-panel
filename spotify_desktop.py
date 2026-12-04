@@ -25,6 +25,8 @@ SCOPES = ("streaming app-remote-control playlist-modify playlist-read user-modif
           "user-read-playback-state user-read-email")
 BASE_DIR = os.environ.get("APP_BASE_DIR", "/home/orangepi/flask")
 TOKEN_FILE = os.path.join(BASE_DIR, "data/spotify_desktop_token.json")
+PENDING_FILE = os.path.join(BASE_DIR, "data/spotify_pending_logins.json")
+PENDING_TTL = 15 * 60
 
 
 class DesktopAuthError(Exception):
@@ -99,3 +101,51 @@ def access_token():
         raise DesktopAuthError("Hub wake-up sign-in expired")
     return _save(_post({"grant_type": "refresh_token", "refresh_token": data["refresh_token"]}),
                  data)["access_token"]
+
+
+def _pending_load():
+    try:
+        with open(PENDING_FILE) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    now = time.time()
+    return {k: v for k, v in data.items() if now - v.get("ts", 0) < PENDING_TTL}
+
+
+def _pending_write(data):
+    os.makedirs(os.path.dirname(PENDING_FILE), exist_ok=True)
+    fd = os.open(PENDING_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f)
+
+
+def pending_save(state, data):
+    """Remember a sign-in on the Pi (not in the cookie, which polls can overwrite)."""
+    pending = _pending_load()
+    pending[state] = dict(data, ts=time.time())
+    _pending_write(pending)
+
+
+def pending_pop(state):
+    """Return and forget a sign-in started in the last 15 minutes, else None."""
+    pending = _pending_load()
+    item = pending.pop(state or "", None)
+    _pending_write(pending)
+    if item:
+        item.pop("ts", None)
+    return item
+
+
+def start_login():
+    url, verifier, state = login_url()
+    pending_save(state, {"verifier": verifier})
+    return url
+
+
+def finish_login(pasted_url):
+    state = (parse_qs(urlparse((pasted_url or "").strip()).query).get("state") or [""])[0]
+    item = pending_pop(state)
+    if not item:
+        raise DesktopAuthError('Sign-in not found or older than 15 minutes. Tap "Start wake-up sign-in" again')
+    exchange(parse_pasted_url(pasted_url, state), item["verifier"])

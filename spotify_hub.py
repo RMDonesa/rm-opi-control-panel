@@ -118,6 +118,21 @@ def authorize_url(state):
     return f"{ACCOUNTS}/authorize?{q}"
 
 
+def start_auth():
+    """Authorize URL whose state is remembered on the Pi (cookie sessions get overwritten)."""
+    import secrets
+    from spotify_desktop import pending_save
+    state = secrets.token_urlsafe(16)
+    url = authorize_url(state)
+    pending_save("web:" + state, {})
+    return url
+
+
+def check_auth_state(state):
+    from spotify_desktop import pending_pop
+    return bool(state) and pending_pop("web:" + state) is not None
+
+
 def _save_token(tok, old=None):
     data = {"access_token": tok["access_token"],
             "refresh_token": tok.get("refresh_token") or (old or {}).get("refresh_token"),

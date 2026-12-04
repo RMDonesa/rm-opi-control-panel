@@ -222,3 +222,16 @@ def test_play_after_wake_uses_listed_device(env, monkeypatch):
     monkeypatch.setattr(sh, "wake_hub", wake)
     r = sh.play("christmas medley", sleep=env["sleep_fn"], http=h)
     assert r["ok"] is True and "device_id=hub1" in h.puts[0][0]
+
+
+def test_oauth_state_saved_server_side(monkeypatch, tmp_path):
+    import spotify_desktop
+    monkeypatch.setattr(spotify_desktop, "PENDING_FILE", str(tmp_path / "p.json"))
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "cid")
+    monkeypatch.setenv("SPOTIFY_CLIENT_SECRET", "sec")
+    url = sh.start_auth()
+    from urllib.parse import parse_qs, urlparse
+    state = parse_qs(urlparse(url).query)["state"][0]
+    assert sh.check_auth_state(state) is True
+    assert sh.check_auth_state(state) is False
+    assert sh.check_auth_state("") is False
