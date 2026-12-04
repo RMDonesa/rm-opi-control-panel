@@ -990,11 +990,18 @@ def spotify_play():
 def spotify_control():
     if session.get('user_role') not in ['admin', 'member']:
         return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
-    action = ((request.get_json(silent=True) or {}).get('action') or '').strip()
-    result = spotify_controls.control(action)
+    body = request.get_json(silent=True) or {}
+    action = (body.get('action') or '').strip()
+    result = spotify_controls.control(action, value=body.get('value'))
     if not result.get('ok'):
         logger.info(f"Spotify control {action} failed: {result.get('error')}")
     return jsonify(result), 200  # always 200, same reason as play
+
+@app.route('/api/spotify/now', methods=['GET'])
+def spotify_now():
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
+    return jsonify(spotify_controls.now_playing()), 200
 
 @app.route('/api/spotify/settings', methods=['GET', 'POST'])
 def spotify_settings():

@@ -74,3 +74,22 @@ def test_nothing_playing(monkeypatch):
 
 def test_unknown_action(monkeypatch):
     assert not run("rm -rf", P, monkeypatch)[0]["ok"]
+
+
+def test_set_exact_volume(monkeypatch):
+    monkeypatch.setattr(spotify_controls.spotify_hub, "access_token", lambda: "t")
+    http = FakeHttp(P)
+    out = spotify_controls.control("volume", http=http, value="37")
+    assert out["volume"] == 37 and http.calls[0][2] == {"volume_percent": 37}
+    assert not spotify_controls.control("volume", http=http, value="loud")["ok"]
+
+
+def test_now_playing(monkeypatch):
+    monkeypatch.setattr(spotify_controls.spotify_hub, "access_token", lambda: "t")
+    p = dict(P, item={"name": "Halo", "artists": [{"name": "Beyoncé"}],
+                      "album": {"images": [{"url": "big"}, {"url": "small"}]}},
+             device=dict(P["device"], name="Living Room"))
+    out = spotify_controls.now_playing(http=FakeHttp(p))
+    assert out["title"] == "Halo" and out["artist"] == "Beyoncé" and out["art"] == "small"
+    assert out["playing"] and out["volume"] == 95 and out["device"] == "Living Room"
+    assert spotify_controls.now_playing(http=FakeHttp(None)) == {"ok": True, "idle": True}

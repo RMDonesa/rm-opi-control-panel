@@ -1,4 +1,4 @@
-/* Spotify on the Nest Hub: Home play box + Settings card.
+/* Spotify on the Nest Hub: Home play box + Settings card (controls: spotify_player.js).
    Server: /api/spotify/play, /api/spotify/settings (see spotify_hub.py). */
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -26,7 +26,7 @@
       let data = {};
       try { data = await r.json(); } catch (e) { /* non-JSON reply */ }
       const notes = (data.notes || []).length ? ` · ${data.notes.join(' · ')}` : '';
-      if (r.ok && data.ok) { setStatus(`Now playing: ${data.now_playing}${notes}`, 'ok'); showPlaying(true); }
+      if (r.ok && data.ok) { setStatus(`Now playing: ${data.now_playing}${notes}`, 'ok'); if (window.spPlayer) window.spPlayer.refresh(1500); }
       else setStatus((data.error || `Dashboard error (${r.status}).`) + notes, 'error');
     } catch (e) {
       setStatus(e.name === 'AbortError' ? 'No reply from the dashboard. Check the speaker and try again.'
@@ -34,44 +34,6 @@
     } finally {
       clearTimeout(timer);
       btn.disabled = false; input.disabled = false;
-    }
-  }
-
-  const CTL_LABEL = { toggle: 'Play/pause', stop: 'Stop', previous: 'Previous',
-                      next: 'Next', vol_up: 'Volume up', vol_down: 'Volume down' };
-
-  function showPlaying(on) {
-    const t = $('sp-toggle');
-    if (!t) return;
-    t.dataset.state = on ? 'playing' : 'paused';
-    t.setAttribute('aria-label', on ? 'Pause' : 'Play');
-  }
-
-  function showVolume(v) {
-    if ($('sp-vol')) $('sp-vol').textContent = v;
-    if ($('sp-vol-bar')) $('sp-vol-bar').style.width = `${v}%`;
-  }
-
-  async function spotifyControl(action, btn) {
-    if (btn) btn.disabled = true;
-    setStatus(`${CTL_LABEL[action] || action}…`, 'busy');
-    try {
-      const r = await fetch('/api/spotify/control', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }), signal: AbortSignal.timeout(15000),
-      });
-      let data = {};
-      try { data = await r.json(); } catch (e) { /* non-JSON reply */ }
-      if (!(r.ok && data.ok)) { setStatus(data.error || `Dashboard error (${r.status}).`, 'error'); return; }
-      if (data.volume != null) showVolume(data.volume);
-      if (data.state) showPlaying(data.state === 'playing');
-      if (action.startsWith('vol_')) setStatus(`Volume ${data.volume}%`, 'ok');
-      else setStatus({ paused: 'Paused', stopped: 'Stopped', playing: 'Playing' }[data.state] || 'Done', 'ok');
-    } catch (e) {
-      setStatus(e.name === 'TimeoutError' ? 'No reply from the dashboard. Try again.'
-                                          : 'Dashboard unreachable. Check your connection.', 'error');
-    } finally {
-      if (btn) btn.disabled = false;
     }
   }
 
@@ -161,14 +123,13 @@
   window.startSpotifyWake = startSpotifyWake;
   window.finishSpotifyWake = finishSpotifyWake;
   window.spotifyPlay = spotifyPlay;
+  window.spSetStatus = setStatus;
   window.loadSpotifySettings = loadSpotifySettings;
   window.saveSpotifySettings = saveSpotifySettings;
 
   document.addEventListener('DOMContentLoaded', () => {
     const input = $('sp-query');
     if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') spotifyPlay(); });
-    document.querySelectorAll('[data-sp]').forEach((b) =>
-      b.addEventListener('click', () => spotifyControl(b.dataset.sp, b)));
     const tab = $('btn-tab-settings');
     if (tab) tab.addEventListener('click', loadSpotifySettings);
   });

@@ -1,0 +1,112 @@
+/* Spotify player on Home: now playing, transport buttons, volume slider.
+   Server: GET /api/spotify/now, POST /api/spotify/control (see spotify_controls.py). */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const POLL_MS = 15000;
+  const LABEL = { toggle: 'Play/pause', stop: 'Stop', previous: 'Previous',
+                  next: 'Next', vol_up: 'Volume up', vol_down: 'Volume down', volume: 'Volume' };
+  let dragging = false, volSetAt = 0, timer = null, last = null;
+
+  const status = (t, k) => window.spSetStatus && window.spSetStatus(t, k);
+
+  function showPlaying(on) {
+    const t = $('sp-toggle');
+    if (!t) return;
+    t.dataset.state = on ? 'playing' : 'paused';
+    t.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+
+  function showVolume(v, force) {
+    const r = $('sp-vol-range');
+    if (v == null || !r) return;
+    // Spotify reports the old level for a moment after a change: don't jump back.
+    if (!force && (dragging || Date.now() - volSetAt < 4000)) return;
+    r.value = v;
+    r.style.setProperty('--pct', `${v}%`);
+    $('sp-vol').textContent = v;
+  }
+
+  function showNow(d, state) {
+    const box = $('sp-now'), art = $('sp-art');
+    if (!box) return;
+    box.dataset.state = state;
+    if (state === 'stale') { $('sp-sub').textContent = 'Not updating. Check your connection.'; return; }
+    if (state === 'error') { $('sp-title').textContent = "Can't read Spotify";
+                             $('sp-sub').textContent = d.error || ''; art.hidden = true; return; }
+    const idle = d.idle || !d.title;
+    $('sp-title').textContent = idle ? 'Nothing playing' : d.title;
+    const sub = $('sp-sub');
+    sub.textContent = idle ? 'Search above to start something on the Hub.' : '';
+    if (!idle) {
+      [[d.artist, ''], [d.device && `on ${d.device}`, 'sp__dev']].forEach(([txt, cls]) => {
+        if (!txt) return;
+        const el = document.createElement('span');
+        el.className = cls; el.textContent = txt; sub.append(el);
+      });
+    }
+    if (!idle && d.art) { if (art.src !== d.art) art.src = d.art; art.hidden = false; }
+    else art.hidden = true;
+    showPlaying(!idle && d.playing);
+    $('sp-vol-range').disabled = idle || d.can_volume === false;
+    if (!idle) showVolume(d.volume);
+  }
+
+  async function refresh(delay) {
+    if (delay) { setTimeout(() => refresh(0), delay); return; }
+    try {
+      const r = await fetch('/api/spotify/now', { signal: AbortSignal.timeout(10000) });
+      const d = await r.json();
+      if (!(r.ok && d.ok)) { showNow(d, 'error'); return; }
+      last = d;
+      showNow(d, d.idle ? 'idle' : 'ok');
+    } catch (e) {
+      if (last) showNow(last, 'stale'); else showNow({ error: 'Dashboard unreachable.' }, 'error');
+    }
+  }
+
+  async function control(action, btn, value) {
+    if (btn) btn.disabled = true;
+    status(`${LABEL[action] || action}…`, 'busy');
+    try {
+      const r = await fetch('/api/spotify/control', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, value }), signal: AbortSignal.timeout(15000),
+      });
+      let d = {};
+      try { d = await r.json(); } catch (e) { /* non-JSON reply */ }
+      if (!(r.ok && d.ok)) { status(d.error || `Dashboard error (${r.status}).`, 'error'); return; }
+      if (action.startsWith('vol')) { volSetAt = Date.now(); showVolume(d.volume, true);
+                                      status(`Volume ${d.volume}%`, 'ok'); return; }
+      if (d.state) showPlaying(d.state === 'playing');
+      status({ paused: 'Paused', stopped: 'Stopped', playing: 'Playing' }[d.state] || 'Done', 'ok');
+      refresh(800);  // pick up the new track / state
+    } catch (e) {
+      status(e.name === 'TimeoutError' ? 'No reply from the dashboard. Try again.'
+                                       : 'Dashboard unreachable. Check your connection.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  const onHome = () => { const t = $('member-panel-tab'); return t && !t.classList.contains('hidden'); };
+
+  function tick() { if (!document.hidden && onHome()) refresh(0); }
+
+  window.spPlayer = { refresh };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!$('sp-now')) return;
+    document.querySelectorAll('[data-sp]').forEach((b) =>
+      b.addEventListener('click', () => control(b.dataset.sp, b)));
+    const range = $('sp-vol-range');
+    range.addEventListener('input', () => {
+      dragging = true;
+      range.style.setProperty('--pct', `${range.value}%`);
+      $('sp-vol').textContent = range.value;
+    });
+    range.addEventListener('change', () => { dragging = false; control('volume', null, +range.value); });
+    refresh(0);
+    timer = setInterval(tick, POLL_MS);
+    document.addEventListener('visibilitychange', tick);
+  });
+})();
