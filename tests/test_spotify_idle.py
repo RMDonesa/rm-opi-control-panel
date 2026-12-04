@@ -55,3 +55,47 @@ def test_zero_minutes_means_never(monkeypatch, tmp_path):
     spotify_idle.arm(now=0)
     assert spotify_idle.check(now=10 ** 6, http=FakeHttp(PAUSED), switch_off=sw) == "disabled"
     assert not offs
+
+
+HUB = dict(SET, hub_name="Living Room Hub")
+ON_HUB = {"is_playing": True, "device": {"name": "living room hub"}}
+
+
+def setup_on(monkeypatch, tmp_path, settings=HUB):
+    offs, sw = setup(monkeypatch, tmp_path, settings)
+    ons = []
+    return offs, sw, ons, (lambda f, dev, dp: ons.append((dev, dp)) or True)
+
+
+def test_voice_start_on_hub_switches_speaker_on_once(monkeypatch, tmp_path):
+    offs, sw, ons, on = setup_on(monkeypatch, tmp_path)
+    assert spotify_idle.check(now=0, http=FakeHttp(PAUSED), switch_off=sw, switch_on=on) == "disarmed"
+    assert spotify_idle.check(now=10, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on) == "on"
+    assert spotify_idle.check(now=20, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on) == "active"
+    assert ons == [("plug1", 1)] and not offs
+
+
+def test_manual_off_while_playing_stays_off(monkeypatch, tmp_path):
+    offs, sw, ons, on = setup_on(monkeypatch, tmp_path)
+    spotify_idle.check(now=0, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on)
+    spotify_idle.arm(now=5)  # dashboard polling now-playing must not look like a new start
+    for t in (10, 20, 30):
+        spotify_idle.check(now=t, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on)
+    assert len(ons) == 1
+
+
+def test_resume_after_pause_switches_on_again(monkeypatch, tmp_path):
+    offs, sw, ons, on = setup_on(monkeypatch, tmp_path)
+    spotify_idle.check(now=0, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on)
+    spotify_idle.check(now=10, http=FakeHttp(None), switch_off=sw, switch_on=on)  # 204: nothing active
+    spotify_idle.check(now=20, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on)
+    assert len(ons) == 2
+
+
+def test_other_device_or_no_hub_name_leaves_plug(monkeypatch, tmp_path):
+    offs, sw, ons, on = setup_on(monkeypatch, tmp_path)
+    phone = {"is_playing": True, "device": {"name": "Phone"}}
+    assert spotify_idle.check(now=0, http=FakeHttp(phone), switch_off=sw, switch_on=on) == "active"
+    offs, sw, ons2, on2 = setup_on(monkeypatch, tmp_path / "b", SET)
+    assert spotify_idle.check(now=0, http=FakeHttp(ON_HUB), switch_off=sw, switch_on=on2) == "active"
+    assert not ons and not ons2

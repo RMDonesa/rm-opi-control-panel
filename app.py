@@ -972,7 +972,7 @@ import spotify_hub
 import spotify_desktop
 import spotify_controls
 import spotify_idle
-spotify_idle.start()  # auto-off after idle minutes (Settings)
+spotify_idle.start()  # speaker auto-on when the Hub starts playing, auto-off after idle minutes
 
 @app.route('/api/spotify/play', methods=['POST'])
 def spotify_play():
