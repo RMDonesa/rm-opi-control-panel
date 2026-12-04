@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.0" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
-  <link rel="stylesheet" href="/static/css/home.css?v=7" />
+  <link rel="stylesheet" href="/static/css/home.css?v=8" />
   <link rel="stylesheet" href="/static/css/nav.css?v=1" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
@@ -22,6 +22,7 @@
   <script src="/static/js/christmas.js?v=1" defer></script>
   <script src="/static/js/spotify_hub.js?v=4" defer></script>
   <script src="/static/js/spotify_player.js?v=1" defer></script>
+  <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- PWA Settings -->
     <link rel="manifest" href="/static/manifest.json">
@@ -136,8 +137,14 @@
       </div>
       <form class="sp__row" onsubmit="event.preventDefault(); spotifyPlay();">
         <label for="sp-query" class="sr-only">Song, artist or playlist</label>
-        <input id="sp-query" class="sp__input" type="search" maxlength="200" autocomplete="off"
-               placeholder="Song, artist or playlist (e.g. christmas medley)" enterkeyhint="go">
+        <div id="sp-field" class="sp__field">
+          <input id="sp-query" class="sp__input" type="search" maxlength="200" autocomplete="off"
+                 placeholder="Song, artist or playlist (e.g. christmas medley)" enterkeyhint="go">
+          <button id="sp-mic" class="sp__mic" type="button" aria-label="Say a song, artist or playlist"
+                  aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+          </button>
+        </div>
         <button id="sp-play" class="btn btn--line sp__play" type="submit" aria-label="Play on the Hub">Play</button>
       </form>
       <div id="sp-now" class="sp__now" data-state="loading" aria-live="polite">

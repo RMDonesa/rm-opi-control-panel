@@ -195,6 +195,24 @@
   background: var(--panel-2); border: 1px solid var(--rule-strong); color: var(--ink);
   font: 400 16px/1.2 var(--font-sans);
 }
+.sp__field { position: relative; flex: 1; min-width: 0; display: flex; }
+.sp__field .sp__input { width: 100%; }
+.sp__field.has-mic .sp__input { padding-right: 46px; }
+.sp__field.has-mic .sp__input::-webkit-search-cancel-button { display: none; }
+.sp__mic {
+  position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; padding: 0; border: 0;
+  display: grid; place-items: center; border-radius: 50%; background: none; color: var(--ink-3); cursor: pointer;
+  transition: color .15s, background-color .15s;
+}
+.sp__mic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.sp__mic:hover { color: var(--ink); }
+.sp__mic:focus-visible { outline: 2px solid var(--line-media); outline-offset: -2px; }
+.sp__mic[aria-pressed="true"] { color: #fff; background: var(--line-media); animation: sp-listen 1.4s cubic-bezier(.2, .8, .2, 1) infinite; }
+@keyframes sp-listen {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--line-media) 60%, transparent); }
+  100% { box-shadow: 0 0 0 12px color-mix(in oklab, var(--line-media) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .sp__mic[aria-pressed="true"] { animation: none; } }
 .sp__input:focus { outline: 2px solid var(--line-media); outline-offset: 1px; }
 .sp__play { flex: none; padding: 0 20px; font-size: 15px; letter-spacing: .01em; color: #fff; }
 .sp__play:disabled, .sp__input:disabled { opacity: .55; cursor: progress; }
