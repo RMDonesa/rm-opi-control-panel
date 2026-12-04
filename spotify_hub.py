@@ -22,7 +22,7 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "config/spotify_hub.json")
 TOKEN_FILE = os.path.join(BASE_DIR, "data/spotify_token.json")
 DEVICES_FILE = os.path.join(BASE_DIR, "tuya/devices.json")
 DEFAULT_SETTINGS = {"tuya_device_id": "", "tuya_dp": 1, "hub_ip": "10.0.100.69",
-                    "hub_name": "", "bt_wait_s": 8}
+                    "hub_name": "", "bt_wait_s": 8, "idle_off_min": 30}
 WAKE_MSG = "The Hub is asleep for Spotify. Say 'Hey Google, play Spotify' once, then press play again."
 
 
@@ -96,6 +96,8 @@ def save_settings(new):
         s["tuya_dp"] = max(1, min(int(new["tuya_dp"]), 255))
     if "bt_wait_s" in new:
         s["bt_wait_s"] = max(0, min(int(new["bt_wait_s"]), 15))
+    if "idle_off_min" in new:  # 0 = never switch off
+        s["idle_off_min"] = max(0, min(int(new["idle_off_min"]), 240))
     if "hub_ip" in new:
         s["hub_ip"] = str(ipaddress.ip_address(str(new["hub_ip"]).strip()))
     os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)

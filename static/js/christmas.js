@@ -116,12 +116,7 @@
     repeat = setInterval(fly, SANTA_EVERY);
   }
 
-  // ---- Greeting and on/off button ----
-  const home = document.querySelector('#member-panel-tab .alarm-stop');
-  if (home) {
-    home.insertAdjacentHTML('afterend',
-      '<p class="xmas-greet"><b>Merry Christmas!</b> Wishing the whole house a happy holiday.</p>');
-  }
+  // ---- On/off button ----
 
   const clock = document.getElementById('topbar-clock');
   if (clock) {

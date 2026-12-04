@@ -46,17 +46,9 @@ html.xmas .wordmark__rm::after {
 html.xmas .xmas-toggle { color: #9fd3ff; }
 .topbar__clock:has(+ .xmas-toggle) { margin-left: auto; }
 
-.xmas-greet {
-  display: none; margin: 0 0 16px; padding: 10px 14px; text-align: center;
-  border: 1px solid #8f2430; border-radius: var(--r-sm);
-  background: linear-gradient(90deg, rgb(215 38 61 / .18), rgb(47 168 102 / .18));
-  color: var(--ink-2); font-size: 14px;
-}
-.xmas-greet b { color: var(--ink); }
-html.xmas .xmas-greet { display: block; }
 
 /* A live smoke or earthquake alarm hides all decorations */
-html.xmas.xmas-alarm #xmas, html.xmas.xmas-alarm .xmas-greet { display: none; }
+html.xmas.xmas-alarm #xmas { display: none; }
 html.xmas.xmas-alarm .wordmark__rm::after { content: none; }
 
 @media (prefers-reduced-motion: reduce) {

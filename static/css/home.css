@@ -293,3 +293,12 @@
 }
 .sp__now[data-state="idle"] .sp__title, .sp__now[data-state="loading"] .sp__title { color: var(--ink-2); font-weight: 600; }
 .sp__now[data-state="error"] .sp__sub, .sp__now[data-state="stale"] .sp__sub { color: #ff8a78; }
+
+/* Player shows only while music is on (or right after Play / a control). */
+.sp__player {
+  display: grid; grid-template-rows: 0fr; opacity: 0; transform: translateY(-8px);
+  transition: grid-template-rows .4s cubic-bezier(.16, 1, .3, 1), opacity .25s ease-out, transform .4s cubic-bezier(.16, 1, .3, 1);
+}
+.sp__player[data-open="true"] { grid-template-rows: 1fr; opacity: 1; transform: none; }
+.sp__player-in { min-height: 0; overflow: hidden; padding: 0 2px 2px; margin: 0 -2px; }
+@media (prefers-reduced-motion: reduce) { .sp__player { transition: opacity .15s; transform: none; } }

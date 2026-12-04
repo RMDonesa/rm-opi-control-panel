@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.0" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
-  <link rel="stylesheet" href="/static/css/home.css?v=8" />
+  <link rel="stylesheet" href="/static/css/home.css?v=9" />
   <link rel="stylesheet" href="/static/css/nav.css?v=1" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
-  <link rel="stylesheet" href="/static/css/christmas.css?v=1" />
+  <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <script src="/static/js/chart.min.js"></script>
   <script src="/static/js/qrcode.min.js"></script>
   <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2" defer></script>
@@ -19,9 +19,9 @@
   <script src="/static/js/powerline.js?v=1" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
   <script src="/static/js/motion.js?v=1" defer></script>
-  <script src="/static/js/christmas.js?v=1" defer></script>
-  <script src="/static/js/spotify_hub.js?v=4" defer></script>
-  <script src="/static/js/spotify_player.js?v=1" defer></script>
+  <script src="/static/js/christmas.js?v=2" defer></script>
+  <script src="/static/js/spotify_hub.js?v=5" defer></script>
+  <script src="/static/js/spotify_player.js?v=2" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- PWA Settings -->
@@ -147,6 +147,7 @@
         </div>
         <button id="sp-play" class="btn btn--line sp__play" type="submit" aria-label="Play on the Hub">Play</button>
       </form>
+      <div id="sp-player" class="sp__player" data-open="false" inert><div class="sp__player-in">
       <div id="sp-now" class="sp__now" data-state="loading" aria-live="polite">
         <img id="sp-art" class="sp__art" alt="" width="44" height="44" hidden>
         <span class="sp__art sp__art--blank" aria-hidden="true"></span>
@@ -179,6 +180,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
         </div>
       </div>
+      </div></div>
       <p id="sp-status" class="sp__status" aria-live="polite"></p>
     </section>
 
@@ -1542,6 +1544,8 @@
                     <select id="sp-cfg-switch" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></select></label>
                 <label class="text-xs text-gray-400 uppercase">Bluetooth wait (seconds)
                     <input id="sp-cfg-wait" type="number" min="0" max="30" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></label>
+                <label class="text-xs text-gray-400 uppercase">Auto-off when idle (minutes, 0 = never)
+                    <input id="sp-cfg-idle" type="number" min="0" max="240" step="5" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></label>
                 <label class="text-xs text-gray-400 uppercase">Hub IP
                     <input id="sp-cfg-ip" type="text" inputmode="decimal" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></label>
                 <label class="text-xs text-gray-400 uppercase">Hub name in Spotify

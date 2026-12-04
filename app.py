@@ -971,6 +971,8 @@ import secrets as _secrets
 import spotify_hub
 import spotify_desktop
 import spotify_controls
+import spotify_idle
+spotify_idle.start()  # auto-off after idle minutes (Settings)
 
 @app.route('/api/spotify/play', methods=['POST'])
 def spotify_play():
@@ -983,6 +985,8 @@ def spotify_play():
     logger.info(f"Spotify play by {session.get('user_role')}: ok={result.get('ok')}")
     if not result.get('ok'):
         logger.info(f"Spotify play failed: {result.get('error')}")
+    else:
+        spotify_idle.arm()
     # Always 200: Cloudflare/nginx replace 5xx bodies, which hid the real message.
     return jsonify(result), 200
 
@@ -995,13 +999,18 @@ def spotify_control():
     result = spotify_controls.control(action, value=body.get('value'))
     if not result.get('ok'):
         logger.info(f"Spotify control {action} failed: {result.get('error')}")
+    elif result.get('state') != 'stopped':
+        spotify_idle.arm()
     return jsonify(result), 200  # always 200, same reason as play
 
 @app.route('/api/spotify/now', methods=['GET'])
 def spotify_now():
     if session.get('user_role') not in ['admin', 'member']:
         return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
-    return jsonify(spotify_controls.now_playing()), 200
+    result = spotify_controls.now_playing()
+    if result.get('playing'):
+        spotify_idle.arm()  # also catches music started from the Spotify app
+    return jsonify(result), 200
 
 @app.route('/api/spotify/settings', methods=['GET', 'POST'])
 def spotify_settings():

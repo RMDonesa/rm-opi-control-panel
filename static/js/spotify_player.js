@@ -5,7 +5,17 @@
   const POLL_MS = 15000;
   const LABEL = { toggle: 'Play/pause', stop: 'Stop', previous: 'Previous',
                   next: 'Next', vol_up: 'Volume up', vol_down: 'Volume down', volume: 'Volume' };
-  let dragging = false, volSetAt = 0, timer = null, last = null;
+  const KEEP_OPEN_MS = 5 * 60 * 1000;   // stay open this long after a tap, even when paused
+  let dragging = false, volSetAt = 0, touchedAt = 0, last = null;
+
+  const recent = () => Date.now() - touchedAt < KEEP_OPEN_MS;
+
+  function setOpen(on) {
+    const p = $('sp-player');
+    if (!p) return;
+    p.dataset.open = on ? 'true' : 'false';
+    p.inert = !on;
+  }
 
   const status = (t, k) => window.spSetStatus && window.spSetStatus(t, k);
 
@@ -32,8 +42,10 @@
     box.dataset.state = state;
     if (state === 'stale') { $('sp-sub').textContent = 'Not updating. Check your connection.'; return; }
     if (state === 'error') { $('sp-title').textContent = "Can't read Spotify";
-                             $('sp-sub').textContent = d.error || ''; art.hidden = true; return; }
+                             $('sp-sub').textContent = d.error || ''; art.hidden = true;
+                             setOpen(recent()); return; }
     const idle = d.idle || !d.title;
+    setOpen(!idle && (d.playing || recent()));
     $('sp-title').textContent = idle ? 'Nothing playing' : d.title;
     const sub = $('sp-sub');
     sub.textContent = idle ? 'Search above to start something on the Hub.' : '';
@@ -65,6 +77,7 @@
   }
 
   async function control(action, btn, value) {
+    touchedAt = Date.now();
     if (btn) btn.disabled = true;
     status(`${LABEL[action] || action}…`, 'busy');
     try {
@@ -92,7 +105,17 @@
 
   function tick() { if (!document.hidden && onHome()) refresh(0); }
 
-  window.spPlayer = { refresh };
+  // Called by the search box right after Play works: open now, fill in details shortly.
+  function wake(title) {
+    touchedAt = Date.now();
+    if (title) { $('sp-title').textContent = title; $('sp-sub').textContent = 'Starting on the Hub…'; $('sp-art').hidden = true; }
+    $('sp-now').dataset.state = 'ok';
+    showPlaying(true);
+    setOpen(true);
+    refresh(1500);
+  }
+
+  window.spPlayer = { refresh, wake };
 
   document.addEventListener('DOMContentLoaded', () => {
     if (!$('sp-now')) return;
@@ -100,13 +123,13 @@
       b.addEventListener('click', () => control(b.dataset.sp, b)));
     const range = $('sp-vol-range');
     range.addEventListener('input', () => {
-      dragging = true;
+      dragging = true; touchedAt = Date.now();
       range.style.setProperty('--pct', `${range.value}%`);
       $('sp-vol').textContent = range.value;
     });
     range.addEventListener('change', () => { dragging = false; control('volume', null, +range.value); });
     refresh(0);
-    timer = setInterval(tick, POLL_MS);
+    setInterval(tick, POLL_MS);
     document.addEventListener('visibilitychange', tick);
   });
 })();
