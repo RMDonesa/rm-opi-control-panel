@@ -60,6 +60,8 @@
       $('sp-cfg-wait').value = s.bt_wait_s;
       $('sp-cfg-conn').textContent = data.connected ? 'Spotify: connected' : 'Spotify: not connected';
       $('sp-cfg-conn').dataset.state = data.connected ? 'ok' : 'error';
+      $('sp-wake-conn').textContent = data.wake_connected ? '· connected' : '· not connected';
+      $('sp-wake-conn').dataset.state = data.wake_connected ? 'ok' : 'error';
       msg.textContent = '';
     } catch (e) {
       msg.textContent = `Could not load Spotify settings (${e.message}).`;
@@ -85,6 +87,41 @@
     }
   }
 
+  async function startSpotifyWake() {
+    const msg = $('sp-wake-msg');
+    const tab = window.open('', '_blank');  // open now so pop-up blockers allow it
+    msg.textContent = 'Opening Spotify sign-in…';
+    try {
+      const r = await fetch('/api/spotify/wake_login');
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.message || r.status);
+      if (tab) tab.location = data.url; else window.location.href = data.url;
+      msg.textContent = 'After signing in, copy the address of the page that does not load and paste it here.';
+    } catch (e) {
+      if (tab) tab.close();
+      msg.textContent = `Could not start sign-in (${e.message}).`;
+    }
+  }
+
+  async function finishSpotifyWake() {
+    const msg = $('sp-wake-msg');
+    const url = ($('sp-wake-url').value || '').trim();
+    if (!url) { msg.textContent = 'Paste the 127.0.0.1 address first.'; return; }
+    msg.textContent = 'Connecting…';
+    try {
+      const r = await fetch('/api/spotify/wake_connect', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }),
+      });
+      const data = await r.json();
+      msg.textContent = data.message || (r.ok ? 'Connected.' : `Error ${r.status}`);
+      if (r.ok) { $('sp-wake-url').value = ''; loadSpotifySettings(); }
+    } catch (e) {
+      msg.textContent = 'Dashboard unreachable. Try again.';
+    }
+  }
+
+  window.startSpotifyWake = startSpotifyWake;
+  window.finishSpotifyWake = finishSpotifyWake;
   window.spotifyPlay = spotifyPlay;
   window.loadSpotifySettings = loadSpotifySettings;
   window.saveSpotifySettings = saveSpotifySettings;
