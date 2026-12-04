@@ -1,20 +1,20 @@
 # Session Handoff
-- **Date:** 2026-12-03
-- **Current branch:** fix/login-logout (fully pushed to main at 8e9ddf7; Pi on main, deployed)
+- **Date:** 2026-12-04
+- **Current branch:** main (feat/spotify-hub merged; pushed at 5acbc77; Pi on main, deployed)
 - **Last AI used:** Claude Code (desktop app), Opus 5.5
 - **Completed & verified:**
-  - Logout no longer re-logs-in. Cause: signed-cookie session was re-set by in-flight polls after logout, and the client trusted localStorage over the server. Fix: `auth_sessions.py` sid registry (`data/auth_sessions.json`); logout revokes the sid; `enforce_auth_session` before_request clears revoked/expired sessions; old pre-deploy sessions get a sid once (stay signed in).
-  - Remember-me: 30-day sliding cookie, HttpOnly, SameSite=Lax, Secure only on HTTPS (LAN http still works). `/logout` JSON POST only (CSRF). `/` sent `no-store`. `sw.js` network-only, ignores pages/auth/api, clears old caches. Client shows login whenever server says no session.
-  - Login box centered: JS set `display:flex` which broke grid centering; now flex + `margin:auto`. Measured equal margins at 375x812/667/420 and desktop (headless Edge).
-  - Sign-in feedback: "Signing in…" spinner, "Still signing in…" at 5 s, 15 s timeout, messages for 403/401/5xx/timeout/offline, button blocked while in flight, console logs `/login` timing.
-  - Tested in a local Flask harness: 30-day cookie, form logout 400, stale cookie rejected. Live: container up, `/` no-store, check_session 401 when signed out, new JS/CSS served. Google key fetch from Pi 0.2 s; `/login` 0.4–0.8 s via Cloudflare.
-- **Files modified:** auth_sessions.py (new), app.py, docker/docker-compose.yml (mount), static/js/scripts.js, static/css/home.css, static/sw.js, templates/index.html, docs/CODEMAP.md, docs/CODEMAP.generated.md, HANDOFF.md
+  - Spotify on the Nest Hub (spec `docs/superpowers/specs/2026-12-04-spotify-hub-design.md`, plan in `docs/superpowers/plans/`). Home search box + ▶: Tuya speaker switch ON → Bluetooth wait (default 8 s, max 15) → best match (artist > exact song + artist top tracks > playlist) on the Hub.
+  - Hub wake-up when Spotify doesn't list the Hub: Spotify desktop-client PKCE sign-in (paste the 127.0.0.1 address in Settings), then Cast handshake (app CC32E753). Unofficial, same method as Mincka/spotcast.
+  - 37 pytest tests (`python3 -m pytest tests/`). UI checked in a mocked preview at 375 px dark mode and on desktop. Mac read the Hub name over the LAN: "Living Room Display" (10.0.100.69).
+  - Live: container rebuilt (pychromecast 13.1.0; Python 3.10 in the image). **User confirmed play and wake-up work.**
+  - Fixes after deploy: the dashboard domain is opi.rmdonesa.com (redirect `https://opi.rmdonesa.com/spotify/callback`). OAuth/PKCE state is now kept on the Pi (`data/spotify_pending_logins.json`) because polls overwrite the cookie session. `/api/spotify/play` always returns 200, since Cloudflare/nginx replaced 5xx bodies.
+- **Files modified:** spotify_hub.py, hub_wake.py, spotify_desktop.py, tuya_power.py (new); app.py (Spotify block after `/api/app_settings`); templates/index.html; static/js/spotify_hub.js (new); static/css/home.css; docker/requirements.txt; docker/docker-compose.yml (mounts); .env.example; tests/test_spotify_hub.py, tests/test_spotify_wake.py; docs.
+- **Secrets:** `.env` holds `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`. Tokens live in `data/` on the Pi only.
 - **Not verified / risks:**
-  - No real Google sign-in/logout/browser-restart by an AI; needs a phone test.
-  - `app.py` not compiled locally (privacy plugin blocks commands that read it); it starts fine on the Pi.
-  - The original "slow Google popup" cause is unconfirmed; the new messages should show which step stalls.
-  - A pre-deploy cookie resurrected during the very first logout after deploy could be re-registered (one-time edge case).
-  - `.claude/launch.json` still points at another session's temp folder.
+  - The wake-up is unofficial and can break when Spotify changes it. ▶ then says "Hey Google, play Spotify".
+  - The privacy plugin blocks the AI from staging, compiling or reading app.py, templates/index.html and container logs. The user stages them with `! git add <file>` in the chat box.
+  - Deferred minors: "(None)" for an owner-less playlist; "connected" only means a token file exists; Save can clear an offline switch; double Enter handler; hard-coded error colour; ▶ always waits for Bluetooth.
+  - `.claude/launch.json` points at an old scratchpad preview (uncommitted, local only).
 - **Current bug / blocker:** none
-- **Exact next step:** user signs in and out on a phone, closes/reopens the browser, and reports any sign-in message shown.
-- **Suggested model for next step:** Sonnet 5.5 (testing/UI follow-up); Opus 5.5 if the popup delay turns out to be a real bug
+- **Exact next step:** Add player controls under the Home play box: play/pause toggle, next, previous, volume −/+ (10% steps) and a "now playing" line, using the Web API (`/me/player/pause|play|next|previous|volume`). **Open question for the user first:** should Stop pause and switch the Tuya speaker plug OFF (recommended; needs user OK, since the code currently only turns it ON), or just pause?
+- **Suggested model for next step:** Sonnet 5.5 (small API + UI addition); Opus 5.5 if the Hub volume through Bluetooth misbehaves.
