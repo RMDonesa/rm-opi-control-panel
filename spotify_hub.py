@@ -15,7 +15,7 @@ from tuya_power import tuya_on  # noqa: F401  (patched in tests)
 TOP_N = 5
 API = "https://api.spotify.com/v1"
 ACCOUNTS = "https://accounts.spotify.com"
-REDIRECT_URI = "https://rmdonesa.com/spotify/callback"
+REDIRECT_URI = "https://opi.rmdonesa.com/spotify/callback"
 SCOPES = "user-read-playback-state user-modify-playback-state"
 BASE_DIR = os.environ.get("APP_BASE_DIR", "/home/orangepi/flask")
 SETTINGS_FILE = os.path.join(BASE_DIR, "config/spotify_hub.json")

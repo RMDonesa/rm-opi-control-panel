@@ -16,7 +16,7 @@ The cast wake trick is isolated in `hub_wake.py`, so it can be swapped when Spot
 - Secrets only from env: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_SP_DC`. Add placeholders to `.env.example`. Never read or print `.env`.
 - The refresh token goes in `data/spotify_token.json`; settings go in `config/spotify_hub.json`. Both are gitignored. Never send keys, tokens or the Tuya local key to the browser.
 - Settings defaults: `{"tuya_device_id": "", "tuya_dp": 1, "hub_ip": "10.0.100.69", "hub_name": "", "bt_wait_s": 8}`.
-- Redirect URI: `https://rmdonesa.com/spotify/callback`. Scopes: `user-read-playback-state user-modify-playback-state`.
+- Redirect URI: `https://opi.rmdonesa.com/spotify/callback`. Scopes: `user-read-playback-state user-modify-playback-state`.
 - ▶ is allowed for `user_role in ['admin','member']`; settings, login and callback are admin only.
 - Tuya: only switch ON. Do not touch GPIO, MikroTik, or smoke/earthquake code.
 - New `.py` files must be added to the compose `volumes`. New Python files must stay under 250 lines.
@@ -163,7 +163,7 @@ def test_nothing(): assert pick_match("xyz", R()) is None
 ### Task 6: One-time setup + deploy + live test (with the user)
 
 - [ ] **Step 1:** Guide the user to create the app at developer.spotify.com.
-  - Redirect URI: `https://rmdonesa.com/spotify/callback`.
+  - Redirect URI: `https://opi.rmdonesa.com/spotify/callback`.
   - API: Web API.
   - The user puts the client ID and secret in the Pi's `.env`, plus `SPOTIFY_SP_DC` copied from the browser cookie on open.spotify.com.
 - [ ] **Step 2:** `/deploy-opi`, then rebuild (requirements changed), after asking the user.

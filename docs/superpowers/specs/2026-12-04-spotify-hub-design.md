@@ -52,7 +52,7 @@ The result line always says what was picked, so a wrong guess is obvious.
 ## Secrets and config (my calls)
 - `.env` (with placeholders in `.env.example`): `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_SP_DC`.
 - Spotify sign-in, done once by the admin: a "Connect Spotify" button in Settings starts OAuth, and the callback route saves the refresh token to `data/spotify_token.json` (gitignored, Pi only).
-  - The redirect URI must be HTTPS, so use the public domain: `https://rmdonesa.com/spotify/callback`. Spotify no longer accepts plain-HTTP LAN addresses.
+  - The redirect URI must be HTTPS, so use the public domain: `https://opi.rmdonesa.com/spotify/callback`. Spotify no longer accepts plain-HTTP LAN addresses.
   - Scopes: `user-read-playback-state user-modify-playback-state`.
 - Feature settings go in their own file, `config/spotify_hub.json`: `{tuya_device_id, tuya_dp, hub_ip, hub_name, bt_wait_s}`. They are saved through their own admin-only route.
   - Not `app_settings.json`: its POST replaces the whole file, so a separate file can't clobber other settings.
