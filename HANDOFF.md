@@ -1,20 +1,21 @@
 # Session Handoff
 - **Date:** 2026-12-04
-- **Current branch:** main (feat/spotify-hub merged; pushed at 5acbc77; Pi on main, deployed)
+- **Current branch:** main (feat/spotify-controls fast-forwarded into main and pushed at 9551e80; Pi on main and deployed)
 - **Last AI used:** Claude Code (desktop app), Opus 5.5
 - **Completed & verified:**
-  - Spotify on the Nest Hub (spec `docs/superpowers/specs/2026-12-04-spotify-hub-design.md`, plan in `docs/superpowers/plans/`). Home search box + ▶: Tuya speaker switch ON → Bluetooth wait (default 8 s, max 15) → best match (artist > exact song + artist top tracks > playlist) on the Hub.
-  - Hub wake-up when Spotify doesn't list the Hub: Spotify desktop-client PKCE sign-in (paste the 127.0.0.1 address in Settings), then Cast handshake (app CC32E753). Unofficial, same method as Mincka/spotcast.
-  - 37 pytest tests (`python3 -m pytest tests/`). UI checked in a mocked preview at 375 px dark mode and on desktop. Mac read the Hub name over the LAN: "Living Room Display" (10.0.100.69).
-  - Live: container rebuilt (pychromecast 13.1.0; Python 3.10 in the image). **User confirmed play and wake-up work.**
-  - Fixes after deploy: the dashboard domain is opi.rmdonesa.com (redirect `https://opi.rmdonesa.com/spotify/callback`). OAuth/PKCE state is now kept on the Pi (`data/spotify_pending_logins.json`) because polls overwrite the cookie session. `/api/spotify/play` always returns 200, since Cloudflare/nginx replaced 5xx bodies.
-- **Files modified:** spotify_hub.py, hub_wake.py, spotify_desktop.py, tuya_power.py (new); app.py (Spotify block after `/api/app_settings`); templates/index.html; static/js/spotify_hub.js (new); static/css/home.css; docker/requirements.txt; docker/docker-compose.yml (mounts); .env.example; tests/test_spotify_hub.py, tests/test_spotify_wake.py; docs.
-- **Secrets:** `.env` holds `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`. Tokens live in `data/` on the Pi only.
+  - Home Spotify player: previous, play/pause (icon follows state), next, stop (pause + seek 0), volume −/+ and a drag slider (own row on phones). The search box button now reads "Play", and there's a mic for speech-to-text (browser Web Speech API, en-PH; it auto-plays when you stop talking and is hidden where unsupported).
+  - Now playing (cover, title, artist, device) loads on page load and polls every 15 s while Home is visible. The player stays hidden when idle and slides in on Play, while playing, or for 5 min after a tap.
+  - Idle auto-off (`spotify_idle.py`, background thread started in app.py): after `idle_off_min` (Settings, default 30, 0 = never) with nothing playing, it pauses Spotify and switches the Tuya speaker plug off. It only acts on sessions that were "armed" (by play, a control, or seeing playback).
+  - A picked song now queues up to ~10 more by the same artist through search. Probing from the Pi showed artist top-tracks, related-artists, playlist reads and `/tracks` return 403, recommendations returns 404, and artist genres are empty. Search pages hold 5 items.
+  - Removed the Christmas greeting banner (the toggle and decorations stay).
+  - 51 Spotify pytest tests pass (`python3 -m pytest tests/ -k spotify`). UI checked in a mocked static preview at 375 px and 1100 px. The queue was dry-run against real Spotify search on the Pi. Each deploy was checked with container status, the log, and route 401/200 checks. **User confirmed the controls work.**
+- **Files modified:** spotify_controls.py, spotify_idle.py, static/js/spotify_player.js, static/js/spotify_voice.js, tests/test_spotify_controls.py, tests/test_spotify_idle.py (all new); app.py (`/api/spotify/control`, `/api/spotify/now`, idle arm/start); spotify_hub.py (`_body` queue, `idle_off_min`); tuya_power.py (`tuya_set`/`tuya_off`); templates/index.html; static/css/home.css, christmas.css; static/js/spotify_hub.js, christmas.js; docker/docker-compose.yml (mounts); docs/CODEMAP*.md.
 - **Not verified / risks:**
-  - The wake-up is unofficial and can break when Spotify changes it. ▶ then says "Hey Google, play Spotify".
-  - The privacy plugin blocks the AI from staging, compiling or reading app.py, templates/index.html and container logs. The user stages them with `! git add <file>` in the chat box.
-  - Deferred minors: "(None)" for an owner-less playlist; "connected" only means a token file exists; Save can clear an offline switch; double Enter handler; hard-coded error colour; ▶ always waits for Bluetooth.
-  - `.claude/launch.json` points at an old scratchpad preview (uncommitted, local only).
-- **Current bug / blocker:** none
-- **Exact next step:** Add player controls under the Home play box: play/pause toggle, next, previous, volume −/+ (10% steps) and a "now playing" line, using the Web API (`/me/player/pause|play|next|previous|volume`). **Open question for the user first:** should Stop pause and switch the Tuya speaker plug OFF (recommended; needs user OK, since the code currently only turns it ON), or just pause?
-- **Suggested model for next step:** Sonnet 5.5 (small API + UI addition); Opus 5.5 if the Hub volume through Bluetooth misbehaves.
+  - Real idle switch-off against the plug has not been seen yet. Look for `Spotify idle N min: paused, speaker switched off` in `docker logs rm_opi_dashboard`.
+  - Voice input was only tested with a mocked recognizer. It may not work in the iPhone home-screen app.
+  - Whether the Hub reports volume and cover art to Spotify is unconfirmed on the device.
+  - home.css is ~290 lines and spotify_hub.py 255 (just over the 250 guideline).
+- **Current bug / blocker:** none known.
+- **Exact next step:** On a phone, play one specific song and confirm the next same-artist track follows. Then leave it idle for 30 min and confirm the plug turns off.
+- **Suggested model for next step:** Sonnet 5.5 (verification / small tweaks).
+- **Note:** `.claude/launch.json` has uncommitted local preview configs (scratchpad paths) and was intentionally not committed.
