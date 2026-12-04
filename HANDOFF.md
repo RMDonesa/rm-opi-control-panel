@@ -1,21 +1,20 @@
 # Session Handoff
 - **Date:** 2026-12-04
-- **Current branch:** main (feat/spotify-controls fast-forwarded into main and pushed at 9551e80; Pi on main and deployed)
+- **Current branch:** main (feat/spotify-voice-auto-on fast-forwarded into main at 2e2415f, pushed; Pi pulled and restarted)
 - **Last AI used:** Claude Code (desktop app), Opus 5.5
 - **Completed & verified:**
-  - Home Spotify player: previous, play/pause (icon follows state), next, stop (pause + seek 0), volume −/+ and a drag slider (own row on phones). The search box button now reads "Play", and there's a mic for speech-to-text (browser Web Speech API, en-PH; it auto-plays when you stop talking and is hidden where unsupported).
-  - Now playing (cover, title, artist, device) loads on page load and polls every 15 s while Home is visible. The player stays hidden when idle and slides in on Play, while playing, or for 5 min after a tap.
-  - Idle auto-off (`spotify_idle.py`, background thread started in app.py): after `idle_off_min` (Settings, default 30, 0 = never) with nothing playing, it pauses Spotify and switches the Tuya speaker plug off. It only acts on sessions that were "armed" (by play, a control, or seeing playback).
-  - A picked song now queues up to ~10 more by the same artist through search. Probing from the Pi showed artist top-tracks, related-artists, playlist reads and `/tracks` return 403, recommendations returns 404, and artist genres are empty. Search pages hold 5 items.
-  - Removed the Christmas greeting banner (the toggle and decorations stay).
-  - 51 Spotify pytest tests pass (`python3 -m pytest tests/ -k spotify`). UI checked in a mocked static preview at 375 px and 1100 px. The queue was dry-run against real Spotify search on the Pi. Each deploy was checked with container status, the log, and route 401/200 checks. **User confirmed the controls work.**
-- **Files modified:** spotify_controls.py, spotify_idle.py, static/js/spotify_player.js, static/js/spotify_voice.js, tests/test_spotify_controls.py, tests/test_spotify_idle.py (all new); app.py (`/api/spotify/control`, `/api/spotify/now`, idle arm/start); spotify_hub.py (`_body` queue, `idle_off_min`); tuya_power.py (`tuya_set`/`tuya_off`); templates/index.html; static/css/home.css, christmas.css; static/js/spotify_hub.js, christmas.js; docker/docker-compose.yml (mounts); docs/CODEMAP*.md.
+  - Speaker auto-on for "Hey Google, play …": `spotify_idle.py` now polls `/me/player` every 10 s (was 60 s, and it now polls even when disarmed). When playback STARTS (not-playing → playing) on the device whose name matches Settings `hub_name` (case-insensitive), it calls `tuya_on` for the speaker plug.
+  - Only the start counts, so a plug switched off by hand while music plays stays off. `arm()` keeps the `playing` flag, so dashboard polling isn't mistaken for a new start. A 204 (nothing active) counts as "not playing", and errors don't reset it. Pausing and then playing again re-triggers.
+  - Idle auto-off is unchanged (state now also stores `playing`).
+  - 40 Spotify tests pass (`python3 -m pytest -q tests/test_spotify_idle.py tests/test_spotify_hub.py tests/test_spotify_controls.py`), including 4 new auto-on tests.
+  - Deploy: container restarted, Up, HTTP 200 on `/`, no errors in the logs.
+- **Files modified:** spotify_idle.py, tests/test_spotify_idle.py, app.py (comment only), docs/CODEMAP.md.
 - **Not verified / risks:**
-  - Real idle switch-off against the plug has not been seen yet. Look for `Spotify idle N min: paused, speaker switched off` in `docker logs rm_opi_dashboard`.
-  - Voice input was only tested with a mocked recognizer. It may not work in the iPhone home-screen app.
-  - Whether the Hub reports volume and cover art to Spotify is unconfirmed on the device.
-  - home.css is ~290 lines and spotify_hub.py 255 (just over the 250 guideline).
+  - Not yet tested on the real Hub. It needs Spotify set as the default music service in the Google Home app, and `hub_name` must equal the Spotify device name. A voice request served by YouTube Music is invisible to this.
+  - If music is already playing on the Hub after a container restart, the plug is switched on once.
+  - Spotify is now polled every 10 s around the clock (within rate limits).
+  - Older open items: real idle switch-off not seen; voice search on the iPhone home-screen app untested.
 - **Current bug / blocker:** none known.
-- **Exact next step:** On a phone, play one specific song and confirm the next same-artist track follows. Then leave it idle for 30 min and confirm the plug turns off.
+- **Exact next step:** With the plug off, say "Hey Google, play <song>" to the Hub. Confirm the plug turns on and `docker logs rm_opi_dashboard | grep "started on the Hub"` shows it.
 - **Suggested model for next step:** Sonnet 5.5 (verification / small tweaks).
 - **Note:** `.claude/launch.json` has uncommitted local preview configs (scratchpad paths) and was intentionally not committed.
