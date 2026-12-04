@@ -1,5 +1,5 @@
 """Spotify on the Nest Hub (spec: docs/superpowers/specs/2026-12-04-spotify-hub-design.md).
-Secrets only from env: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_SP_DC."""
+Secrets only from env: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET."""
 import ipaddress
 import json
 import os
@@ -10,6 +10,7 @@ import unicodedata
 import requests
 
 from hub_wake import WakeError, wake_hub
+from tuya_power import tuya_on  # noqa: F401  (patched in tests)
 
 TOP_N = 5
 API = "https://api.spotify.com/v1"
@@ -158,30 +159,6 @@ def access_token():
     return _save_token(tok, data)["access_token"]
 
 
-def tuya_on(devices_file, device_id, dp):
-    """Switch a Tuya DP on locally. Returns False when offline or unknown."""
-    try:
-        import tinytuya
-        with open(devices_file) as f:
-            dev = next((d for d in json.load(f) if d.get("id") == device_id), None)
-        if not dev or not dev.get("ip") or not dev.get("key"):
-            return False
-        out = tinytuya.OutletDevice(device_id, dev["ip"], dev["key"],
-                                    connection_retry_limit=1, connection_retry_delay=0)
-        out.set_socketTimeout(0.4)
-        for v in (3.5, 3.4, 3.3, 3.1):
-            try:
-                out.set_version(v)
-                res = out.set_status(True, int(dp))
-                if res and "Error" not in str(res):
-                    return True
-            except Exception:
-                continue
-    except Exception:
-        pass
-    return False
-
-
 def find_device(token, hub_name, http=requests):
     r = http.get(f"{API}/me/player/devices", headers=_h(token), timeout=5)
     want = (hub_name or "").strip().lower()
@@ -233,7 +210,13 @@ def play(query, sleep=time.sleep, http=requests):
             return {"ok": False, "error": "Set the Hub name in Settings first.", "notes": notes}
         device = find_device(token, s["hub_name"], http)
         if not device:
-            device = wake_hub(s["hub_ip"], os.environ.get("SPOTIFY_SP_DC", ""))
+            guess = wake_hub(s["hub_ip"])
+            for _ in range(5):
+                device = find_device(token, s["hub_name"], http)
+                if device:
+                    break
+                sleep(1)
+            device = device or guess
         r = http.put(f"{API}/me/player/play?device_id={device}", headers=_h(token),
                      json=_body(match, token, http), timeout=5)
         if r.status_code not in (200, 202, 204):

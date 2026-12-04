@@ -48,11 +48,13 @@ def test_nothing():
     assert pick_match("xyz", R()) is None
 
 
-def test_wake_stub_raises_wake_error():
+def test_wake_not_connected_raises_wake_error(monkeypatch, tmp_path):
     import pytest
+    import spotify_desktop
     from hub_wake import wake_hub, WakeError
-    with pytest.raises(WakeError):
-        wake_hub("10.0.100.69", "")
+    monkeypatch.setattr(spotify_desktop, "TOKEN_FILE", str(tmp_path / "none.json"))
+    with pytest.raises(WakeError, match="not connected"):
+        wake_hub("10.0.100.69")
 
 
 # ---------- play flow (Task 3) ----------
@@ -207,3 +209,16 @@ def test_not_connected_message_clean(env, monkeypatch):
     monkeypatch.setattr(sh, "access_token", boom)
     r = sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), [HUB]))
     assert r["error"].startswith("Spotify not connected")
+
+
+def test_play_after_wake_uses_listed_device(env, monkeypatch):
+    h = FakeHTTP(R([], [], [P]), [])
+
+    def wake(hub_ip, *a, **k):
+        assert hub_ip == "10.0.100.69"
+        h.devices = [HUB]
+        return "md5-guess"
+
+    monkeypatch.setattr(sh, "wake_hub", wake)
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=h)
+    assert r["ok"] is True and "device_id=hub1" in h.puts[0][0]

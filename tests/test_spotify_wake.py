@@ -1,0 +1,106 @@
+import base64
+import hashlib
+import json
+import os
+import sys
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import spotify_desktop as sd  # noqa: E402
+import hub_wake as hw  # noqa: E402
+
+
+# ---------- desktop sign-in (PKCE) ----------
+def test_login_url_has_pkce_s256():
+    url, verifier, state = sd.login_url()
+    q = parse_qs(urlparse(url).query)
+    assert q["client_id"] == [sd.CLIENT_ID]
+    assert q["redirect_uri"] == ["http://127.0.0.1:8080/login"]
+    assert q["code_challenge_method"] == ["S256"]
+    expect = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    assert q["code_challenge"] == [expect] and q["state"] == [state]
+    assert "streaming" in q["scope"][0]
+
+
+def test_parse_pasted_url_ok():
+    assert sd.parse_pasted_url("http://127.0.0.1:8080/login?code=abc&state=s1", "s1") == "abc"
+
+
+@pytest.mark.parametrize("url,msg", [
+    ("http://127.0.0.1:8080/login?error=access_denied&state=s1", "cancelled"),
+    ("http://127.0.0.1:8080/login?state=s1", "no code"),
+    ("http://127.0.0.1:8080/login?code=abc&state=other", "different sign-in"),
+])
+def test_parse_pasted_url_errors(url, msg):
+    with pytest.raises(sd.DesktopAuthError, match=msg):
+        sd.parse_pasted_url(url, "s1")
+
+
+class Resp:
+    def __init__(self, data, status=200):
+        self._d, self.status_code = data, status
+
+    def json(self):
+        return self._d
+
+
+def test_refresh_rotates_and_saves(monkeypatch, tmp_path):
+    f = tmp_path / "t.json"
+    f.write_text(json.dumps({"access_token": "old", "refresh_token": "r1", "expires_at": 0}))
+    monkeypatch.setattr(sd, "TOKEN_FILE", str(f))
+    sent = {}
+
+    def post(url, data=None, timeout=None):
+        sent.update(data)
+        return Resp({"access_token": "new", "refresh_token": "r2", "expires_in": 3600})
+
+    monkeypatch.setattr(sd.requests, "post", post)
+    assert sd.access_token() == "new"
+    assert sent["refresh_token"] == "r1" and sent["client_id"] == sd.CLIENT_ID
+    assert json.loads(f.read_text())["refresh_token"] == "r2"
+    assert oct(os.stat(f).st_mode & 0o777) == "0o600"
+
+
+def test_access_token_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(sd, "TOKEN_FILE", str(tmp_path / "none.json"))
+    with pytest.raises(sd.DesktopAuthError, match="not connected"):
+        sd.access_token()
+
+
+# ---------- Cast handshake ----------
+def test_handshake_flow():
+    sent, calls = [], []
+
+    def refresh(token, client_id, device_id):
+        calls.append((token, client_id, device_id))
+        return "BLOB"
+
+    h = hw.Handshake("Living Room display", send=sent.append, refresh=refresh, token="tok")
+    h.on_launched()
+    assert sent[0] == {"type": "getInfo", "payload": {
+        "remoteName": "Living Room display",
+        "deviceID": hashlib.md5(b"Living Room display").hexdigest(),
+        "deviceAPI_isGroup": False}}
+    h.on_message({"type": "getInfoResponse", "payload": {"clientID": "c1", "deviceID": "d1"}})
+    assert calls == [("tok", "c1", "d1")]
+    assert sent[1] == {"type": "addUser", "payload": {"blob": "BLOB", "tokenType": "accessToken"}}
+    assert not h.done.is_set()
+    h.on_message({"type": "addUserResponse"})
+    assert h.done.is_set() and h.error is None and h.device_id == "d1"
+
+
+def test_handshake_add_user_error():
+    h = hw.Handshake("x", send=lambda m: None, refresh=lambda *a: "B", token="t")
+    h.on_message({"type": "addUserError", "payload": {}})
+    assert h.done.is_set() and "refused" in h.error
+
+
+def test_handshake_refresh_failure():
+    def bad(*a):
+        raise hw.WakeError("device-auth 401")
+    h = hw.Handshake("x", send=lambda m: None, refresh=bad, token="t")
+    h.on_message({"type": "getInfoResponse", "payload": {"clientID": "c", "deviceID": "d"}})
+    assert h.done.is_set() and "401" in h.error
