@@ -53,3 +53,117 @@ def test_wake_stub_raises_wake_error():
     from hub_wake import wake_hub, WakeError
     with pytest.raises(WakeError):
         wake_hub("10.0.100.69", "")
+
+
+# ---------- play flow (Task 3) ----------
+import pytest  # noqa: E402
+import spotify_hub as sh  # noqa: E402
+from hub_wake import WakeError  # noqa: E402
+
+
+class Resp:
+    def __init__(self, data=None, status=200):
+        self._d, self.status_code = data or {}, status
+
+    def json(self):
+        return self._d
+
+
+class FakeHTTP:
+    def __init__(self, results, devices=(), top=()):
+        self.results, self.devices, self.top, self.puts = results, list(devices), list(top), []
+
+    def get(self, url, **kw):
+        if url.endswith("/search"):
+            return Resp(self.results)
+        if url.endswith("/me/player/devices"):
+            return Resp({"devices": self.devices})
+        if "/top-tracks" in url:
+            return Resp({"tracks": self.top})
+        return Resp(status=404)
+
+    def put(self, url, **kw):
+        self.puts.append((url, kw.get("json")))
+        return Resp(status=204)
+
+
+HUB = {"id": "hub1", "name": "Living Room Display"}
+
+
+@pytest.fixture
+def env(monkeypatch):
+    calls = {"tuya": 0, "wake": 0, "sleep": []}
+    settings = dict(sh.DEFAULT_SETTINGS, tuya_device_id="dev1", hub_name="living room display")
+
+    def tuya_on(*a):
+        calls["tuya"] += 1
+        return calls.get("tuya_ok", True)
+
+    def wake(*a, **k):
+        calls["wake"] += 1
+        if calls.get("wake_fail"):
+            raise WakeError("nope")
+        return "hub1"
+
+    monkeypatch.setattr(sh, "load_settings", lambda: settings)
+    monkeypatch.setattr(sh, "tuya_on", tuya_on)
+    monkeypatch.setattr(sh, "wake_hub", wake)
+    monkeypatch.setattr(sh, "access_token", lambda: "tok")
+    calls["sleep_fn"] = lambda s: calls["sleep"].append(s)
+    return calls
+
+
+def test_play_blank_query(env):
+    r = sh.play("   ", sleep=env["sleep_fn"], http=FakeHTTP(R()))
+    assert r["ok"] is False and env["tuya"] == 0
+
+
+def test_play_tuya_offline_continues(env):
+    env["tuya_ok"] = False
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), [HUB]))
+    assert r["ok"] is True and "speaker switch offline" in r["notes"]
+
+
+def test_play_waits_bt(env):
+    sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), [HUB]))
+    assert env["sleep"] == [8]
+
+
+def test_play_found_device_no_wake(env):
+    h = FakeHTTP(R([], [], [P]), [HUB])
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=h)
+    assert env["wake"] == 0 and "device_id=hub1" in h.puts[0][0]
+    assert h.puts[0][1] == {"context_uri": "spotify:playlist:p1"}
+    assert "Christmas Medley Hits" in r["now_playing"]
+
+
+def test_play_wakes_when_missing(env):
+    h = FakeHTTP(R([], [], [P]), [])
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=h)
+    assert r["ok"] is True and env["wake"] == 1 and "device_id=hub1" in h.puts[0][0]
+
+
+def test_play_wake_fails(env):
+    env["wake_fail"] = True
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), []))
+    assert r["ok"] is False and "Hey Google, play Spotify" in r["error"]
+
+
+def test_play_not_connected(env, monkeypatch):
+    def boom():
+        raise sh.NotConnected()
+    monkeypatch.setattr(sh, "access_token", boom)
+    r = sh.play("christmas medley", sleep=env["sleep_fn"], http=FakeHTTP(R([], [], [P]), [HUB]))
+    assert r["ok"] is False and "Connect Spotify in Settings" in r["error"]
+
+
+def test_play_no_results(env):
+    r = sh.play("zzzz", sleep=env["sleep_fn"], http=FakeHTTP(R(), [HUB]))
+    assert r["ok"] is False and "No Spotify results" in r["error"]
+
+
+def test_track_plays_uris(env):
+    top = [{"uri": "spotify:track:t1"}, {"uri": "spotify:track:t2"}, {"uri": "spotify:track:t3"}]
+    h = FakeHTTP(R([T], [A], [P]), [HUB], top)
+    sh.play("Halo", sleep=env["sleep_fn"], http=h)
+    assert h.puts[0][1] == {"uris": ["spotify:track:t1", "spotify:track:t2", "spotify:track:t3"]}
