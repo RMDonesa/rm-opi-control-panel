@@ -84,10 +84,14 @@ def wake_hub(hub_ip, timeout=15):
 
     cast = None
     try:
-        cast = pychromecast.get_chromecast_from_host((hub_ip, 8009, None, None, None),
-                                                     tries=1, timeout=timeout)
+        # Connecting by IP alone leaves the name empty; the handshake needs it.
+        info = pychromecast.dial.get_device_info(hub_ip, timeout=timeout)
+        if not info or not info.friendly_name:
+            raise WakeError(f"No Cast device answered at {hub_ip}")
+        name = info.friendly_name
+        cast = pychromecast.get_chromecast_from_host(
+            (hub_ip, 8009, info.uuid, info.model_name, name), tries=1, timeout=timeout)
         cast.wait(timeout=timeout)
-        name = cast.cast_info.friendly_name
 
         class _Ctl(BaseController):
             def __init__(self):

@@ -104,3 +104,45 @@ def test_handshake_refresh_failure():
     h = hw.Handshake("x", send=lambda m: None, refresh=bad, token="t")
     h.on_message({"type": "getInfoResponse", "payload": {"clientID": "c", "deviceID": "d"}})
     assert h.done.is_set() and "401" in h.error
+
+
+def test_wake_hub_glue_with_fake_cast(monkeypatch):
+    import types
+    seen = {}
+
+    class BaseController:
+        def __init__(self, ns, app):
+            self.ns, self.app = ns, app
+
+        def launch(self, callback_function=None, force_launch=False):
+            callback_function(True, None)
+
+        def send_message(self, data, **k):
+            seen.setdefault("sent", []).append(data["type"])
+            if data["type"] == "getInfo":
+                self.receive_message(None, {"type": "getInfoResponse",
+                                            "payload": {"clientID": "c", "deviceID": "dev9"}})
+            elif data["type"] == "addUser":
+                self.receive_message(None, {"type": "addUserResponse"})
+
+    class Cast:
+        def wait(self, timeout=None): pass
+        def register_handler(self, h): seen["ns"] = h.ns
+        def disconnect(self, timeout=None, blocking=True): seen["closed"] = True
+
+    def from_host(host, **k):
+        seen["host"] = host
+        return Cast()
+
+    info = types.SimpleNamespace(friendly_name="Living Room Display", model_name="Google Nest Hub",
+                                 uuid="u1")
+    pc = types.SimpleNamespace(get_chromecast_from_host=from_host,
+                               dial=types.SimpleNamespace(get_device_info=lambda h, timeout=None: info))
+    monkeypatch.setitem(sys.modules, "pychromecast", pc)
+    monkeypatch.setitem(sys.modules, "pychromecast.controllers",
+                        types.SimpleNamespace(BaseController=BaseController))
+    monkeypatch.setattr(sd, "access_token", lambda: "tok")
+    monkeypatch.setattr(hw, "device_auth", lambda *a: "BLOB")
+    assert hw.wake_hub("10.0.100.69", timeout=1) == "dev9"
+    assert seen["host"] == ("10.0.100.69", 8009, "u1", "Google Nest Hub", "Living Room Display")
+    assert seen["sent"] == ["getInfo", "addUser"] and seen["closed"] and seen["ns"] == hw.NAMESPACE
