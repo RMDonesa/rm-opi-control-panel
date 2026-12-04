@@ -192,13 +192,18 @@ def _h(token):
 def _body(match, token, http):
     if match["kind"] != "track":
         return {"context_uri": match["context_uri"]}
-    uris = [match["track_uri"]]
-    if match.get("artist_id"):
-        r = http.get(f"{API}/artists/{match['artist_id']}/top-tracks", headers=_h(token),
-                     params={"market": "from_token"}, timeout=5)
-        if r.status_code == 200:
-            uris += [t["uri"] for t in (r.json() or {}).get("tracks", [])
-                     if t and t.get("uri") and t["uri"] not in uris]
+    # Top-tracks/recommendations are 403 for personal apps: queue more by the artist via search.
+    uris, seen = [match["track_uri"]], {normalize(match["name"])}
+    for offset in ((0, 5, 10, 15) if match.get("subtitle") else ()):  # search pages are 5 long
+        if len(uris) > 10:
+            break
+        r = http.get(f"{API}/search", headers=_h(token), timeout=5, params={
+            "q": f'artist:"{match["subtitle"]}"', "type": "track", "limit": 5, "offset": offset})
+        for t in (r.json() or {}).get("tracks", {}).get("items", []) if r.status_code == 200 else []:
+            key = normalize((t or {}).get("name"))
+            if t and t.get("uri") and key not in seen:  # skips lives/remasters of the same song
+                uris.append(t["uri"])
+                seen.add(key)
     return {"uris": uris}
 
 

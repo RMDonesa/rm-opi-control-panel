@@ -77,6 +77,10 @@ class FakeHTTP:
 
     def get(self, url, **kw):
         if url.endswith("/search"):
+            q = (kw.get("params") or {}).get("q", "")
+            if q.startswith("artist:"):  # queue fill: page of 5 by offset
+                off = kw["params"].get("offset", 0)
+                return Resp({"tracks": {"items": self.top[off:off + 5]}})
             return Resp(self.results)
         if url.endswith("/me/player/devices"):
             return Resp({"devices": self.devices})
@@ -165,10 +169,15 @@ def test_play_no_results(env):
 
 
 def test_track_plays_uris(env):
-    top = [{"uri": "spotify:track:t1"}, {"uri": "spotify:track:t2"}, {"uri": "spotify:track:t3"}]
+    top = [{"uri": "spotify:track:t9", "name": "Halo - Live"},  # same song again: skipped
+           {"uri": "spotify:track:t2", "name": "Crazy in Love"},
+           {"uri": "spotify:track:t3", "name": "Single Ladies"}, None,
+           {"uri": "spotify:track:t4", "name": "Crazy in Love (Remastered)"},  # dup: skipped
+           {"uri": "spotify:track:t5", "name": "Irreplaceable"}]
     h = FakeHTTP(R([T], [A], [P]), [HUB], top)
     sh.play("Halo", sleep=env["sleep_fn"], http=h)
-    assert h.puts[0][1] == {"uris": ["spotify:track:t1", "spotify:track:t2", "spotify:track:t3"]}
+    assert h.puts[0][1] == {"uris": ["spotify:track:t1", "spotify:track:t2",
+                                     "spotify:track:t3", "spotify:track:t5"]}
 
 
 # ---------- final review fixes ----------
