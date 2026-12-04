@@ -30,6 +30,7 @@ services:
       - /home/orangepi/flask/spotify_hub.py:/home/orangepi/flask/spotify_hub.py:ro
       - /home/orangepi/flask/hub_wake.py:/home/orangepi/flask/hub_wake.py:ro
       - /home/orangepi/flask/spotify_desktop.py:/home/orangepi/flask/spotify_desktop.py:ro
+      - /home/orangepi/flask/spotify_controls.py:/home/orangepi/flask/spotify_controls.py:ro
       - /home/orangepi/flask/tuya_power.py:/home/orangepi/flask/tuya_power.py:ro
       - /home/orangepi/flask/generate_daily_codes.py:/home/orangepi/flask/generate_daily_codes.py:ro
       - /home/orangepi/flask/hotspot_sync.py:/home/orangepi/flask/hotspot_sync.py:ro
