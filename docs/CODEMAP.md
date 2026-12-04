@@ -9,7 +9,7 @@ Then, for example, read app.py lines 1947-2010 only. Never read app.py (5.6k lin
 
 ## Where things live
 - **Backend:** `app.py`, one Flask file in numbered sections (`# 7. ... SOLAR ENGINE`). Helper modules: `sems_client.py` (GoodWe SEMS API), `net_monitor.py`.
-- **Frontend:** `templates/index.html`. Each tab is a `<div id="<name>-tab" class="tab">`. Logic is in `static/js/scripts.js` (plus `static/js/powerline.js`, `nav.js` tab motion, `motion.js` tap rings/value ticks/relay flash with `static/css/motion.css`). Styling is Tailwind classes inline, with custom styles in `static/css/custom.css`. Never edit `tailwind.min.css`, `chart.min.js` or `qrcode.min.js`.
+- **Frontend:** `templates/index.html`. Each tab is a `<div id="<name>-tab" class="tab">`. Logic is in `static/js/scripts.js` (plus `static/js/powerline.js`, `nav.js` tab motion, `motion.js` tap rings/value ticks/relay flash with `static/css/motion.css`, `christmas.js` Dec 1 to Jan 6 decorations with `static/css/christmas.css`; test: `node --test tests/christmas.test.js`). Styling is Tailwind classes inline, with custom styles in `static/css/custom.css`. Never edit `tailwind.min.css`, `chart.min.js` or `qrcode.min.js`.
 - **App shell:** `showTab()`, `initHashTabRouter()`, `navigateTabs()`, `setupSwipeTabNavigation()`. Polling loops start in `runDashboardInitialization()`. PWA: `static/sw.js`, `static/manifest.json`.
 - **Cron scripts on the host** (not the web app): `hotspot_sync.py`, `generate_daily_codes.py`, `backup_to_nas.sh`, `py/make_backup.py`.
 - **Runtime data** (gitignored, on the Pi only, never read): `config/`, `tuya/`, `mikrotik/`, `solar/`, `data/`, `logs/`, `timelapse/`.
