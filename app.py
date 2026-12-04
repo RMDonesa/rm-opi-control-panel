@@ -980,7 +980,10 @@ def spotify_play():
         return jsonify({'ok': False, 'error': 'Type a song, artist or playlist first.'}), 400
     result = spotify_hub.play(query)
     logger.info(f"Spotify play by {session.get('user_role')}: ok={result.get('ok')}")
-    return jsonify(result), (200 if result.get('ok') else 502)
+    if not result.get('ok'):
+        logger.info(f"Spotify play failed: {result.get('error')}")
+    # Always 200: Cloudflare/nginx replace 5xx bodies, which hid the real message.
+    return jsonify(result), 200
 
 @app.route('/api/spotify/settings', methods=['GET', 'POST'])
 def spotify_settings():
@@ -1010,25 +1013,17 @@ def spotify_settings():
 def spotify_wake_login():
     if session.get('user_role') != 'admin':
         return jsonify({'status': 'error', 'message': 'Admin only'}), 403
-    url, verifier, state = spotify_desktop.login_url()
-    session['spotify_wake_verifier'], session['spotify_wake_state'] = verifier, state
-    return jsonify({'status': 'success', 'url': url})
+    # Sign-in secret is kept on the Pi, keyed by state (cookie sessions get overwritten by polls).
+    return jsonify({'status': 'success', 'url': spotify_desktop.start_login()})
 
 @app.route('/api/spotify/wake_connect', methods=['POST'])
 def spotify_wake_connect():
     if session.get('user_role') != 'admin':
         return jsonify({'status': 'error', 'message': 'Admin only'}), 403
-    verifier = session.get('spotify_wake_verifier')
-    state = session.get('spotify_wake_state')
-    if not verifier or not state:
-        return jsonify({'status': 'error', 'message': 'Press "Start wake-up sign-in" first.'}), 400
     try:
-        code = spotify_desktop.parse_pasted_url((request.get_json(silent=True) or {}).get('url'), state)
-        spotify_desktop.exchange(code, verifier)
+        spotify_desktop.finish_login((request.get_json(silent=True) or {}).get('url'))
     except spotify_desktop.DesktopAuthError as e:
         return jsonify({'status': 'error', 'message': str(e)}), 400
-    session.pop('spotify_wake_verifier', None)
-    session.pop('spotify_wake_state', None)
     return jsonify({'status': 'success', 'message': 'Hub wake-up connected.'})
 
 @app.route('/spotify/login')
@@ -1036,8 +1031,7 @@ def spotify_login():
     if session.get('user_role') != 'admin':
         return redirect('/')
     try:
-        session['spotify_state'] = _secrets.token_urlsafe(16)
-        return redirect(spotify_hub.authorize_url(session['spotify_state']))
+        return redirect(spotify_hub.start_auth())
     except spotify_hub.NotConnected as e:
         return f"Spotify setup incomplete: {e}", 500
 
@@ -1045,8 +1039,7 @@ def spotify_login():
 def spotify_callback():
     if session.get('user_role') != 'admin':
         return redirect('/')
-    state = session.pop('spotify_state', None)
-    if not state or request.args.get('state') != state or not request.args.get('code'):
+    if not spotify_hub.check_auth_state(request.args.get('state')) or not request.args.get('code'):
         return "Spotify sign-in failed (state mismatch or cancelled). Open Settings and try again.", 400
     try:
         spotify_hub.exchange_code(request.args['code'])
