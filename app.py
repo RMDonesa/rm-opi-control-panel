@@ -58,6 +58,7 @@ MT_ROUTERS = {
 MT_HOST = MT_ROUTERS["home"]
 MT_USER = os.environ.get("MT_USER")
 MT_PASS = os.environ.get("MT_PASS")
+MT_SSH_KEY = os.environ.get("MT_SSH_KEY", "/root/.ssh/hapax2_ed25519")  # router key login; password stays as fallback
 
 # --- GOOGLE OAUTH SECURITY WHITELIST ---
 GOOGLE_CLIENT_ID = "***REMOVED***"
@@ -1294,7 +1295,7 @@ def mikrotik_run_script():
         client = paramiko.SSHClient()
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
-            client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=10)
+            client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=10, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
             command = f'/system script run "{script_name}"'
             _, _, stderr = client.exec_command(command)
             error = stderr.read().decode().strip()
@@ -1326,7 +1327,7 @@ def get_hotspot_user_for_client(client_ip):
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=5)
+        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=5, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         # NOTE: The hotspot host table tracks two address fields per client:
         #   - "address"    : the client's original DHCP-leased IP.
         #   - "to-address" : the address the HotSpot may translate/reassign the
@@ -1437,7 +1438,7 @@ def hotspot_profile():
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=5)
+        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=5, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
 
         device_profiles = {}
         for mac in user_macs:
@@ -1535,7 +1536,7 @@ def mikrotik_command():
         client = paramiko.SSHClient()
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         try:
-            client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=5)
+            client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=5, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
             _, stdout, stderr = client.exec_command(raw_command)
             output = stdout.read().decode().strip()
             error = stderr.read().decode().strip()
@@ -4468,7 +4469,7 @@ def api_generate_vouchers():
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(target_router, username=MT_USER, password=MT_PASS, timeout=12)
+        client.connect(target_router, username=MT_USER, password=MT_PASS, timeout=12, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         batch_script = "\n".join(ssh_commands)
         _, stdout, stderr = client.exec_command(batch_script)
         err = stderr.read().decode().strip()
@@ -4535,7 +4536,7 @@ def get_redtop_mikrotik_active_codes():
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(target_router, username=MT_USER, password=MT_PASS, timeout=10)
+        client.connect(target_router, username=MT_USER, password=MT_PASS, timeout=10, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         # Pull only name attributes terse and without-paging to prevent truncation
         stdin, stdout, stderr = client.exec_command('/ip hotspot user print terse without-paging')
         output = stdout.read().decode('utf-8', errors='ignore')
@@ -5541,7 +5542,7 @@ def api_mikrotik_init_globals():
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=5)
+        client.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=5, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         _, stdout, stderr = client.exec_command(ros_commands)
         err = stderr.read().decode().strip()
         client.close()

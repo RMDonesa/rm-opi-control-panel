@@ -14,6 +14,7 @@ from librouteros import connect
 MT_HOST = "10.0.100.1"
 MT_USER = os.environ.get("MT_USER")
 MT_PASS = os.environ.get("MT_PASS")
+MT_SSH_KEY = os.environ.get("MT_SSH_KEY", "/root/.ssh/hapax2_ed25519")  # router key login; password stays as fallback
 
 # Map router profiles to their canonical consolidated profile
 PROFILE_MAP = {
@@ -68,7 +69,7 @@ def run_ssh_commands(commands):
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=10)
+        client.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=10, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         
         success_count = 0
         for cmd in commands:

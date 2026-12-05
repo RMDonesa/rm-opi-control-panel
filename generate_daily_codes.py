@@ -14,6 +14,7 @@ from datetime import datetime
 HOME_MT_HOST = "10.0.100.1"
 HOME_MT_USER = os.environ.get("MT_USER")
 HOME_MT_PASS = os.environ.get("MT_PASS")
+MT_SSH_KEY = os.environ.get("MT_SSH_KEY", "/root/.ssh/hapax2_ed25519")  # router key login; password stays as fallback
 
 REDTOP_OPI_URL = "http://10.0.0.40:5000/api/receive_daily_codes"
 # Change lines 19-20 to:
@@ -39,7 +40,7 @@ def update_home_mikrotik_via_ssh(guest_code, helper_code):
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        client.connect(HOME_MT_HOST, username=HOME_MT_USER, password=HOME_MT_PASS, timeout=10)
+        client.connect(HOME_MT_HOST, username=HOME_MT_USER, password=HOME_MT_PASS, timeout=10, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         
         # Safe foreach loop: deletes any existing accounts with temp comments first
         ros_script = (
