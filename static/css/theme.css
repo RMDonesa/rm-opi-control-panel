@@ -131,12 +131,14 @@ input, textarea { caret-color: var(--line); }
 /* ---------- Line tabs ---------- */
 .lines {
   max-width: 72rem; margin: 0 auto;
-  display: flex; gap: 4px; overflow-x: auto; padding: 0 12px;
+  display: flex; gap: 2px; overflow-x: auto; padding: 0 14px;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
 }
 .lines::-webkit-scrollbar { display: none; }
 .line-group { display: flex; align-items: stretch; flex: none; }
-.line-group + .line-group { margin-left: 14px; }
+.line-group + .line-group { margin-left: 10px; }
 .line-group:not(:has(> .tab-link:not([style*="none"]):not(.hidden))) { display: none; }
 #control-panel .tab-link {
   --c: var(--line-home);
@@ -160,6 +162,7 @@ input, textarea { caret-color: var(--line); }
 /* ---------- Tab pages: flat panels, one elevation rule ---------- */
 .tab:not(#cctv-tab) {
   margin: 16px auto 0 !important;
+  scroll-margin-top: 112px;
   padding: 16px !important;
   background: var(--panel) !important;
   border: 1px solid var(--rule) !important;
@@ -209,7 +212,10 @@ input, textarea { caret-color: var(--line); }
 #relay-control-tab .grid button:hover { border-color: var(--ink-3); color: var(--ink) !important; }
 #relay-control-tab .grid button:active { transform: translateY(1px); }
 
-/* Edge arrows keep their original glass look (index.html) on every screen size */
+/* Hide floating edge arrows on small screens where swipe + tab bar suffice */
+@media (max-width: 767px) {
+  .edge-nav-btn { display: none !important; }
+}
 
 /* System footer */
 #opi-compact-footer { max-width: 72rem; margin: 24px auto 0; background: none; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 12px; justify-content: flex-start; padding: 10px 16px; gap: 4px 18px; }
