@@ -1,20 +1,16 @@
 # Session Handoff
-- **Date:** 2026-12-04
-- **Current branch:** main (feat/spotify-voice-auto-on fast-forwarded into main at 2e2415f, pushed; Pi pulled and restarted)
-- **Last AI used:** Claude Code (desktop app), Opus 5.5
+- **Date:** 2026-12-06
+- **Current branch:** `feat/perf-and-ui-polish` (14 commits ahead of `main`; NOT merged, NOT pushed, NOT deployed)
+- **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Speaker auto-on for "Hey Google, play …": `spotify_idle.py` now polls `/me/player` every 10 s (was 60 s, and it now polls even when disarmed). When playback STARTS (not-playing → playing) on the device whose name matches Settings `hub_name` (case-insensitive), it calls `tuya_on` for the speaker plug.
-  - Only the start counts, so a plug switched off by hand while music plays stays off. `arm()` keeps the `playing` flag, so dashboard polling isn't mistaken for a new start. A 204 (nothing active) counts as "not playing", and errors don't reset it. Pausing and then playing again re-triggers.
-  - Idle auto-off is unchanged (state now also stores `playing`).
-  - 40 Spotify tests pass (`python3 -m pytest -q tests/test_spotify_idle.py tests/test_spotify_hub.py tests/test_spotify_controls.py`), including 4 new auto-on tests.
-  - Deploy: container restarted, Up, HTTP 200 on `/`, no errors in the logs.
-- **Files modified:** spotify_idle.py, tests/test_spotify_idle.py, app.py (comment only), docs/CODEMAP.md.
+  - **Performance (A1–A8):** Gated all JS polling loops on active tab + `document.hidden`, removed duplicate/unconditional intervals and 200 lines of shadowed `fetchPrinterStatus`/`savePrinterRule` code, added thread-safe short TTL caches in `app.py` for slow MikroTik/NAS/Tuya GET routes (DITO 20s, PLDT ICMP 10s, hotspot profile 20s, NAS status/health/disks, inv_fan_state, mikrotik_info, rclone_status 15s + `tail -n 200`), enabled stale-while-revalidate `/static/*` caching in `sw.js` (auth/APIs stay network-only), lazy-loaded `hls.min.js`/`chart.min.js`/`qrcode.min.js` + stopped idle CCTV pre-warm, and added stdlib `gzip` compression in Flask `after_request`.
+  - **Look & Usability (B1–B8):** Reordered Member Home for 375px phones (Solar → Internet → Quick Controls → Music; emergency stop banner hidden unless `emergency_running: true`), fixed Solar status badge color/size + error/retry states, added explicit Relay `ON`/`OFF` pills + active button highlight + 44px targets + collapsible `Vacant` channels, fixed desktop sticky topbar overlap + tab-bar overflow fade, added `Up`/`Down` ISP labels + collapsible Network details + humanized profile label, upgraded Solar series toggle chips + 12px labels + responsive mobile charts, fixed `#sp-play` WCAG contrast (5.7:1) + Quick Connect placeholder + setup button, and added Light theme tokens + topbar toggle (Dark default) + calmer snow (`0.24` opacity).
+  - **Verified:** `playwright-cli` at 375px & 1440px (idle Home requests **170 → 27 req/min** / 0 when hidden; cold DCL **1,083 → 149 ms**; warm load **321 → 233 ms**; 0 page errors), `python3 -m pytest -q tests/` (55 passed), `node --test tests/christmas.test.js` (3 passed), `node --check` on modified JS, `py_compile` on `app.py`.
+- **Files modified:** `app.py`, `templates/index.html`, `static/sw.js`, `static/js/scripts.js`, `static/js/powerline.js`, `static/js/cctv-player.js`, `static/css/theme.css`, `static/css/home.css`, `static/css/nav.css`, `static/css/christmas.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`.
 - **Not verified / risks:**
-  - Not yet tested on the real Hub. It needs Spotify set as the default music service in the Google Home app, and `hub_name` must equal the Spotify device name. A voice request served by YouTube Music is invisible to this.
-  - If music is already playing on the Hub after a container restart, the plug is switched on once.
-  - Spotify is now polled every 10 s around the clock (within rate limits).
-  - Older open items: real idle switch-off not seen; voice search on the iPhone home-screen app untested.
-- **Current bug / blocker:** none known.
-- **Exact next step:** With the plug off, say "Hey Google, play <song>" to the Hub. Confirm the plug turns on and `docker logs rm_opi_dashboard | grep "started on the Hub"` shows it.
-- **Suggested model for next step:** Sonnet 5.5 (verification / small tweaks).
-- **Note:** `.claude/launch.json` has uncommitted local preview configs (scratchpad paths) and was intentionally not committed.
+  - Not yet tested against real Orange Pi hardware (`app.py` has no dry-run mode; UI was measured against a read-only local mock server).
+  - Verify on the live Pi after deploy: `/api/glance` TTL caches (DITO/PLDT), `/api/hotspot/profile` cache invalidation on profile switch, lazy-loaded `hls.min.js` on CCTV tab, `chart.min.js` on Solar/Power/JWatt, `qrcode.min.js` on Wi-Fi Codes, Relay active button highlighting, and emergency alarm banner showing when active.
+  - Note: `.claude/launch.json` and `.playwright-cli/` remain uncommitted locally (intentional).
+- **Current bug / blocker:** None known.
+- **Exact next step:** Review `git log main..feat/perf-and-ui-polish`, merge `feat/perf-and-ui-polish` into `main`, push, and deploy to the Pi (`docker restart rm_opi_dashboard` — no new `.py` files or pip deps added).
+- **Suggested model for next step:** Sonnet 5.5 (deploy + live verification on Pi).
