@@ -558,22 +558,49 @@ function loadDevices() {
 
     function updateRelayIndicators() {
         if (!isTabVisible('relay-control-tab') && !isTabVisible('fan-settings')) return;
-        fetch('/relay_status').then(r => r.json()).then(data => {
-            if (data.success && data.relays) {
-                for (const [relay, state] of Object.entries(data.relays)) {
-                    const id = parseInt(relay.match(/\d+/)[0]);
-                    const el = document.getElementById(`relay-status-${id}`);
-                    if (el) {
-                        el.className = `w-3 h-3 rounded-full mx-auto mb-2 ${state === 'ON' ? 'bg-green-500' : 'bg-red-500'}`;
-                    }
-                    if (id === 7) { // Fan LED sync (Relay 7)
-                        const fanLed = document.getElementById('fan-led');
-                        if (fanLed) fanLed.className = `w-3 h-3 rounded-full ${state === 'ON' ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-500'}`;
-                    }
+        const syncEl = document.getElementById('relay-sync-status');
+        fetch('/relay_status').then(r => {
+            if (!r.ok) throw new Error('Relay status HTTP ' + r.status);
+            return r.json();
+        }).then(data => {
+            const relays = (data && data.relays) ? data.relays : (data && typeof data === 'object' ? data : null);
+            if (!relays) return;
+            for (const [relay, state] of Object.entries(relays)) {
+                const m = relay.match(/\d+/);
+                if (!m) continue;
+                const id = parseInt(m[0], 10);
+                const isOn = state === 'ON';
+                const el = document.getElementById(`relay-status-${id}`);
+                if (el) {
+                    el.className = `w-3 h-3 rounded-full mx-auto mb-2 ${isOn ? 'bg-green-500' : 'bg-red-500'}`;
+                }
+                const txt = document.getElementById(`relay-state-text-${id}`);
+                if (txt) {
+                    txt.textContent = isOn ? 'ON' : 'OFF';
+                    txt.classList.toggle('is-on', isOn);
+                }
+                const row = document.getElementById(`relay-row-${id}`);
+                if (row) {
+                    const onBtn = row.querySelector('[data-relay-btn="on"]');
+                    const offBtn = row.querySelector('[data-relay-btn="off"]');
+                    if (onBtn) { onBtn.classList.toggle('is-active', isOn); onBtn.setAttribute('aria-pressed', String(isOn)); }
+                    if (offBtn) { offBtn.classList.toggle('is-active', !isOn); offBtn.setAttribute('aria-pressed', String(!isOn)); }
+                }
+                if (id === 7) { // Fan LED sync (Relay 7)
+                    const fanLed = document.getElementById('fan-led');
+                    if (fanLed) fanLed.className = `w-3 h-3 rounded-full ${isOn ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-500'}`;
                 }
             }
-        })
-        .catch(() => {});
+            if (syncEl) {
+                syncEl.textContent = 'Live';
+                syncEl.className = 'status-pill text-green-400';
+            }
+        }).catch(() => {
+            if (syncEl) {
+                syncEl.textContent = 'Relay status unavailable';
+                syncEl.className = 'status-pill text-red-400';
+            }
+        });
     }
 
 
@@ -3817,19 +3844,32 @@ function initRelayGrid() {
     const container = document.querySelector('#relay-control-tab .grid');
     if (!container) return;
     const relayNames = ["Vacant 1", "Vacant 2 - NO Wire", "Vacant 3", "Coin Pin", "LifePo4 Charger", "Vacant 6", "Max Fan", "Vacant 8"];
-    let html = '';
-    for(let i=1; i<=8; i++) {
-        html += `
-        <div class="text-center bg-gray-700 p-4 rounded-lg shadow-md">
-            <p class="mb-2 text-white font-medium">${relayNames[i-1]}</p>
-            <div id="relay-status-${i}" class="w-3 h-3 rounded-full mx-auto mb-2 bg-red-500"></div>
+    const renderRow = (i) => `
+        <div id="relay-row-${i}" class="relay-row text-center bg-gray-700 p-4 rounded-lg shadow-md">
+            <p class="mb-2 text-white font-medium">${relayNames[i-1]} <span id="relay-state-text-${i}" class="relay-pill">…</span></p>
+            <div id="relay-status-${i}" class="w-3 h-3 rounded-full mx-auto mb-2 bg-red-500" aria-hidden="true"></div>
             <div class="flex gap-2 justify-center">
-            <button onclick="toggleRelay(${i}, true)" class="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded text-sm">ON</button>
-            <button onclick="toggleRelay(${i}, false)" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-sm">OFF</button>
+            <button type="button" data-relay-btn="on" aria-pressed="false" onclick="toggleRelay(${i}, true)" class="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded text-sm">ON</button>
+            <button type="button" data-relay-btn="off" aria-pressed="false" onclick="toggleRelay(${i}, false)" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-sm">OFF</button>
             </div>
         </div>`;
+
+    let activeHtml = '';
+    let vacantHtml = '';
+    let vacantCount = 0;
+    for (let i = 1; i <= 8; i++) {
+        if (/^vacant/i.test(relayNames[i - 1])) {
+            vacantHtml += renderRow(i);
+            vacantCount++;
+        } else {
+            activeHtml += renderRow(i);
+        }
     }
-    container.innerHTML = html;
+    container.innerHTML = activeHtml + (vacantCount ? `
+        <details class="relay-vacant">
+            <summary>Vacant channels (${vacantCount})</summary>
+            <div class="relay-vacant__list">${vacantHtml}</div>
+        </details>` : '');
 }
 
   

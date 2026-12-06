@@ -393,7 +393,10 @@
 
 <!-- 5. MANUAL RELAY TAB -->
     <div id="relay-control-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
-      <h2 class="text-lg font-semibold text-teal-300 mb-4">Manual Relay Control</h2>
+      <div class="home__head">
+        <h2 class="text-lg font-semibold text-teal-300"><span class="chip" data-line="power">Power</span> Manual Relay Control</h2>
+        <span id="relay-sync-status" class="status-pill">Checking relays…</span>
+      </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <!-- Empty container for JavaScript to populate safely -->
       </div>

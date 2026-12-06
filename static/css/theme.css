@@ -196,21 +196,46 @@ input, textarea { caret-color: var(--line); }
 .tab input[type="checkbox"], .tab input[type="range"] { accent-color: var(--line); }
 
 /* Relays (markup comes from initRelayGrid; styled here so relay JS stays untouched) */
+#relay-control-tab { max-width: 44rem; }
 #relay-control-tab .grid { gap: 0 !important; grid-template-columns: 1fr !important; border-top: 1px solid var(--rule); }
-#relay-control-tab .grid > div {
+#relay-control-tab .relay-row {
   display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 12px;
   background: none !important; border-bottom: 1px solid var(--rule); border-radius: 0 !important;
-  padding: 10px 2px !important; text-align: left !important;
+  padding: 12px 4px !important; text-align: left !important; transition: background-color .15s;
 }
-#relay-control-tab .grid > div > p { grid-column: 2; grid-row: 1; margin: 0 !important; font-weight: 600; }
-#relay-control-tab .grid > div > [id^="relay-status-"] { grid-column: 1; grid-row: 1; margin: 0 !important; width: 10px; height: 10px; }
-#relay-control-tab .grid > div > .flex { grid-column: 3; grid-row: 1; }
+#relay-control-tab .relay-row:hover { background: color-mix(in oklab, var(--panel-2) 55%, transparent) !important; }
+#relay-control-tab .relay-row > p {
+  grid-column: 2; grid-row: 1; margin: 0 !important; font-weight: 600;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#relay-control-tab .relay-row > [id^="relay-status-"] { grid-column: 1; grid-row: 1; margin: 0 !important; width: 10px; height: 10px; }
+#relay-control-tab .relay-row > .flex { grid-column: 3; grid-row: 1; }
+#relay-control-tab .relay-pill {
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 4px;
+  background: var(--ground); border: 1px solid var(--rule); color: var(--ink-3);
+}
+#relay-control-tab .relay-pill.is-on {
+  color: var(--ok); border-color: color-mix(in oklab, var(--ok) 45%, transparent);
+  background: color-mix(in oklab, var(--ok) 12%, var(--ground));
+}
 #relay-control-tab .grid button {
-  min-width: 56px; min-height: 40px; padding: 0 12px !important; border-radius: var(--r-sm) !important;
-  background: var(--panel-2) !important; border: 1px solid var(--rule-strong); color: var(--ink-2) !important; font-weight: 700;
+  min-width: 60px; min-height: 44px; padding: 0 14px !important; border-radius: var(--r-sm) !important;
+  background: var(--panel-2) !important; border: 1px solid var(--rule-strong); color: var(--ink-3) !important; font-weight: 700;
 }
 #relay-control-tab .grid button:hover { border-color: var(--ink-3); color: var(--ink) !important; }
 #relay-control-tab .grid button:active { transform: translateY(1px); }
+#relay-control-tab .grid button[data-relay-btn="on"].is-active {
+  background: color-mix(in oklab, var(--ok) 22%, var(--panel-2)) !important;
+  border-color: var(--ok); color: var(--ink) !important;
+}
+#relay-control-tab .grid button[data-relay-btn="off"].is-active {
+  background: var(--ground) !important; border-color: var(--ink-3); color: var(--ink) !important;
+}
+#relay-control-tab .relay-vacant { margin-top: 14px; }
+#relay-control-tab .relay-vacant > summary {
+  padding: 10px 4px; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer;
+}
+#relay-control-tab .relay-vacant__list { border-top: 1px solid var(--rule); opacity: .78; }
 
 /* Hide floating edge arrows on small screens where swipe + tab bar suffice */
 @media (max-width: 767px) {
