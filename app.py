@@ -131,6 +131,33 @@ def add_cors_headers(response):
     return response
 
 
+# Short in-memory TTL cache for slow external GET routes (MikroTik, NAS, Tuya).
+# Never cache mutating POSTs; invalidate affected keys on POST.
+_TTL_CACHE = {}
+_TTL_CACHE_LOCK = threading.Lock()
+
+
+def _cache_get(key):
+    now = time.monotonic()
+    with _TTL_CACHE_LOCK:
+        entry = _TTL_CACHE.get(key)
+        if entry and entry[0] > now:
+            return entry[1]
+    return None
+
+
+def _cache_set(key, value, ttl_seconds):
+    with _TTL_CACHE_LOCK:
+        _TTL_CACHE[key] = (time.monotonic() + ttl_seconds, value)
+    return value
+
+
+def _cache_invalidate(*keys):
+    with _TTL_CACHE_LOCK:
+        for k in keys:
+            _TTL_CACHE.pop(k, None)
+
+
 # Enforce explicit header fixing loops to catch upstream proxy configurations
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
@@ -845,6 +872,9 @@ def save_inv_fan_settings_route():
 
 @app.route('/api/inv_fan_state', methods=['GET'])
 def get_inv_fan_state():
+    cached = _cache_get('inv_fan_state')
+    if cached is not None:
+        return jsonify(cached)
     actual_on = inv_fan_is_on
     try:
         cfg = load_inv_fan_settings()
@@ -864,11 +894,12 @@ def get_inv_fan_state():
                     actual_on = bool(dps[dp_str])
     except Exception:
         pass
-    return jsonify({
+    payload = {
         "status": "success",
         "is_on": actual_on,
         "inv_temp": solar_live_data.get("inv_temp", "--")
-    })
+    }
+    return jsonify(_cache_set('inv_fan_state', payload, 10))
 
 @app.route('/battery_settings', methods=['GET'])
 def get_all_battery_settings():
@@ -1112,6 +1143,9 @@ def nas_control():
 
 @app.route('/nas/health', methods=['GET'])
 def nas_health_check():
+    cached = _cache_get('nas_health')
+    if cached is not None:
+        return jsonify(cached)
     nas_ip = "10.0.100.5"
     services = {
         "Unraid GUI":    (nas_ip, 880),
@@ -1131,15 +1165,22 @@ def nas_health_check():
             results[name] = "offline"
         finally:
             sock.close()
-    return jsonify({"status": "success", "data": results})
+    return jsonify(_cache_set('nas_health', {"status": "success", "data": results}, 15))
 
 @app.route('/nas_status')
 def nas_status():
+    cached = _cache_get('nas_status')
+    if cached is not None:
+        return jsonify(cached), 200
     response = os.system("ping -c 1 -W 1 10.0.100.5 > /dev/null 2>&1")
-    return jsonify({"status": "online" if response == 0 else "offline"}), 200
+    payload = _cache_set('nas_status', {"status": "online" if response == 0 else "offline"}, 10)
+    return jsonify(payload), 200
 
 @app.route('/nas/disk_status', methods=['GET'])
 def nas_disk_status():
+    cached = _cache_get('nas_disk_status')
+    if cached is not None:
+        return jsonify(cached)
     status = {"1": "unknown", "2": "unknown"}
     # Single SSH command queries both drives simultaneously
     cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=3", "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", "hdparm -C /dev/sdb /dev/sdc"]
@@ -1164,7 +1205,7 @@ def nas_disk_status():
                 status["2"] = "standby"
     except Exception as e:
         logger.error(f"[NAS DISK] SSH status check error: {e}")
-    return jsonify({"status": "success", "data": status})
+    return jsonify(_cache_set('nas_disk_status', {"status": "success", "data": status}, 30))
 
 @app.route('/nas/wake_disk', methods=['POST'])
 def nas_wake_disk():
@@ -1435,6 +1476,14 @@ def hotspot_profile():
             'message': 'Profile switching is disabled while PLDT is active.'
         }), 403
 
+    cache_key = f'hotspot_profile:{user_email}'
+    if request.method == 'GET':
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            return jsonify(cached)
+    else:
+        _cache_invalidate(cache_key)
+
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
@@ -1487,7 +1536,7 @@ def hotspot_profile():
                 device_profiles = updated_profiles
                 current_profile = device_profiles.get(first_mac, list(device_profiles.values())[0])
 
-        return jsonify({
+        payload = {
             'status': 'success',
             'profile': current_profile,
             'stable': current_profile in HOTSPOT_STABLE_PROFILES,
@@ -1495,7 +1544,8 @@ def hotspot_profile():
             'email': user_email,
             'enabled': not pldt_online,
             'pldt_active': pldt_online
-        })
+        }
+        return jsonify(_cache_set(cache_key, payload, 20))
     except Exception as e:
         logger.error(f'[HOTSPOT] MikroTik operation error: {e}')
         return jsonify({'status': 'error', 'message': f'MikroTik error: {str(e)}'}), 502
@@ -1505,17 +1555,22 @@ def hotspot_profile():
 @app.route("/mikrotik_info", methods=["GET"])
 def mikrotik_info():
     target = request.args.get("target", "home")
+    cache_key = f"mikrotik_info:{target}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached)
     api = None
     try:
         api = get_api(target)
         res = list(api("/system/resource/print"))[0]
         users = list(api("/user/active/print")) 
-        return jsonify({
+        payload = {
             "uptime": res.get("uptime", "N/A"),
             "cpu_load": res.get("cpu-load", "0"),
             "free_memory": res.get("free-memory", "0"),
             "users": len(users)
-        })
+        }
+        return jsonify(_cache_set(cache_key, payload, 10))
     except Exception as e: 
         return jsonify({"uptime": "Error", "cpu_load": "0", "free_memory": "0", "users": "0", "error": str(e)})
     finally:
@@ -1599,7 +1654,7 @@ def check_sync_log(service_name, remote_path):
             status["is_running"] = True
             status["status_text"] = "Syncing..."
             status["status_color"] = "text-blue-400 animate-pulse"
-        cmd = f"stat -c '%y' '{remote_path}' && echo '---SPLIT---' && tail -n 20000 '{remote_path}'"
+        cmd = f"stat -c '%y' '{remote_path}' && echo '---SPLIT---' && tail -n 200 '{remote_path}'"
         result = subprocess.run(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", cmd], capture_output=True, text=True, timeout=5)
         if result.returncode == 0:
             parts = result.stdout.split('---SPLIT---')
@@ -1616,9 +1671,12 @@ def check_sync_log(service_name, remote_path):
 
 @app.route('/rclone_status')
 def get_rclone_status():
+    cached = _cache_get('rclone_status')
+    if cached is not None:
+        return jsonify(cached)
     results = []
     for name, path in REMOTE_LOG_PATHS.items(): results.append(check_sync_log(name, path))
-    return jsonify({"status": "success", "data": results})
+    return jsonify(_cache_set('rclone_status', {"status": "success", "data": results}, 15))
     
 # --- MIKROTIK USER SCRIPT INTERFACES ---
 @app.route('/unraid/scripts', methods=['GET'])
@@ -3138,12 +3196,16 @@ def handle_dito_settings():
             "start_hour": int(data.get("start_hour", 0))
         }
         if save_dito_settings(cfg):
+            _cache_invalidate('dito_telemetry')
             return jsonify({"status": "success", "message": "DITO budget updated."})
         return jsonify({"status": "error", "message": "Failed to save settings."}), 500
     return jsonify(load_dito_settings())
 
 @app.route('/api/dito/telemetry', methods=['GET'])
 def get_dito_telemetry():
+    cached = _cache_get('dito_telemetry')
+    if cached is not None:
+        return jsonify(cached)
     cfg = load_dito_settings()
     now = datetime.now()
     
@@ -3192,7 +3254,7 @@ def get_dito_telemetry():
             return f"{mb / 1024:.2f} GB"
         return f"{mb:.1f} MB"
 
-    return jsonify({
+    payload = {
         "status": "success",
         "data_left": format_size(data_left_mb),
         "data_left_mb": round(data_left_mb, 1),
@@ -3200,7 +3262,8 @@ def get_dito_telemetry():
         "today_usage_mb": round(today_used_mb, 1),
         "total_consumed_mb": round(total_used_since_budget_mb, 1),
         "allocation_formatted": format_size(alloc_mb)
-    })
+    }
+    return jsonify(_cache_set('dito_telemetry', payload, 20))
 
 def dito_reminder_thread():
     global dito_session_baseline_bytes, dito_last_hw_bytes
@@ -3267,6 +3330,9 @@ def dito_reminder_thread():
 
 @app.route('/api/pldt_icmp', methods=['GET'])
 def get_pldt_icmp():
+    cached = _cache_get('pldt_icmp')
+    if cached is not None:
+        return jsonify(cached)
     api = None
     try:
         api = get_api("home")
@@ -3313,14 +3379,15 @@ def get_pldt_icmp():
             except ValueError:
                 loss_str = "0%"
 
-            return jsonify({
+            payload = {
                 "status": "success",
                 "netwatch_status": p.get("status", "unknown"),
                 "rtt_avg": clean_ros_time(p.get("rtt-avg")),
                 "rtt_jitter": clean_ros_time(p.get("rtt-jitter")),
                 "loss_percent": loss_str,
                 "since": str(p.get("since", "N/A"))
-            })
+            }
+            return jsonify(_cache_set('pldt_icmp', payload, 10))
         return jsonify({"status": "error", "message": "PLDT probe not found"}), 404
     except Exception as e:
         logger.error(f"[NETWATCH ICMP] API read error: {e}")
