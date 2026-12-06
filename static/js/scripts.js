@@ -572,7 +572,8 @@ function loadDevices() {
                     }
                 }
             }
-        });
+        })
+        .catch(() => {});
     }
 
 
@@ -656,7 +657,8 @@ function loadDevices() {
                     memWolBtn.innerHTML = '<span class="text-3xl mb-1">⚡</span><span class="tracking-wide">POWER ON NAS (WoL)</span>';
                 }
             }
-        });
+        })
+        .catch(() => {});
     }
 
     function toggleSafetyMode() {
@@ -727,7 +729,8 @@ function loadDevices() {
 
                 }
             }
-        });
+        })
+        .catch(() => {});
     }
     
     function toggleWorkMode() {
@@ -1863,7 +1866,8 @@ function initDashboardUI() {
         if (defaultTab !== cachedDefault) {
             showTab(defaultTab);
         }
-    });
+    })
+    .catch(() => {});
 }
 
 function runDashboardInitialization() {
@@ -1872,8 +1876,6 @@ function runDashboardInitialization() {
     initDashboardUI();
     syncEnrollmentStateFromRouter();
 
-    updateSolarDashboard(); 
-    
     fetch('/jw/settings', { method: 'GET' })
         .then(r => r.json())
         .then(data => {
@@ -1905,18 +1907,6 @@ function runDashboardInitialization() {
         loadNetworkSettings();
         loadAlertSettings();
         loadDitoSettings();
-
-        fetch('/jw/settings', { method: 'GET' })
-        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-        .then(data => {
-            document.getElementById('jw-mode-toggle').value = data.mode;
-            document.getElementById('jw-time-input').value = data.timer_sec;
-            document.getElementById('jw-volt-input').value = data.target_v;
-            const socInput = document.getElementById('jw-soc-input');
-            if (socInput) socInput.value = data.target_soc !== undefined ? data.target_soc : 85;
-            switchJwUi();
-        })
-        .catch(() => console.log("BMS parameters locked to member accounts."));
     }
 
     // --- UNIVERSAL BACKGROUND TELEMETRY ---
@@ -4991,141 +4981,6 @@ function initPrinterTelemetry() {
   }
 }
 
-async function fetchPrinterStatus() {
-  try {
-    const res = await fetch('/api/printers/status');
-    const data = await res.json();
-    if (data.status !== 'success') return;
-
-    // Master Toggle
-    const masterToggle = document.getElementById('master-printer-monitor-toggle');
-    if (masterToggle) masterToggle.checked = data.monitoring_enabled;
-
-    // Dynamically sync Tuya device options whenever new devices are detected
-    if (data.tuya_devices && data.tuya_devices.length > 0) {
-      ['snapmaker-u1', 'elegoo-cc2'].forEach(pId => {
-        const select = document.getElementById(`rule-tuya-${pId}`);
-        if (select) {
-          const pKey = pId.replace('-', '_');
-          const savedRule = data.shutdown_rules ? data.shutdown_rules[pKey] : null;
-          const targetVal = select.value || (savedRule ? (savedRule.tuya_device_id || savedRule.device_id) : '');
-
-          select.innerHTML = '<option value="">-- Choose Mapped Switch --</option>';
-          data.tuya_devices.forEach(dev => {
-            const opt = document.createElement('option');
-            opt.value = dev.id;
-            opt.textContent = `${dev.name} (${dev.id.substring(0, 8)}...)`;
-            select.appendChild(opt);
-          });
-
-          if (targetVal) {
-            select.value = targetVal;
-            if (!select.value && targetVal.includes('_')) {
-              select.value = targetVal.split('_')[0];
-            }
-          }
-        }
-      });
-    }
-
-    // Update Printers
-    const pKeys = {
-      'snapmaker-u1': 'snapmaker_u1',
-      'elegoo-cc2': 'elegoo_cc2'
-    };
-
-    Object.entries(pKeys).forEach(([domId, pKey]) => {
-      const p = data.printers[pKey];
-      const card = document.getElementById(`card-${domId}`);
-      const badge = document.getElementById(`badge-${domId}`);
-      const stateEl = document.getElementById(`state-${domId}`);
-      const tempExt = document.getElementById(`temp-ext-${domId}`);
-      const tempBed = document.getElementById(`temp-bed-${domId}`);
-      const progVal = document.getElementById(`prog-val-${domId}`);
-      const progBar = document.getElementById(`prog-bar-${domId}`);
-
-      if (!p || !p.online) {
-        if (card) {
-          card.classList.add('opacity-40', 'grayscale');
-        }
-        if (badge) {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-900/60 text-red-300 border border-red-700/50';
-          badge.textContent = 'Offline';
-        }
-        if (stateEl) stateEl.textContent = 'OFFLINE';
-      } else {
-        if (card) {
-          card.classList.remove('opacity-40', 'grayscale');
-        }
-        if (badge) {
-          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50';
-          badge.textContent = 'Running';
-        }
-        if (stateEl) stateEl.textContent = p.state || 'STANDBY';
-        if (tempExt) tempExt.textContent = `${p.extruder_temp.toFixed(1)}°C`;
-        if (tempBed) tempBed.textContent = `${p.bed_temp.toFixed(1)}°C`;
-        
-        // Update 4 toolheads on U1 if present
-        if (pKey === 'snapmaker_u1' && p.toolheads) {
-          const mapping = {
-            't0': ['T0', 'extruder', 'extruder0', '0'],
-            't1': ['T1', 'extruder1', '1'],
-            't2': ['T2', 'extruder2', '2'],
-            't3': ['T3', 'extruder3', '3']
-          };
-          Object.entries(mapping).forEach(([domKey, aliases]) => {
-            const thEl = document.getElementById(`temp-${domKey}-snapmaker-u1`);
-            if (thEl) {
-              let val = null;
-              for (const k of aliases) {
-                if (p.toolheads[k] !== undefined) {
-                  const item = p.toolheads[k];
-                  val = typeof item === 'object' && item !== null ? (item.temp ?? item.temperature) : item;
-                  if (val !== null && val !== undefined) break;
-                }
-              }
-              thEl.textContent = (val !== null && val !== undefined && !isNaN(val)) ? `${parseFloat(val).toFixed(1)}°C` : '--°C';
-            }
-          });
-        }
-        if (progVal) progVal.textContent = `${p.progress || 0}%`;
-        if (progBar) progBar.style.width = `${p.progress || 0}%`;
-      }
-
-      // Sync Rule Inputs
-      const rule = data.shutdown_rules[pKey];
-      if (rule) {
-        const enCheck = document.getElementById(`rule-enable-${domId}`) || document.getElementById(`rule-en-${domId}`);
-        const tempInp = document.getElementById(`rule-temp-${domId}`);
-        const delayInp = document.getElementById(`rule-delay-${domId}`);
-        const tuyaSel = document.getElementById(`rule-tuya-${domId}`);
-
-        if (enCheck && document.activeElement !== enCheck) {
-          enCheck.checked = Boolean(rule.enabled);
-        }
-        if (tempInp && document.activeElement !== tempInp && (rule.temp_threshold !== undefined)) {
-          tempInp.value = rule.temp_threshold;
-        }
-        if (delayInp && document.activeElement !== delayInp) {
-          delayInp.value = rule.offset_minutes !== undefined ? rule.offset_minutes : (rule.delay_minutes ?? 5);
-        }
-        if (tuyaSel && document.activeElement !== tuyaSel) {
-          const targetId = rule.tuya_device_id || rule.device_id || '';
-          if (targetId) {
-            tuyaSel.value = targetId;
-            // Fallback match if device ID contains a sub-socket suffix
-            if (!tuyaSel.value && targetId.includes('_')) {
-              tuyaSel.value = targetId.split('_')[0];
-            }
-          }
-        }
-      }
-    });
-  } catch (err) {
-    console.error('[PrinterTelemetry] Fetch error:', err);
-  }
-}
-
 async function togglePrinterMonitoring() {
   const masterToggle = document.getElementById('master-printer-monitor-toggle');
   try {
@@ -5205,61 +5060,6 @@ async function powerOnPrinter(printerKey) {
             btn.textContent = "⚡ Turn On";
         }
         console.error("Power-on error:", err);
-    });
-}
-
-function savePrinterRule(printerKey) {
-    const pId = printerKey.replace('_', '-');
-    const btn = document.getElementById(`btn-save-${pId}`);
-    const originalText = btn ? btn.innerHTML : '';
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span>⏳ Saving...</span>';
-    }
-
-    const enabled = document.getElementById(`rule-enable-${pId}`)?.checked || false;
-    const device_id = document.getElementById(`rule-tuya-${pId}`)?.value || '';
-    const temp_threshold = parseFloat(document.getElementById(`rule-temp-${pId}`)?.value || '50');
-    const delay_minutes = parseInt(document.getElementById(`rule-delay-${pId}`)?.value || '5', 10);
-
-    fetch('/api/printers/rules', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            printer_key: printerKey,
-            rule: { enabled, device_id, temp_threshold, delay_minutes }
-        })
-    })
-    .then(r => r.json())
-    .then(res => {
-        if (btn) {
-            if (res.success) {
-                btn.classList.remove('bg-emerald-700', 'hover:bg-emerald-600');
-                btn.classList.add('bg-teal-600');
-                btn.innerHTML = '<span>✅ Saved!</span>';
-                setTimeout(() => {
-                    btn.classList.remove('bg-teal-600');
-                    btn.classList.add('bg-emerald-700', 'hover:bg-emerald-600');
-                    btn.innerHTML = originalText;
-                    btn.disabled = false;
-                }, 2000);
-            } else {
-                btn.classList.add('bg-red-700');
-                btn.innerHTML = '<span>❌ Failed</span>';
-                setTimeout(() => {
-                    btn.classList.remove('bg-red-700');
-                    btn.innerHTML = originalText;
-                    btn.disabled = false;
-                }, 2000);
-            }
-        }
-    })
-    .catch(err => {
-        console.error("Save printer rule error:", err);
-        if (btn) {
-            btn.innerHTML = '<span>❌ Error</span>';
-            setTimeout(() => { btn.innerHTML = originalText; btn.disabled = false; }, 2000);
-        }
     });
 }
 
