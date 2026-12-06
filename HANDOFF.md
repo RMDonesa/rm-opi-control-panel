@@ -1,16 +1,18 @@
 # Session Handoff
 - **Date:** 2026-12-06
-- **Current branch:** `feat/perf-and-ui-polish` (14 commits ahead of `main`; NOT merged, NOT pushed, NOT deployed)
-- **Last AI used:** Antigravity (Gemini 4 Neon)
+- **Current branch:** `chore/handoff-deployed` (from `main`, which equals `origin/main` at `8ed911f`; handoff doc only)
+- **Last AI used:** Antigravity (Claude Sonnet 5.5)
 - **Completed & verified:**
-  - **Performance (A1–A8):** Gated all JS polling loops on active tab + `document.hidden`, removed duplicate/unconditional intervals and 200 lines of shadowed `fetchPrinterStatus`/`savePrinterRule` code, added thread-safe short TTL caches in `app.py` for slow MikroTik/NAS/Tuya GET routes (DITO 20s, PLDT ICMP 10s, hotspot profile 20s, NAS status/health/disks, inv_fan_state, mikrotik_info, rclone_status 15s + `tail -n 200`), enabled stale-while-revalidate `/static/*` caching in `sw.js` (auth/APIs stay network-only), lazy-loaded `hls.min.js`/`chart.min.js`/`qrcode.min.js` + stopped idle CCTV pre-warm, and added stdlib `gzip` compression in Flask `after_request`.
-  - **Look & Usability (B1–B8):** Reordered Member Home for 375px phones (Solar → Internet → Quick Controls → Music; emergency stop banner hidden unless `emergency_running: true`), fixed Solar status badge color/size + error/retry states, added explicit Relay `ON`/`OFF` pills + active button highlight + 44px targets + collapsible `Vacant` channels, fixed desktop sticky topbar overlap + tab-bar overflow fade, added `Up`/`Down` ISP labels + collapsible Network details + humanized profile label, upgraded Solar series toggle chips + 12px labels + responsive mobile charts, fixed `#sp-play` WCAG contrast (5.7:1) + Quick Connect placeholder + setup button, and added Light theme tokens + topbar toggle (Dark default) + calmer snow (`0.24` opacity).
-  - **Verified:** `playwright-cli` at 375px & 1440px (idle Home requests **170 → 27 req/min** / 0 when hidden; cold DCL **1,083 → 149 ms**; warm load **321 → 233 ms**; 0 page errors), `python3 -m pytest -q tests/` (55 passed), `node --test tests/christmas.test.js` (3 passed), `node --check` on modified JS, `py_compile` on `app.py`.
-- **Files modified:** `app.py`, `templates/index.html`, `static/sw.js`, `static/js/scripts.js`, `static/js/powerline.js`, `static/js/cctv-player.js`, `static/css/theme.css`, `static/css/home.css`, `static/css/nav.css`, `static/css/christmas.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`.
+  - Merged `feat/perf-and-ui-polish` (15 commits, A1–A8 perf + B1–B8 UI) into `main` (fast-forward) and pushed to origin.
+  - Deployed to Pi: `git pull` (now at `8ed911f`) + `docker restart rm_opi_dashboard`. No new .py modules or pip deps.
+  - Live checks (read-only, curl from Pi on `127.0.0.1:5000`; container uses host network): container Up, no error/traceback in logs for 5 min, `/` = 200 + gzip, `scripts.js`/`chart.min.js`/`qrcode.min.js`/`sw.js`/`theme.css` = 200, `/api/glance` 0.48s cold then ~0.008s warm (TTL cache working).
+  - No relay, Tuya, alarm or MikroTik write calls were made.
+- **Files modified:** `HANDOFF.md` only this session (code deployed was already committed).
 - **Not verified / risks:**
-  - Not yet tested against real Orange Pi hardware (`app.py` has no dry-run mode; UI was measured against a read-only local mock server).
-  - Verify on the live Pi after deploy: `/api/glance` TTL caches (DITO/PLDT), `/api/hotspot/profile` cache invalidation on profile switch, lazy-loaded `hls.min.js` on CCTV tab, `chart.min.js` on Solar/Power/JWatt, `qrcode.min.js` on Wi-Fi Codes, Relay active button highlighting, and emergency alarm banner showing when active.
-  - Note: `.claude/launch.json` and `.playwright-cli/` remain uncommitted locally (intentional).
+  - Browser check of lazy-loaded charts (Solar/Power/JWatt), CCTV HLS (hls.js comes from jsDelivr CDN, not local), Wi-Fi QR, Relay ON/OFF pills, theme toggle and new service worker: not done yet.
+  - Not exercised: DITO/PLDT cache individually, hotspot profile cache invalidation on switch, emergency banner.
+  - Static files are `direct_passthrough`, so gzip only covers HTML/JSON (not static JS/CSS). `/api/glance` (~959 B) is under the 1 KB gzip threshold.
+  - `.claude/launch.json` and `.playwright-cli/` remain uncommitted locally on purpose.
 - **Current bug / blocker:** None known.
-- **Exact next step:** Review `git log main..feat/perf-and-ui-polish`, merge `feat/perf-and-ui-polish` into `main`, push, and deploy to the Pi (`docker restart rm_opi_dashboard` — no new `.py` files or pip deps added).
-- **Suggested model for next step:** Sonnet 5.5 (deploy + live verification on Pi).
+- **Exact next step:** User opens the live panel (phone + desktop, hard refresh) and checks the CCTV, Solar/Power and Wi-Fi Codes tabs. Report any broken tab. Rollback = `git revert` on main, then Pi pull + restart (ask before ssh).
+- **Suggested model for next step:** Sonnet 5.5 (UI fixes or optional static-gzip follow-up); delete merged branch `feat/perf-and-ui-polish` only after asking.
