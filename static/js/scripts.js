@@ -2861,6 +2861,12 @@ function updateDashboardGlance() {
     .then(res => {
         if (res.status !== 'success') return;
 
+        // 0. Show emergency stop banner on Home only while a siren is active
+        const alarmStopBtn = document.getElementById('member-alarm-stop');
+        if (alarmStopBtn && typeof res.emergency_running === 'boolean') {
+            alarmStopBtn.hidden = !res.emergency_running;
+        }
+
         // 1. Render Solar & Battery Estimation
         if (res.solar && Object.keys(res.solar).length > 0) {
             applySolarPayloadToUI(res.solar);

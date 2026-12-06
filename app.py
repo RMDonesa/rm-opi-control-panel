@@ -3030,7 +3030,8 @@ def get_dashboard_glance():
         "solar": solar_live_data,
         "isp": isp_data,
         "dito": dito_payload,
-        "icmp": icmp_payload
+        "icmp": icmp_payload,
+        "emergency_running": bool(globals().get("IS_EARTHQUAKE_RUNNING", False))
     })
         
 # ==============================================================================
