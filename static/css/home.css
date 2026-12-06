@@ -199,6 +199,22 @@
 
 /* ---------- Solar tab ---------- */
 #solar-tab .home__head { margin-bottom: 22px; }
+.solar-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.solar-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 34px;
+  border-radius: var(--r-sm); border: 1px solid var(--rule); background: var(--ground);
+  color: var(--ink-3); font-size: 12px; font-weight: 600; cursor: pointer; user-select: none;
+  transition: border-color .15s, color .15s, background-color .15s;
+}
+.solar-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.solar-chip__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--series, var(--line-power)); opacity: .35; transition: opacity .15s; }
+.solar-chip:has(input:checked) {
+  border-color: color-mix(in oklab, var(--series, var(--line-power)) 55%, transparent);
+  background: color-mix(in oklab, var(--series, var(--line-power)) 12%, var(--ground));
+  color: var(--ink);
+}
+.solar-chip:has(input:checked) .solar-chip__dot { opacity: 1; }
+.solar-chip:has(input:focus-visible) { outline: 2px solid var(--series, var(--line)); outline-offset: 2px; }
 #solar-tab h2 .chip { vertical-align: 4px; }
 #solar-status-badge { padding: 0; border: 0; background: none; border-radius: 0; }
 .powerline--wide { margin-bottom: 28px; }

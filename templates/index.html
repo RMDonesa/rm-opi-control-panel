@@ -568,92 +568,92 @@
     <!-- Expanded 8-Card Detailed Telemetry -->
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3 mb-6">
         <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">PV Strings Status</p>
+            <p class="text-gray-400 text-xs font-semibold mb-1">PV Strings</p>
             <div class="space-y-1 text-xs font-mono">
                 <div class="flex justify-between"><span class="text-gray-400">PV1:</span><span><span id="solar-pv1-v">0</span>V @ <span id="solar-pv1-c">0</span>A</span></div>
                 <div class="flex justify-between"><span class="text-gray-400">PV2:</span><span><span id="solar-pv2-v">0</span>V @ <span id="solar-pv2-c">0</span>A</span></div>
             </div>
         </div>
         <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Battery DC Bus</p>
-            <div class="flex justify-between text-xs font-mono font-bold">
+            <p class="text-gray-400 text-xs font-semibold mb-1">Battery DC Bus</p>
+            <div class="flex items-center gap-3 text-sm font-mono font-bold">
                 <span id="solar-batt-v">0.0V</span>
                 <span id="solar-batt-c">0.0A</span>
             </div>
-            <p class="text-[9px] text-gray-500 mt-1">Health (SOH): <span id="solar-soh" class="text-teal-400 font-bold">100%</span></p>
+            <p class="text-xs text-gray-400 mt-1">Health (SOH): <span id="solar-soh" class="text-teal-400 font-bold">100%</span></p>
         </div>
         <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">AC Inverter Output</p>
-            <div class="flex justify-between text-xs font-mono font-bold">
+            <p class="text-gray-400 text-xs font-semibold mb-1">AC Inverter Output</p>
+            <div class="flex items-center gap-3 text-sm font-mono font-bold">
                 <span><span id="solar-out-v">0.0</span> V</span>
                 <span><span id="solar-out-c">0.0</span> A</span>
             </div>
         </div>
-        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Grid Frequency</p>
-            <p class="text-sm font-mono text-gray-200 font-bold"><span id="solar-out-freq">0.0</span> <span class="text-xs text-gray-500">Hz</span></p>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
+            <p class="text-gray-400 text-xs font-semibold mb-1">Grid Frequency</p>
+            <p class="text-sm font-mono text-gray-200 font-bold"><span id="solar-out-freq">0.0</span> <span class="text-xs text-gray-400">Hz</span></p>
         </div>
-        <div class="bg-gray-900/60 p-3 rounded-xl border border-purple-500/30 flex flex-col justify-center text-center">
-            <p class="text-gray-400 text-[9px] uppercase font-bold tracking-widest mb-1">Backup Port Load</p>
-            <p class="text-base font-mono text-purple-400 font-bold"><span id="solar-backup-pwr">0</span> <span class="text-xs font-sans">W</span></p>
-            <p class="text-[9px] text-gray-500">Critical Circuits</p>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-amber-500/30 flex flex-col justify-center">
+            <p class="text-gray-400 text-xs font-semibold mb-1">Backup Port Load</p>
+            <p class="text-base font-mono text-amber-300 font-bold"><span id="solar-backup-pwr">0</span> <span class="text-xs font-sans">W</span></p>
+            <p class="text-xs text-gray-400">Critical circuits</p>
         </div>
-        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Inverter Core Temp</p>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
+            <p class="text-gray-400 text-xs font-semibold mb-1">Inverter Core Temp</p>
             <p class="text-sm font-mono text-yellow-300 font-bold"><span id="solar-inv-temp">--</span> <span class="text-xs text-gray-400">°C</span></p>
         </div>
-        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">BMS Battery Temp</p>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
+            <p class="text-gray-400 text-xs font-semibold mb-1">BMS Battery Temp</p>
             <p class="text-sm font-mono text-green-300 font-bold"><span id="solar-bms-temp">--</span> <span class="text-xs text-gray-400">°C</span></p>
         </div>
-        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center text-center">
-            <p class="text-gray-500 text-[9px] uppercase font-bold tracking-widest mb-1">Inverter Mode</p>
+        <div class="bg-gray-900/60 p-3 rounded-xl border border-gray-700/40 flex flex-col justify-center">
+            <p class="text-gray-400 text-xs font-semibold mb-1">Inverter Mode</p>
             <p class="text-xs font-mono text-yellow-400 font-bold truncate"><span id="solar-work-mode">Loading...</span></p>
-            <p class="text-[9px] text-gray-500 mt-1">Discharge Limit: <span id="solar-bms-discharge">225</span>A</p>
+            <p class="text-xs text-gray-400 mt-1">Discharge Limit: <span id="solar-bms-discharge">225</span>A</p>
         </div>
     </div>
 
-    <!-- Chart Toggle Checkboxes -->
-    <div class="bg-gray-900 p-4 rounded-xl border border-gray-700 flex flex-wrap gap-4 mb-6 justify-center" id="solar-checkboxes">
-        <label class="flex items-center gap-2 cursor-pointer text-orange-500 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-orange-500 w-4 h-4" checked onchange="toggleSolarDataset(0)"> PV (W)
+    <!-- Chart Toggle Chips -->
+    <div class="solar-chips mb-4" id="solar-checkboxes">
+        <label class="solar-chip" style="--series:#f97316">
+            <input type="checkbox" checked onchange="toggleSolarDataset(0)"><span class="solar-chip__dot" aria-hidden="true"></span>PV (W)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-green-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-green-500 w-4 h-4" checked onchange="toggleSolarDataset(1)"> SOC (%)
+        <label class="solar-chip" style="--series:#4ade80">
+            <input type="checkbox" checked onchange="toggleSolarDataset(1)"><span class="solar-chip__dot" aria-hidden="true"></span>SOC (%)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-emerald-300 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-emerald-300 w-4 h-4" checked onchange="toggleSolarDataset(2)"> Batt Pwr (W)
+        <label class="solar-chip" style="--series:#6ee7b7">
+            <input type="checkbox" checked onchange="toggleSolarDataset(2)"><span class="solar-chip__dot" aria-hidden="true"></span>Batt Pwr (W)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-red-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-red-500 w-4 h-4" checked onchange="toggleSolarDataset(3)"> Grid (W)
+        <label class="solar-chip" style="--series:#f87171">
+            <input type="checkbox" checked onchange="toggleSolarDataset(3)"><span class="solar-chip__dot" aria-hidden="true"></span>Grid (W)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-blue-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-blue-500 w-4 h-4" checked onchange="toggleSolarDataset(4)"> Load (W)
+        <label class="solar-chip" style="--series:#60a5fa">
+            <input type="checkbox" checked onchange="toggleSolarDataset(4)"><span class="solar-chip__dot" aria-hidden="true"></span>Load (W)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-purple-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-purple-500 w-4 h-4" onchange="toggleSolarDataset(5)"> Gen (kWh)
+        <label class="solar-chip" style="--series:#c084fc">
+            <input type="checkbox" onchange="toggleSolarDataset(5)"><span class="solar-chip__dot" aria-hidden="true"></span>Gen (kWh)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-pink-400 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-pink-500 w-4 h-4" onchange="toggleSolarDataset(6)"> Import (kWh)
+        <label class="solar-chip" style="--series:#f472b6">
+            <input type="checkbox" onchange="toggleSolarDataset(6)"><span class="solar-chip__dot" aria-hidden="true"></span>Import (kWh)
         </label>
-        <label class="flex items-center gap-2 cursor-pointer text-teal-300 font-bold text-sm bg-gray-800 px-3 py-1 rounded-lg">
-            <input type="checkbox" class="accent-teal-500 w-4 h-4" onchange="toggleSolarDataset(7)"> Consumed (kWh)
+        <label class="solar-chip" style="--series:#5eead4">
+            <input type="checkbox" onchange="toggleSolarDataset(7)"><span class="solar-chip__dot" aria-hidden="true"></span>Consumed (kWh)
         </label>
     </div>
 
-    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
-        <div style="position: relative; height:400px; width:100%">
+    <div class="bg-gray-900 p-3 sm:p-5 rounded-xl border border-gray-700">
+        <div style="position: relative; height: clamp(250px, 44vh, 380px); width:100%">
             <canvas id="goodweChart"></canvas>
         </div>
     </div>
 
         <!-- INVERTER & BMS HEALTH METRICS GRAPH -->
-    <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="text-teal-400 font-bold uppercase text-xs tracking-widest">Thermal Health Metrics (Inverter Core vs BMS Battery)</h3>
-            <span class="text-gray-500 text-[10px] font-mono">°C Over Time</span>
+    <div class="mt-6 bg-gray-900 p-3 sm:p-5 rounded-xl border border-gray-700">
+        <div class="flex justify-between items-center gap-3 mb-4">
+            <h3 class="text-teal-400 font-bold text-xs tracking-wide">Thermal Health (Inverter Core vs BMS Battery)</h3>
+            <span class="text-gray-400 text-xs font-mono whitespace-nowrap">°C</span>
         </div>
-        <div style="position: relative; height:300px; width:100%">
+        <div style="position: relative; height: clamp(220px, 34vh, 280px); width:100%">
             <canvas id="solarHealthChart"></canvas>
         </div>
     </div>
