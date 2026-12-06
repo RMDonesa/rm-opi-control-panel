@@ -221,10 +221,22 @@ async function logout() {
 
 
     // ==========================================
-    // 3. SYSTEM RESOURCES
+    // 3. SYSTEM RESOURCES & VISIBILITY HELPERS
     // ==========================================
+    function isPanelActive() {
+        if (document.hidden) return false;
+        const cp = document.getElementById('control-panel');
+        return Boolean(cp && window.getComputedStyle(cp).display !== 'none');
+    }
+
+    function isTabVisible(tabId) {
+        if (document.hidden) return false;
+        const el = document.getElementById(tabId);
+        return Boolean(el && !el.classList.contains('hidden'));
+    }
+
     function refreshSystemResources() {
-        if (document.hidden) return;
+        if (!isPanelActive()) return;
         fetch('/system_resources')
             .then(response => response.json())
             .then(data => {
@@ -259,7 +271,6 @@ async function logout() {
     if (!window.__opiFooterTimerStarted) {
         window.__opiFooterTimerStarted = true;
         document.addEventListener('DOMContentLoaded', refreshSystemResources);
-        setInterval(refreshSystemResources, 60000);
     }
 
     function formatBytes(bytes) {
@@ -326,6 +337,7 @@ async function logout() {
 
     // CPU Temp polling for Fan Tab
 function fetchCpuTemp() {
+    if (!isTabVisible('fan-settings')) return;
     fetch('/get_cpu_temp').then(r => r.json()).then(data => {
         if (data.cpu_temp !== undefined) {
             const t = data.cpu_temp.toFixed(1);
@@ -529,6 +541,7 @@ function loadDevices() {
 }
 
     function updateRelayIndicators() {
+        if (!isTabVisible('relay-control-tab') && !isTabVisible('fan-settings')) return;
         fetch('/relay_status').then(r => r.json()).then(data => {
             if (data.success && data.relays) {
                 for (const [relay, state] of Object.entries(data.relays)) {
@@ -586,6 +599,7 @@ function loadDevices() {
     }
 
     function updateNasStatus() {
+        if (!isTabVisible('nas-tab')) return;
         fetch('/nas_status').then(r => r.json()).then(data => {
             // Admin Panel Elements
             const ind = document.getElementById('nasStatusIndicator');
@@ -647,6 +661,7 @@ function loadDevices() {
     }
 
     function updateServiceHealth() {
+        if (!isTabVisible('nas-tab')) return;
         const container = document.getElementById('service-health-grid');
         if(!container) return;
 
@@ -1132,8 +1147,7 @@ function updateBackupStatus() {
     // 14. HDD SPIN STATUS LOGIC
     // ==========================================
     function updateDiskStatus() {
-        const tab = document.getElementById('nas-tab');
-        if (tab && tab.classList.contains('hidden')) return;
+        if (!isTabVisible('nas-tab')) return;
 
         fetch('/nas/disk_status')
         .then(r => r.json())
@@ -1256,6 +1270,7 @@ function updateBackupStatus() {
     }
 
    async function loadBMSGraph() {
+        if (!isTabVisible('james-watt-tab')) return;
         try {
             const response = await fetch('/bms/graph_data');
             const data = await response.json();
@@ -1729,23 +1744,21 @@ document.addEventListener("DOMContentLoaded", function() {
         'backup-tab': updateBackupStatus,
         'mikrotik-tab': () => { loadMikroTikScripts(); updateMTInfo(); loadBackups(); },
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
-        'member-panel-tab': updateSolarDashboard,
+        'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
         'cctv-tab': openCctvConsoleWithTimeout,
         'tts-tab': loadDynamicSoundboardButtons,
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
-        'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); }
+        'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
+        'relay-control-tab': updateRelayIndicators,
+        'fan-settings': fetchCpuTemp,
+        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); },
+        'alerts-tab': pollEmergencyStatus
     };
     const tabTriggers = window.tabTriggers;
 
     // CCTV grid is not rebuilt on resize: CSS reflows it, and a rebuild restarted every stream.
-
-    Object.entries(tabTriggers).forEach(([id, func]) => {
-        const btn = document.querySelector(`[onclick="showTab('${id}')"]`);
-        if (btn && typeof func === 'function') {
-            btn.addEventListener("click", func);
-        }
-    });
+    // showTab() already invokes window.tabTriggers[tabId](), so no duplicate click listeners needed.
 });
 
 
@@ -1895,11 +1908,11 @@ function runDashboardInitialization() {
     setInterval(updateDashboardGlance, 4000);        // 1 single combined request every 4s
     setInterval(loadHotspotProfileStatus, 15000);
     setInterval(loadSolarGraph, 60000);
-    setInterval(pollEmergencyStatus, 1000);
+    setInterval(pollEmergencyStatus, 3000);
 
     // --- CONDITIONAL LOOP REFRESH ENGINE ---
     if (role === 'admin') {
-        setInterval(refreshSystemResources, 5000);
+        setInterval(refreshSystemResources, 15000);
         setInterval(fetchCpuTemp, 5000);
         setInterval(updateRelayIndicators, 3000);
         setInterval(updateNasStatus, 5000);
@@ -1931,24 +1944,37 @@ function runDashboardInitialization() {
                 pollJw(); 
             }
             if (allowed.includes('systemResourcesTab')) {
-                setInterval(refreshSystemResources, 5000);
-            }
-            if (allowed.includes('solar-tab')) {
-                setInterval(loadSolarGraph, 30000);
+                setInterval(refreshSystemResources, 15000);
             }
         })
         .catch(err => console.error("Handshake loop context desync mapping errors:", err));
     }
 
+    // Refresh visible tab immediately when user wakes screen or returns to tab
+    if (!window.__opiVisibilityRefreshBound) {
+        window.__opiVisibilityRefreshBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (!isPanelActive()) return;
+            refreshSystemResources();
+            const activeTab = document.querySelector('.tab:not(.hidden)');
+            if (activeTab && window.tabTriggers && typeof window.tabTriggers[activeTab.id] === 'function') {
+                window.tabTriggers[activeTab.id]();
+            }
+        });
+    }
+
     // High frequency operational triggers
+    let _backupTickCount = 0;
     setInterval(() => {
+        if (document.hidden) return;
         const batTab = document.getElementById('battery-timers-tab');
         if (role === 'admin' && batTab && !batTab.classList.contains('hidden')) { 
             updateBattery(1); updateBattery(2); 
         }
         const backupTab = document.getElementById('backup-tab');
         if (role === 'admin' && backupTab && !backupTab.classList.contains('hidden')) {
-            updateBackupStatus();
+            _backupTickCount = (_backupTickCount + 1) % 5;
+            if (_backupTickCount === 0) updateBackupStatus();
         }
     }, 1000);
 }
@@ -1962,8 +1988,7 @@ let currentShareUrl = "";
 let currentShareCode = "";
 
 async function loadDashWifiCodes() {
-    const tab = document.getElementById('wifi-codes-tab');
-    if (tab && tab.classList.contains('hidden')) return;
+    if (!isTabVisible('wifi-codes-tab')) return;
 
     try {
         const res = await fetch('/api/get_daily_wifi_codes?v=' + Date.now());
@@ -2587,6 +2612,7 @@ function pollPowerData() {
 }
 
 function loadPowerGraph() {
+    if (!isTabVisible('info-tab')) return;
     // 1. Fetch the live data first to GUARANTEE we have the correct device names
     fetch('/power/live').then(r => r.json()).then(liveData => {
         const secureNames = {};
@@ -2811,7 +2837,7 @@ function updateIspStatus() {
 // UNIFIED GLANCE TELEMETRY WORKER
 // ==========================================
 function updateDashboardGlance() {
-    if (document.hidden) return; // Pauses when phone screen is locked or tab is minimized
+    if (!isTabVisible('member-panel-tab') && !isTabVisible('solar-tab')) return; // Pauses when hidden or on other tabs
 
     fetch('/api/glance')
     .then(r => {
@@ -2879,6 +2905,7 @@ function updateDashboardGlance() {
 }
 
 function loadHotspotProfileStatus() {
+    if (!isTabVisible('member-panel-tab')) return;
     const led = document.getElementById('hotspot-profile-led');
     const label = document.getElementById('hotspot-profile-label');
     const button = document.getElementById('hotspot-profile-toggle');
@@ -3156,7 +3183,7 @@ function renderEnrollRow(dev, isFilteredRow) {
 }
 
 function pollHotspotEnrollCandidates() {
-    if (enrollStopPending) return;
+    if (document.hidden || enrollStopPending) return;
     const genAtCall = enrollScanGeneration;
     fetch('/api/hotspot/enroll/candidates')
     .then(r => r.json())
@@ -3278,8 +3305,7 @@ function solarTimeTick(value) {
 }
 
 function loadSolarGraph() {
-    const tab = document.getElementById('solar-tab');
-    if (tab && tab.classList.contains('hidden')) return;
+    if (!isTabVisible('solar-tab')) return;
 
     fetch('/solar/graph_data')
     .then(r => r.json())
@@ -4116,8 +4142,7 @@ function testFireTrigger() {
 }
 
 function pollEmergencyStatus() {
-    const tab = document.getElementById('emergency-tab');
-    if (tab && tab.classList.contains('hidden')) return;
+    if (!isTabVisible('alerts-tab')) return;
 
     fetch('/api/emergency_status')
     .then(r => r.json())
@@ -4794,6 +4819,7 @@ function teardownCam3dTab() {
 }
 
 async function checkCam3dStatus() {
+    if (!isTabVisible('printers-tab') && !isTabVisible('cam3d-tab')) return;
     try {
         const res = await fetch('/api/camera/timelapse_status');
         const data = await res.json();
@@ -5249,8 +5275,7 @@ function populatePrinterDropdownsFromCctvCache() {
 }
 
 function fetchPrinterStatus() {
-    const tab = document.getElementById('printers-tab');
-    if (!tab || tab.classList.contains('hidden')) return;
+    if (!isTabVisible('printers-tab')) return;
 
     fetch('/api/printers/status')
         .then(res => res.json())
@@ -5484,11 +5509,10 @@ if (typeof showTab === 'function') {
         origShowTab(tabId);
         if (tabId === 'printers-tab') {
             populatePrinterDropdownsFromCctvCache();
-            fetchPrinterStatus();
+            initPrinterTab();
         }
     };
 }
-setInterval(fetchPrinterStatus, 3000);
 
 // ==========================================
 // URL Hash Tab Router & Refresh Persistence
