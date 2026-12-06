@@ -235,13 +235,13 @@
     warmTimer = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 3000 }) : warm()), delay);
   }
 
-  if (typeof window.runDashboardInitialization === 'function') {
-    const origInit = window.runDashboardInitialization;
-    window.runDashboardInitialization = function () {
-      const r = origInit.apply(this, arguments);
-      const kick = () => { warmOn = true; scheduleWarm(3000); }; // let the dashboard's own requests go first
-      if (document.readyState === 'complete') kick(); else window.addEventListener('load', kick, { once: true });
-      return r;
+  // Background pre-warming is disabled on non-CCTV tabs to keep idle Home
+  // traffic and NAS go2rtc load at zero; warm-up only runs once CCTV is opened.
+  if (typeof window.attachCctvHls === 'function') {
+    const _origAttach = window.attachCctvHls;
+    window.attachCctvHls = function () {
+      warmOn = true;
+      return _origAttach.apply(this, arguments);
     };
   }
 

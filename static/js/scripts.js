@@ -235,6 +235,22 @@ async function logout() {
         return Boolean(el && !el.classList.contains('hidden'));
     }
 
+    const _lazyScriptCache = {};
+    function loadScriptOnce(src) {
+        if (_lazyScriptCache[src]) return _lazyScriptCache[src];
+        _lazyScriptCache[src] = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = () => resolve();
+            s.onerror = () => { delete _lazyScriptCache[src]; reject(new Error('Failed to load ' + src)); };
+            document.head.appendChild(s);
+        });
+        return _lazyScriptCache[src];
+    }
+    function ensureChartJs() { return window.Chart ? Promise.resolve() : loadScriptOnce('/static/js/chart.min.js'); }
+    function ensureQrCodeJs() { return window.QRCode ? Promise.resolve() : loadScriptOnce('/static/js/qrcode.min.js'); }
+    function ensureHlsJs() { return window.Hls ? Promise.resolve() : loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'); }
+
     function refreshSystemResources() {
         if (!isPanelActive()) return;
         fetch('/system_resources')
@@ -1272,6 +1288,7 @@ function updateBackupStatus() {
    async function loadBMSGraph() {
         if (!isTabVisible('james-watt-tab')) return;
         try {
+            await ensureChartJs();
             const response = await fetch('/bms/graph_data');
             const data = await response.json();
 
@@ -1746,7 +1763,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
-        'cctv-tab': openCctvConsoleWithTimeout,
+        'cctv-tab': () => ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout()),
         'tts-tab': loadDynamicSoundboardButtons,
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
@@ -2023,14 +2040,17 @@ function copyDashCode(elementId) {
     const qrContainer = document.getElementById('qrcode-container');
     if (qrContainer) {
         qrContainer.innerHTML = '';
-        new QRCode(qrContainer, {
-            text: rawRouterUrl,
-            width: 180,
-            height: 180,
-            colorDark: "#000000",
-            colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.H
-        });
+        ensureQrCodeJs().then(() => {
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: rawRouterUrl,
+                width: 180,
+                height: 180,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }).catch(() => {});
         
         const qrLinkEl = document.getElementById('qr-copied-link');
         if (qrLinkEl) qrLinkEl.innerText = currentShareUrl;
@@ -2613,6 +2633,10 @@ function pollPowerData() {
 
 function loadPowerGraph() {
     if (!isTabVisible('info-tab')) return;
+    if (!window.Chart) {
+        ensureChartJs().then(() => loadPowerGraph()).catch(() => {});
+        return;
+    }
     // 1. Fetch the live data first to GUARANTEE we have the correct device names
     fetch('/power/live').then(r => r.json()).then(liveData => {
         const secureNames = {};
@@ -3306,6 +3330,10 @@ function solarTimeTick(value) {
 
 function loadSolarGraph() {
     if (!isTabVisible('solar-tab')) return;
+    if (!window.Chart) {
+        ensureChartJs().then(() => loadSolarGraph()).catch(() => {});
+        return;
+    }
 
     fetch('/solar/graph_data')
     .then(r => r.json())
