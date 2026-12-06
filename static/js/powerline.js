@@ -7,7 +7,11 @@
   function syncLine() {
     const btn = document.querySelector('#control-panel .tab-link.active');
     if (!btn) return;
-    btn.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const nav = btn.closest('.lines');
+    if (nav) {
+      const target = btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2;
+      nav.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+    }
     document.body.dataset.line = btn.dataset.line || 'home';
     const here = document.getElementById('topbar-here');
     if (here) here.textContent = btn.textContent.trim();
@@ -45,7 +49,10 @@
   function syncLine1(line) {
     const pre = line.dataset.prefix;
     const pv = num(`${pre}-live-pv`);
-    if (Number.isNaN(pv)) { line.dataset.state = 'loading'; return; }
+    if (Number.isNaN(pv)) {
+      if (line.dataset.state !== 'error') line.dataset.state = 'loading';
+      return;
+    }
 
     // Signs from the backend: battery + = charging, - = discharging; grid + = importing, - = exporting.
     const batt = num(`${pre}-live-battw`) || 0;

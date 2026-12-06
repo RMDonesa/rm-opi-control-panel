@@ -1791,6 +1791,11 @@ function initDashboardUI() {
     const cachedDefault = localStorage.getItem('cachedDefaultTab') || (role === 'admin' ? 'systemResourcesTab' : 'member-panel-tab');
     showTab(cachedDefault);
 
+    const tuyaGrid = document.getElementById('member-tuya-grid');
+    if (tuyaGrid && !tuyaGrid.children.length) {
+        tuyaGrid.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-4">Loading devices…</p>';
+    }
+
     fetch('/api/app_settings')
     .then(r => r.json())
     .then(settings => {
@@ -1867,7 +1872,12 @@ function initDashboardUI() {
             showTab(defaultTab);
         }
     })
-    .catch(() => {});
+    .catch(() => {
+        const grid = document.getElementById('member-tuya-grid');
+        if (grid) {
+            grid.innerHTML = '<p class="text-red-400 text-sm col-span-full text-center py-4">Could not reach panel for devices. <button type="button" onclick="initDashboardUI()" class="underline font-bold ml-1">Retry</button></p>';
+        }
+    });
 }
 
 function runDashboardInitialization() {
@@ -2478,7 +2488,7 @@ function renderMemberTuyaGrid() {
     const devices = currentAppSettings.member_tuya_devices || [];
     
     if(devices.length === 0) {
-        container.innerHTML = '<p class="text-gray-500 text-sm col-span-full text-center py-4">No devices available.</p>';
+        container.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-4">No devices assigned to your account.</p>';
         return;
     }
     
@@ -2921,7 +2931,9 @@ function updateDashboardGlance() {
             if (allocEl) allocEl.innerText = res.dito.allocation_formatted || "--";
         }
     })
-    .catch(() => {});
+    .catch(() => {
+        setSolarStatusBadges('Connection error', true);
+    });
 }
 
 function loadHotspotProfileStatus() {
@@ -3535,13 +3547,41 @@ function applySolarPayloadToUI(data) {
     });
 
     // 5. Badges
+    setSolarStatusBadges(data.status, false);
+}
+
+function setSolarStatusBadges(rawStatus, isError = false) {
+    const label = rawStatus ? String(rawStatus) : (isError ? 'Connection error' : 'Waiting…');
+    const norm = label.toLowerCase();
+    const isOk = !isError && (norm === 'normal' || norm === 'online' || norm === 'ok');
+    const isWarn = !isError && (norm.includes('wait') || norm.includes('stale') || norm.includes('standby'));
+    const cls = isOk
+        ? 'status-pill text-green-400'
+        : (isWarn ? 'status-pill text-amber-400' : 'status-pill text-red-400');
+
     ['solar-status-badge', 'mem-solar-status-badge'].forEach(id => {
         const b = document.getElementById(id);
         if (!b) return;
-        b.innerText = `Status: ${data.status}`;
-        b.className = (data.status === 'Normal')
-            ? "bg-green-900/50 text-green-400 text-[10px] px-3 py-1 rounded-full border border-green-500 font-bold"
-            : "bg-red-900/50 text-red-400 text-[10px] px-3 py-1 rounded-full border border-red-500 font-bold animate-pulse";
+        b.innerText = isError ? 'Inverter unreachable' : `Status: ${label}`;
+        b.className = cls;
+    });
+
+    document.querySelectorAll('.powerline[data-prefix]').forEach(line => {
+        const errId = `${line.id}-err`;
+        let note = document.getElementById(errId);
+        if (isError) {
+            line.dataset.state = 'error';
+            if (!note) {
+                note = document.createElement('p');
+                note.id = errId;
+                note.className = 'powerline-note powerline-note--error';
+                note.innerHTML = '<span>Could not reach the panel for live solar data.</span><button type="button" class="powerline-retry" onclick="updateDashboardGlance(); updateSolarDashboard();">Retry</button>';
+                line.after(note);
+            }
+        } else {
+            if (line.dataset.state === 'error') line.dataset.state = 'live';
+            if (note) note.remove();
+        }
     });
 }
 
@@ -3625,16 +3665,12 @@ function updateSolarDashboard() {
         });
 
         // --- 4. STATUS BADGES ---
-        ['solar-status-badge', 'mem-solar-status-badge'].forEach(badgeId => {
-            const b = document.getElementById(badgeId);
-            if (!b) return;
-            b.innerText = `Status: ${data.status}`;
-            b.className = (data.status === 'Normal')
-                ? "bg-green-900/50 text-green-400 text-[10px] px-3 py-1 rounded-full border border-green-500 font-bold"
-                : "bg-red-900/50 text-red-400 text-[10px] px-3 py-1 rounded-full border border-red-500 font-bold animate-pulse";
-        });
+        setSolarStatusBadges(data.status, false);
     })
-    .catch(err => console.log("Solar update error:", err));
+    .catch(err => {
+        console.log("Solar update error:", err);
+        setSolarStatusBadges('Connection error', true);
+    });
 }
 
 function updateSolarLiveCards() {
