@@ -1,3 +1,4 @@
+import os
 import time
 import json
 import hashlib
@@ -12,7 +13,7 @@ class DirectSEMS:
         self.token_data = None
         self.token_time = 0
         self.inverter_sn = "58000ESC259L0084"
-        self.battery_dev_id = "***REMOVED***"
+        self.battery_dev_id = os.environ.get("SEMS_BATTERY_DEV_ID", "")
         self.user_agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
     def login(self):

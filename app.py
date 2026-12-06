@@ -62,17 +62,15 @@ MT_PASS = os.environ.get("MT_PASS")
 MT_SSH_KEY = os.environ.get("MT_SSH_KEY", "/root/.ssh/hapax2_ed25519")  # router key login; password stays as fallback
 
 # --- GOOGLE OAUTH SECURITY WHITELIST ---
-GOOGLE_CLIENT_ID = "***REMOVED***"
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 
-WHITELISTED_USERS = {
-    "***REMOVED***": "admin",
-    "***REMOVED***": "member",
-    "***REMOVED***": "member",
-    "***REMOVED***": "member",
-    "***REMOVED***": "member",
-    "***REMOVED***": "member",
-    "***REMOVED***": "member"
-}
+def _parse_pairs(raw):
+    """Parse "a:b,c:d" style env values into a list of field lists."""
+    return [item.strip().split(":") for item in raw.split(",") if item.strip()]
+
+# WHITELISTED_USERS="you@example.com:admin,family@example.com:member"
+WHITELISTED_USERS = {f[0]: (f[1] if len(f) > 1 else "member") for f in _parse_pairs(os.environ.get("WHITELISTED_USERS", ""))}
+ADMIN_EMAILS = [e for e, role in WHITELISTED_USERS.items() if role == "admin"]
 
 # Create a global flag to pause the solar thread
 SOLAR_POLLING_ACTIVE = True
@@ -585,7 +583,7 @@ def save_app_settings(settings):
 def home():
     fan_settings = load_fan_settings()
     fan_disabled = not fan_settings["fan_enabled"]
-    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled))
+    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID))
     # Never serve the page shell from browser cache/bfcache (Back after logout).
     resp.headers['Cache-Control'] = 'no-store'
     return resp
@@ -1131,7 +1129,7 @@ def spotify_callback():
 NAS_IP = os.environ.get("NAS_IP", "10.0.100.5")
 NAS_USER = os.environ.get("NAS_USER", "root")
 NAS_SSH_KEY = os.environ.get("NAS_SSH_KEY", "/home/orangepi/.ssh/id_rsa")
-NAS_MAC = os.environ.get("NAS_MAC", "***REMOVED***")
+NAS_MAC = os.environ.get("NAS_MAC", "")
 
 @app.route('/nas/control', methods=['POST'])
 def nas_control():
@@ -1750,7 +1748,7 @@ jw_state = {
     "timer_sec": 3600,      
     "countdown": 0,         
     "relay_num": 5,         
-    "bms_mac": "***REMOVED***",
+    "bms_mac": os.environ.get("BMS_MAC", ""),
     "thread_running": False,
     "auto_charge_enabled": False,
     "auto_charge_soc": 50,
@@ -4306,15 +4304,15 @@ def earthquake_emergency_fixed_time():
 SMOKE_ALARMS = [
     {
         "name": "Kitchen",
-        "id": "***REMOVED***",
-        "ip": "10.0.100.87",
-        "key": "***REMOVED***"
+        "id": os.environ.get("SMOKE_KITCHEN_ID", ""),
+        "ip": os.environ.get("SMOKE_KITCHEN_IP", ""),
+        "key": os.environ.get("SMOKE_KITCHEN_KEY", "")
     },
     {
         "name": "Sala",
-        "id": "***REMOVED***",
-        "ip": "10.0.100.86",
-        "key": "***REMOVED***"
+        "id": os.environ.get("SMOKE_SALA_ID", ""),
+        "ip": os.environ.get("SMOKE_SALA_IP", ""),
+        "key": os.environ.get("SMOKE_SALA_KEY", "")
     }
 ]
 
@@ -4404,8 +4402,8 @@ def smoke_alarm_webhook():
     room = data.get("room", "Unknown")
 
     device_map = {
-        "Sala": {"id": "***REMOVED***", "ip": "10.0.100.86"},
-        "Kitchen": {"id": "***REMOVED***", "ip": "10.0.100.87"}
+        "Sala": {"id": os.environ.get("SMOKE_SALA_ID", ""), "ip": os.environ.get("SMOKE_SALA_IP", "")},
+        "Kitchen": {"id": os.environ.get("SMOKE_KITCHEN_ID", ""), "ip": os.environ.get("SMOKE_KITCHEN_IP", "")}
     }
 
     if room not in device_map:
@@ -4668,13 +4666,10 @@ JELLYFIN_BASE_URL = "http://10.0.100.6:8096"
 
 
 # Mapped credentials from your config
+# JELLYFIN_USER_MAP="you@example.com:jellyfin_user:admin,family@example.com:shared_user:shared"
 JELLYFIN_USER_MAP = {
-    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
-    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
-    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
-    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
-    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_SHARED_PASS")},
-    "***REMOVED***": {"user": "***REMOVED***", "pass": os.environ.get("JELLYFIN_ADMIN_PASS")},
+    f[0]: {"user": f[1], "pass": os.environ.get("JELLYFIN_ADMIN_PASS" if (len(f) > 2 and f[2] == "admin") else "JELLYFIN_SHARED_PASS")}
+    for f in _parse_pairs(os.environ.get("JELLYFIN_USER_MAP", "")) if len(f) >= 2
 }
 
 @app.route('/api/jellyfin/quick_connect', methods=['POST'])
@@ -4723,7 +4718,7 @@ def jellyfin_quick_connect():
                 break
 
         # Fallback for admin email
-        if not target_user and email in ["***REMOVED***", "***REMOVED***"]:
+        if not target_user and email in ADMIN_EMAILS:
             for u in users:
                 u_name = u.get('Name', '').lower()
                 if "rmdonesa" in u_name or u.get('Policy', {}).get('IsAdministrator'):
@@ -5613,15 +5608,15 @@ def api_mikrotik_init_globals():
     target_ip = MT_ROUTERS.get(target, MT_ROUTERS.get("home", MT_HOST))
     
     ros_commands = (
-        ':global TuyaKey38 "***REMOVED***"; '
-        ':global TuyaDev38 "***REMOVED***"; '
-        ':global TuyaKey45 "***REMOVED***"; '
-        ':global TuyaDev45 "***REMOVED***"; '
-        ':global PushoverToken "***REMOVED***"; '
-        ':global PushoverUser "***REMOVED***"; '
-        ':global TgBotHome "***REMOVED***"; '
-        ':global TgChatHome "***REMOVED***"; '
-        ':global OPiPass "***REMOVED***"; '
+        f':global TuyaKey38 "{os.environ.get("ROS_TUYA_KEY_38", "")}"; '
+        f':global TuyaDev38 "{os.environ.get("ROS_TUYA_DEV_38", "")}"; '
+        f':global TuyaKey45 "{os.environ.get("ROS_TUYA_KEY_45", "")}"; '
+        f':global TuyaDev45 "{os.environ.get("ROS_TUYA_DEV_45", "")}"; '
+        f':global PushoverToken "{os.environ.get("PUSHOVER_API_TOKEN", "")}"; '
+        f':global PushoverUser "{os.environ.get("PUSHOVER_USER_KEY", "")}"; '
+        f':global TgBotHome "{os.environ.get("TELEGRAM_BOT_TOKEN", "")}"; '
+        f':global TgChatHome "{os.environ.get("TELEGRAM_CHAT_ID", "")}"; '
+        f':global OPiPass "{os.environ.get("OPI_PASS", "")}"; '
         ':log info "[OPi Push] Global credentials injected into memory.";'
     )
     

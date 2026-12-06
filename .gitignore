@@ -25,3 +25,6 @@ templates/backup/
 templates/original/
 backup/host_configs/orangepi_ssh/
 backup/host_configs/fstab
+
+# local-only scratch scripts
+test_hk_gw.py
