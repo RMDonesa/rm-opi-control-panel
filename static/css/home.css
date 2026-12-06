@@ -141,13 +141,13 @@
 .isp__state.is-up { color: var(--ok); }
 .net-details { margin: 2px 0 10px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .net-details > summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; gap: 6px;
   padding: 10px 2px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; list-style: none;
 }
 .net-details > summary::-webkit-details-marker { display: none; }
-.net-details > summary::before { content: "▸"; display: inline-block; margin-right: 6px; color: var(--ink-3); transition: transform .15s ease-out; }
+.net-details > summary::before { content: "▸"; display: inline-block; color: var(--ink-3); transition: transform .15s ease-out; }
 .net-details[open] > summary::before { transform: rotate(90deg); }
-.net-details__peek { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.net-details__peek { margin-left: auto; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .net-details__peek b { color: var(--ink); font-weight: 700; }
 .net-details__body { padding: 4px 0 10px; }
 .net-details__sub { margin: 8px 0 4px; font-size: 12px; font-weight: 700; color: var(--ink-3); }

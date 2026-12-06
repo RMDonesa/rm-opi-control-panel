@@ -2,7 +2,7 @@
    Everything is gated on html.xmas and never takes taps. */
 #xmas { display: none; position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 html.xmas #xmas { display: block; }
-.xmas-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xmas-snow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .24; }
 
 /* Light string: a wire with four repeating bulb colours; two sets twinkle in turn. */
 .xmas-lights { position: absolute; top: 0; left: 0; right: 0; height: 12px; border-top: 1px solid #2f6b45; }

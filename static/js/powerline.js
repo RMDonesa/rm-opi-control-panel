@@ -107,5 +107,25 @@
       new MutationObserver(syncPower).observe(line, { subtree: true, childList: true, characterData: true }));
     setInterval(syncPower, 30 * 1000);
     syncPower();
+
+    // 4. Light/Dark theme toggle (Dark default per PRODUCT.md)
+    const root = document.documentElement;
+    const btn = document.getElementById('theme-toggle');
+    const applyTheme = (mode) => {
+      if (mode === 'light') root.dataset.theme = 'light';
+      else delete root.dataset.theme;
+      if (btn) {
+        btn.textContent = mode === 'light' ? '☾' : '☀';
+        btn.setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+      }
+    };
+    applyTheme(localStorage.getItem('opiTheme') === 'light' ? 'light' : 'dark');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+        localStorage.setItem('opiTheme', next);
+        applyTheme(next);
+      });
+    }
   });
 })();
