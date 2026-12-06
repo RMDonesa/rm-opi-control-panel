@@ -195,6 +195,12 @@
   flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; text-transform: uppercase;
   font: 800 20px/1 var(--font-sans); letter-spacing: .18em; font-variant-numeric: tabular-nums;
 }
+.qc__row input::placeholder { opacity: .42; font-weight: 500; letter-spacing: .12em; }
+#btn-user-instructions {
+  border-radius: var(--r-sm) !important; text-transform: none !important;
+  letter-spacing: 0 !important; font-size: 14px !important; font-weight: 600 !important;
+  min-height: 44px; margin-top: 12px; width: 100%;
+}
 .qc__status { margin-top: 8px; text-align: left !important; }
 
 /* ---------- Solar tab ---------- */
@@ -257,8 +263,8 @@
 .sp__input:focus { outline: 2px solid var(--line-media); outline-offset: 1px; }
 .sp__play { flex: none; padding: 0 20px; font-size: 15px; letter-spacing: .01em; color: #fff; }
 .sp__play:disabled, .sp__input:disabled { opacity: .55; cursor: progress; }
-.sp .btn--line { background: var(--line-media); }
-.sp .btn--line:hover { background: color-mix(in oklab, var(--line-media) 82%, black); }
+.sp .btn--line { background: #7644c2; }
+.sp .btn--line:hover { background: #6436ab; }
 
 /* Transport deck: one flat strip on the Music line. */
 .sp__deck {
