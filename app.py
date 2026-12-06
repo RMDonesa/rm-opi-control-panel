@@ -1,6 +1,7 @@
 import os
 import sys
 import time
+import gzip
 import json
 import csv
 import base64
@@ -123,11 +124,28 @@ app = Flask(
     static_folder=os.path.join(BASE_DIR, 'static')
 )
 
+_GZIP_TYPES = ('text/html', 'text/css', 'application/javascript', 'text/javascript', 'application/json', 'image/svg+xml')
+
+
 @app.after_request
 def add_cors_headers(response):
     response.headers['Access-Control-Allow-Origin'] = '*'
     response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With'
+    if (
+        response.status_code == 200
+        and not response.direct_passthrough
+        and 'Content-Encoding' not in response.headers
+        and 'gzip' in request.headers.get('Accept-Encoding', '').lower()
+        and any(response.mimetype.startswith(t) for t in _GZIP_TYPES)
+    ):
+        data = response.get_data()
+        if len(data) > 1024:
+            compressed = gzip.compress(data, compresslevel=4)
+            response.set_data(compressed)
+            response.headers['Content-Encoding'] = 'gzip'
+            response.headers['Content-Length'] = str(len(compressed))
+            response.headers.add('Vary', 'Accept-Encoding')
     return response
 
 
