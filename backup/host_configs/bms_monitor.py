@@ -1,7 +1,8 @@
+import os
 import asyncio
 from bleak import BleakClient
 
-BMS_MAC = "***REMOVED***"
+BMS_MAC = os.environ.get("BMS_MAC", "")
 UUID_DATA = "0000ff01-0000-1000-8000-00805f9b34fb"
 CMD_BASIC_INFO = bytearray([0xDD, 0xA5, 0x03, 0x00, 0xFF, 0xFD, 0x77])
 
