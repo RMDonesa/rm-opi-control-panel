@@ -2882,14 +2882,20 @@ function updateDashboardGlance() {
             applySolarPayloadToUI(res.solar);
         }
 
-        // 2. Render ISP Status LEDs
+        // 2. Render ISP Status LEDs + accessible Up/Down labels
         if (res.isp) {
             ['PLDT', 'DITO', 'Converge'].forEach(isp => {
+                const isUp = res.isp[isp] === 'online';
                 const led = document.getElementById(`led-${isp}`);
                 if (led) {
-                    led.className = (res.isp[isp] === 'online')
-                        ? "w-4 h-4 rounded-full bg-green-500 shadow-[0_0_12px_#22c55e] animate-pulse transition-all duration-500"
-                        : "w-4 h-4 rounded-full bg-red-700 shadow-none transition-all duration-500";
+                    led.className = isUp
+                        ? "w-3 h-3 rounded-full bg-green-500 transition-all duration-300"
+                        : "w-3 h-3 rounded-full bg-red-700 transition-all duration-300";
+                }
+                const st = document.getElementById(`isp-state-${isp}`);
+                if (st) {
+                    st.textContent = isUp ? 'Up' : 'Down';
+                    st.classList.toggle('is-up', isUp);
                 }
             });
         }
@@ -2923,9 +2929,11 @@ function updateDashboardGlance() {
             if (leftEl) {
                 leftEl.innerText = res.dito.data_left || "--";
                 leftEl.className = (res.dito.data_left_mb !== undefined && res.dito.data_left_mb <= 1024)
-                    ? "text-red-400 font-bold animate-pulse"
+                    ? "text-red-400 font-bold"
                     : "text-teal-400 font-bold";
             }
+            const peekEl = document.getElementById('dito-data-left-peek');
+            if (peekEl) peekEl.textContent = res.dito.data_left || "--";
             if (todayEl) todayEl.innerText = res.dito.today_usage || "--";
             if (totalEl) totalEl.innerText = (res.dito.total_consumed_mb !== undefined ? `${res.dito.total_consumed_mb} MB` : "--");
             if (allocEl) allocEl.innerText = res.dito.allocation_formatted || "--";
@@ -2971,7 +2979,11 @@ function loadHotspotProfileStatus() {
 
         label.className = 'text-gray-200 font-medium';
         const count = data.device_count || 1;
-        label.innerText = data.profile + ' (' + count + ' device' + (count > 1 ? 's' : '') + ')';
+        const prettyProfile = String(data.profile || '')
+            .replace(/^home_bypassed_non_heavy$/i, 'Home Stable')
+            .replace(/^home_bypassed$/i, 'Home Bypass')
+            .replace(/_/g, ' ');
+        label.innerText = prettyProfile + ' (' + count + ' device' + (count > 1 ? 's' : '') + ')';
     })
     .catch(() => {
         if (label) label.innerText = 'Error contacting server';
