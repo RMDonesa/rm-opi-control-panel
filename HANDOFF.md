@@ -1,8 +1,11 @@
 # Session Handoff
 - **Date:** 2026-12-07
-- **Current branch:** `feat/system-backup` (pushed; not merged to `main`). The Pi has this branch checked out. `feat/backups-to-nas` is already merged to main.
+- **Current branch:** `main` (at `dd69658` + this handoff). All feature branches are merged; the Pi runs `main`.
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
+  - Script guard (`dd69658`, deployed + restarted): while `/mnt/risk_backup` is not a mount, `/unraid/scripts` hides and `/unraid/run_script` refuses any NAS User Script mentioning `risk_backup`, `bisync` or the old `1_Sync_*` scripts (26 of them, checked live and cached 60 s). It fails closed when the NAS can't be checked.
+  - NAS edits (user approved): a guard line (`mountpoint -q /mnt/risk_backup || exit 1`) was added under the shebang of 20 old User Scripts, with `.bak-20261207` copies kept. `Master_Cloud_Sync` was set to Schedule Disabled by the user. redtop-billing `daily_backup.sh` and `app_snapshot.sh` now write to `/mnt/main_data/backups/redtop-billing/{db_backups,app_snapshots}` (`.bak-20261207` copies kept).
+  - First real OneDrive upload ran on 2026-12-07 at 21:57: state ok, 28 new files, 0 errors. The upload script has no `--dry-run`; the earlier dry run was a one-off manual test. The Pi key is already in Unraid's persistent `authorized_keys`.
   - OPi backups now go to NAS `root@10.0.100.5:/mnt/main_data/backups/opi/<category>/` (`flask`, `redtop`) via `rsync -a --delete`. 4 are kept locally in `/home/orangepi/backups/<category>/`. The dead `/mnt/risk_backup/RM_OneDrive/backup/flask` target is gone. The Pi never ran rclone itself.
   - New `system` category: `make_system_backup.sh` (cron Sat 02:45) writes `system_backup_<ts>.tar.gz` (mode 600, about 0.8 MB). It holds the Pi-hole v6 teleporter zip, `mysqldump --all-databases`, `/var/lib/homebridge` (no node_modules or log), `/etc/hb-service`, `/opt/obico-{cc2,u1}/config`, `~/.octoeverywhere-elegoo` (no logs), `/etc/lirc`, `/etc/nginx`, `/etc/systemd/system/*.service`, `go2rtc.yaml`, `~/.secrets`, `/root/.ssh` and a README_RESTORE. Ran it by hand and it was pushed to NAS `opi/system/`. The flask snapshot now skips `.agents` (back to about 12 MB).
   - All paths are in `backup_paths.conf` (bash-sourced, read by Python through `backup_config.py`).
@@ -14,12 +17,11 @@
   - Container recreated (3 new bind mounts). Live cron: push `30 1 * * 0` (moved from Sun 03:00 so it doesn't collide with the NAS upload); flask snapshot `30 2 * * 6`. Old crontab saved at `/root/crontab.before-backups-to-nas.txt` on the Pi.
 - **Files modified:** app.py, backup_to_nas.sh, py/make_backup.py, templates/index.html, static/js/scripts.js, static/css/custom.css, docker/docker-compose.yml, backup/host_configs/root_crontab.txt, docs/CODEMAP*.md; new: backup_paths.conf, backup_config.py, nas_backup_status.py, static/js/nas_backup.js
 - **Not verified / risks:**
-  - The card hasn't been checked in a logged-in browser on the live site. "Run now" hasn't been clicked.
-  - NAS log shows the last upload ran with `--dry-run`, yet the status file says `ok`. Check the NAS script.
-  - The redtop OPi (10.0.0.40 / 100.124.31.92) was unreachable, so its newest archive is still from Nov 12.
-  - The flask snapshot grew from 11 MB to 41 MB.
+  - The card and the Unraid tab's hidden-scripts note haven't been checked in a logged-in browser.
+  - The redtop OPi (`opi-redtop`) has been offline in Tailscale for 15 days and needs an on-site power-cycle. Its newest archive is from Nov 12.
+  - The redtop-billing scripts haven't run with their new paths yet (DB daily at 03:30, app snapshot monthly).
+  - `Manual_Folder_Caching` (array start) and `The Weekly Junk Purge Script` (Sun 03:00) still run; harmless.
   - The system archive contains keys and passwords, and it reaches OneDrive through the NAS upload (the flask snapshot already holds `.env` and `.ssh`). Toistypuds only exists as old data in NAS `onedrive-Backup/toistypuds`.
-  - The user must add the Pi key (`/home/orangepi/.ssh/id_rsa.pub`) to Unraid `/boot/config/ssh/root/authorized_keys` so it survives a NAS reboot.
 - **Current bug / blocker:** None.
-- **Exact next step:** Merge `feat/system-backup` into main and switch the Pi back to main (`git checkout main && git pull`, no restart needed). Then open the NAS tab while logged in and check the card.
+- **Exact next step:** After 03:30, check that `/mnt/main_data/backups/redtop-billing/db_backups/` has a new `redtop_*.db`. Open the NAS tab while logged in and check the card.
 - **Suggested model for next step:** Sonnet 5.5
