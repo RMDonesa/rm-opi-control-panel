@@ -38,6 +38,7 @@ from librouteros import connect
 from net_monitor import load_net_monitor_config, save_net_monitor_config, start_net_monitor
 import jw_charge
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
+import tts_engine
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -2710,9 +2711,11 @@ def handle_cctv_tuya_action():
 
 @app.route('/api/speak', methods=['POST'])
 def manual_speak():
-    text = (request.get_json(silent=True) or {}).get('text', '').strip()
+    payload = request.get_json(silent=True) or {}
+    text = (payload.get('text') or '').strip()
+    voice = payload.get('voice')
     if text:
-        say(text, use_tts_volume=True)
+        say(text, use_tts_volume=True, voice=voice)
         return jsonify({"status": "success", "message": "Speaking..."}), 200
     return jsonify({"status": "error", "message": "No text provided"}), 400
 
@@ -4012,13 +4015,15 @@ def load_alert_settings():
                     data["volume"] = 100
                 if "tts_volume" not in data:
                     data["tts_volume"] = 100
+                if "tts_voice" not in data:
+                    data["tts_voice"] = tts_engine.DEFAULT_VOICE
                 if "isp_failover" not in data:
                     data["isp_failover"] = True
                 if "mute_schedules" not in data:
                     data["mute_schedules"] = []
                 return data
         except: pass
-    return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "mute_schedules": []}
+    return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "tts_voice": tts_engine.DEFAULT_VOICE, "mute_schedules": []}
     
 alert_config = load_alert_settings()
 
@@ -4038,8 +4043,8 @@ def test_alert():
     say(f"This is a test of the solar alerts. Volume is at {vol} percent.")
     return jsonify({"status": "success"})
 
-def say(text, use_tts_volume=False):
-    """Generates audio dynamically with edge-tts (en-US-JennyNeural) and plays over hardware speaker"""
+def say(text, use_tts_volume=False, voice=None):
+    """Generates audio with edge-tts (MultilingualNeural / Filipino) + gTTS fallback and plays over hardware speaker"""
     try:
         def run_tts():
             current_settings = load_alert_settings()
@@ -4074,32 +4079,13 @@ def say(text, use_tts_volume=False):
                 
             scale_factor = int(32768 * (vol / 100.0))
             notify_path = "/tmp/notify.mp3"
-            generated = False
+            selected_voice = tts_engine.resolve_voice(voice or current_settings.get("tts_voice"))
 
-            # 1. Primary: edge-tts (US English Jenny Neural, neutral accent)
             try:
-                cmd = [
-                    "edge-tts",
-                    "--voice", "en-US-JennyNeural",
-                    "--rate=-4%",
-                    "--text", text,
-                    "--write-media", notify_path
-                ]
-                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=12)
-                if res.returncode == 0 and os.path.exists(notify_path) and os.path.getsize(notify_path) > 0:
-                    generated = True
+                generated = tts_engine.synthesize_to_file(text, notify_path, voice=selected_voice)
             except Exception as e:
-                print(f"[TTS] edge-tts error: {e}")
-
-            # 2. Fallback: gTTS (US English)
-            if not generated:
-                try:
-                    from gtts import gTTS
-                    tts = gTTS(text=text, lang='en', tld='com')
-                    tts.save(notify_path)
-                    generated = True
-                except Exception as e:
-                    print(f"[TTS] Fallback gTTS error: {e}")
+                print(f"[TTS] Synthesis error: {e}")
+                generated = False
 
             if generated:
                 silence_file = os.path.join(BASE_DIR, "audio/silence.mp3")
@@ -4114,17 +4100,18 @@ def say(text, use_tts_volume=False):
         print(f"Failed to execute say(): {e}")
 @app.route('/api/phone_speak', methods=['POST'])
 def phone_speak():
-    text = (request.get_json(silent=True) or {}).get('text', '').strip()
+    payload = request.get_json(silent=True) or {}
+    text = (payload.get('text') or '').strip()
     if not text:
         return jsonify({"status": "error", "message": "No text provided"}), 400
         
     try:
         import io
         from flask import send_file
-        
-        tts = gTTS(text=text, lang='en', tld='com')
-        audio_stream = io.BytesIO()
-        tts.write_to_fp(audio_stream)
+
+        selected_voice = tts_engine.resolve_voice(payload.get('voice') or load_alert_settings().get("tts_voice"))
+        audio_bytes = tts_engine.synthesize_mp3_bytes(text, voice=selected_voice)
+        audio_stream = io.BytesIO(audio_bytes)
         audio_stream.seek(0)
         
         return send_file(

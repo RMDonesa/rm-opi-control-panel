@@ -819,6 +819,23 @@
         <!-- Hidden Native HTML5 Audio Player Element -->
         <audio id="phone-audio-player" class="hidden"></audio>
 
+        <!-- Voice Selector (Multilingual English/Taglish + Filipino) -->
+        <div class="pt-1 pb-3 border-b border-gray-800">
+            <label for="tts-voice" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Voice (English / Taglish / Tagalog)</label>
+            <select id="tts-voice" onchange="changeTtsVoice(this.value)" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
+                <optgroup label="Multilingual (English + Taglish)">
+                    <option value="en-US-AvaMultilingualNeural">Ava — Warm Female (Default)</option>
+                    <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
+                    <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
+                    <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
+                </optgroup>
+                <optgroup label="Filipino (Tagalog)">
+                    <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
+                    <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
+                </optgroup>
+            </select>
+        </div>
+
         <!-- Dedicated TTS Tab Volume Control Slider -->
         <div class="pt-2 pb-4 border-b border-gray-800">
             <div class="flex items-center justify-between mb-2">

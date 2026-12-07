@@ -1484,10 +1484,13 @@ function sendTTS() {
         btn.innerHTML = '<span>⏳</span> Sending...';
         btn.classList.add('opacity-50', 'cursor-not-allowed');
 
+        const voiceEl = document.getElementById('tts-voice');
+        const voice = voiceEl ? voiceEl.value : undefined;
+
         fetch('/api/speak', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text })
+            body: JSON.stringify({ text: text, voice: voice })
         })
         .then(r => r.json())
         .then(data => {
@@ -1505,6 +1508,17 @@ function sendTTS() {
         });
     }
     
+
+function changeTtsVoice(val) {
+    if (window.currentAlertSettingsCache) {
+        window.currentAlertSettingsCache.tts_voice = val;
+        fetch('/api/alerts', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(window.currentAlertSettingsCache)
+        });
+    }
+}
 
 function adjustTtsTabVolume(val) {
     document.getElementById('tts-vol-display').innerText = val + "%";
@@ -1629,10 +1643,13 @@ function sendPhoneTTS() {
     btn.innerHTML = '<span>⏳</span> Generating...';
     btn.classList.add('opacity-50', 'cursor-not-allowed');
 
+    const voiceEl = document.getElementById('tts-voice');
+    const voice = voiceEl ? voiceEl.value : undefined;
+
     fetch('/api/phone_speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text })
+        body: JSON.stringify({ text: text, voice: voice })
     })
     .then(response => {
         if (!response.ok) throw new Error("Audio generation process dropped.");
@@ -3736,6 +3753,10 @@ function loadAlertSettings() {
             document.getElementById('tts-volume').value = data.tts_volume;
             document.getElementById('tts-vol-display').innerText = data.tts_volume + "%";
         }
+        const ttsVoiceEl = document.getElementById('tts-voice');
+        if (ttsVoiceEl && data.tts_voice) {
+            ttsVoiceEl.value = data.tts_voice;
+        }
 
         // Re-render fresh matrix loops
 const tbody = document.getElementById('mute-schedule-table-body');
@@ -3775,6 +3796,7 @@ document.querySelectorAll('.mute-config-row').forEach(row => {
         sunset_alert: document.getElementById('alert-sunset').checked,
         volume: parseInt(document.getElementById('alert-volume').value),
         tts_volume: parseInt(document.getElementById('tts-volume').value),
+        tts_voice: (document.getElementById('tts-voice') && document.getElementById('tts-voice').value) || 'en-US-AvaMultilingualNeural',
         mute_schedules: activeSchedules  // NEW: Save array data
     };
     
