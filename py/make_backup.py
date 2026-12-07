@@ -128,7 +128,7 @@ def main():
             "/home/orangepi/flask",
             os.path.join(snap_root, "flask"),
             symlinks=True,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git*", ".duckversions*", "backup")
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git*", ".duckversions*", "backup", ".agents")  # .agents = AI skill files
         )
 
         # 2. Export live host scripts, services, configs, and crontab

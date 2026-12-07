@@ -75,6 +75,10 @@ fi
 if ! ls "${LOCAL_BACKUP_DIR}"/flask/*.tar.gz >/dev/null 2>&1; then
     python3 "${SCRIPT_DIR}/py/make_backup.py" || log "ERROR: make_backup.py failed."
 fi
+# system: same for the weekly make_system_backup.sh run.
+if ! ls "${LOCAL_BACKUP_DIR}"/system/*.tar.gz >/dev/null 2>&1; then
+    bash "${SCRIPT_DIR}/make_system_backup.sh" || log "ERROR: make_system_backup.sh failed."
+fi
 
 for c in ${BACKUP_CATEGORIES}; do prune "${LOCAL_BACKUP_DIR}/${c}"; done
 

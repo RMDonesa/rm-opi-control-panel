@@ -31,7 +31,8 @@
 0 1 */2 * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --fetch >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
 0 2 */2 * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --consolidate >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
 0 3 */2 * * /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/hotspot_sync.py --provision >> /home/orangepi/flask/logs/hotspot_sync.log 2>&1
-# Backups: Sat 02:30 make flask snapshot; Sun 01:30 push all categories to NAS opi/
-# (before the NAS's own Sun 03:00 OneDrive upload). Paths in backup_paths.conf.
+# Backups: Sat 02:30 flask snapshot, Sat 02:45 system snapshot; Sun 01:30 push all categories
+# to NAS opi/ (before the NAS's own Sun 03:00 OneDrive upload). Paths in backup_paths.conf.
 30 2 * * 6 /home/orangepi/flask/run_with_env.sh /usr/bin/python3 /home/orangepi/flask/py/make_backup.py >> /home/orangepi/flask/logs/nas_backup.log 2>&1
+45 2 * * 6 /home/orangepi/flask/run_with_env.sh /home/orangepi/flask/make_system_backup.sh >> /home/orangepi/flask/logs/nas_backup.log 2>&1
 30 1 * * 0 /home/orangepi/flask/run_with_env.sh /home/orangepi/flask/backup_to_nas.sh >> /home/orangepi/flask/logs/nas_backup.log 2>&1
