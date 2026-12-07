@@ -1029,6 +1029,7 @@ function loadDevices() {
     // 11. BACKUP MONITORING
     // ==========================================
 function updateBackupStatus() {
+        if (!document.getElementById('backup-container')) return; // legacy tab not rendered (SHOW_LEGACY_CLOUD_SYNC off)
         fetch('/rclone_status')
         .then(r => r.json())
         .then(res => {
@@ -2139,7 +2140,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
         'relay-control-tab': updateRelayIndicators,
         'fan-settings': fetchCpuTemp,
-        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); },
+        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); if (window.loadOneDriveBackupCard) loadOneDriveBackupCard(); },
         'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); }
     };
     const tabTriggers = window.tabTriggers;

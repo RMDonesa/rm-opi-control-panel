@@ -40,6 +40,7 @@ import jw_charge
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import tts_engine
 import tts_phrases
+import nas_backup_status
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -585,7 +586,7 @@ def save_app_settings(settings):
 def home():
     fan_settings = load_fan_settings()
     fan_disabled = not fan_settings["fan_enabled"]
-    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID))
+    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC))
     # Never serve the page shell from browser cache/bfcache (Back after logout).
     resp.headers['Cache-Control'] = 'no-store'
     return resp
@@ -1657,7 +1658,16 @@ def upload_backup_to_mt():
         return jsonify({"status": "success", "message": f"Uploaded {filename} successfully."})
     except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
 
-# --- RCLONE SYNC SYSTEM WORKERS ---
+# --- RCLONE SYNC SYSTEM WORKERS (legacy) ---
+# The two-way rclone bisync (OneDrive/Google Drive/Dropbox <-> /mnt/risk_backup) was retired
+# after the NAS drive failure. False hides the Backups tab, makes /rclone_status return 404 and
+# blocks the Sync_*/Resync_*/1_Sync_*/OneDrive_weekly_bisync User Scripts. True restores it all.
+SHOW_LEGACY_CLOUD_SYNC = False
+LEGACY_SYNC_SCRIPT_RE = re.compile(r'^(Sync_|Resync_|1_Sync_)|OneDrive_weekly_bisync', re.IGNORECASE)
+
+def _legacy_sync_blocked(script_name):
+    return not SHOW_LEGACY_CLOUD_SYNC and bool(LEGACY_SYNC_SCRIPT_RE.search(script_name or ''))
+
 REMOTE_LOG_PATHS = {
     "Dropbox": "/mnt/cache_drive/appdata/rclone/logs/dropbox.log",
     "OneDrive": "/mnt/cache_drive/appdata/rclone/logs/onedrive.log",
@@ -1689,6 +1699,8 @@ def check_sync_log(service_name, remote_path):
 
 @app.route('/rclone_status')
 def get_rclone_status():
+    if not SHOW_LEGACY_CLOUD_SYNC:
+        return jsonify({"status": "disabled", "message": "Legacy cloud sync is disabled"}), 404
     cached = _cache_get('rclone_status')
     if cached is not None:
         return jsonify(cached)
@@ -1696,6 +1708,38 @@ def get_rclone_status():
     for name, path in REMOTE_LOG_PATHS.items(): results.append(check_sync_log(name, path))
     return jsonify(_cache_set('rclone_status', {"status": "success", "data": results}, 15))
     
+# --- ONEDRIVE BACKUP UPLOAD CARD (NAS tab; logic in nas_backup_status.py) ---
+@app.route('/nas/onedrive_backup/status')
+def nas_onedrive_backup_status():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    upload = _cache_get('onedrive_backup_status')
+    if upload is None:
+        upload = _cache_set('onedrive_backup_status', nas_backup_status.upload_status(), 60)
+    sizes = _cache_get('onedrive_backup_sizes')
+    if sizes is None and upload['reachable']:
+        sizes = nas_backup_status.backup_sizes()
+        if sizes is not None:
+            _cache_set('onedrive_backup_sizes', sizes, 600)  # du is slow on the array; refresh every 10 min
+    return jsonify({**upload, "sizes": sizes, "opi_push": nas_backup_status.opi_push_status()})
+
+@app.route('/nas/onedrive_backup/log')
+def nas_onedrive_backup_log():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    log = _cache_get('onedrive_backup_log')
+    if log is None:
+        log = nas_backup_status.upload_log(60)
+        if log is None:
+            return jsonify({"status": "unreachable", "message": "NAS unreachable"}), 503
+        _cache_set('onedrive_backup_log', log, 60)
+    return jsonify({"status": "success", "log": log})
+
+@app.route('/nas/onedrive_backup/run', methods=['POST'])
+def nas_onedrive_backup_run():
+    if session.get('user_role') != 'admin': return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    ok, message = nas_backup_status.run_upload_now()  # re-reads the status file, refuses while running
+    _cache_invalidate('onedrive_backup_status', 'onedrive_backup_log')
+    return jsonify({"status": "success" if ok else "error", "message": message}), (200 if ok else 409)
+
 # --- MIKROTIK USER SCRIPT INTERFACES ---
 @app.route('/unraid/scripts', methods=['GET'])
 def list_unraid_scripts():
@@ -1703,7 +1747,9 @@ def list_unraid_scripts():
     cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", "ls -1 /boot/config/plugins/user.scripts/scripts"]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
-        if result.returncode == 0: return jsonify({"status": "success", "scripts": [s.strip() for s in result.stdout.split('\n') if s.strip()]})
+        if result.returncode == 0:
+            scripts = [s.strip() for s in result.stdout.split('\n') if s.strip()]
+            return jsonify({"status": "success", "scripts": [s for s in scripts if not _legacy_sync_blocked(s)]})
         return jsonify({"status": "error", "message": result.stderr.strip()})
     except Exception as e: return jsonify({"status": "error", "message": str(e)})
 
@@ -1713,6 +1759,8 @@ def run_unraid_script():
     try:
         script_name = request.json.get('script_name')
         if not script_name: return jsonify({"status": "error", "message": "Missing variable script name"})
+        if _legacy_sync_blocked(script_name):
+            return jsonify({"status": "error", "message": f"{script_name} is disabled (legacy cloud sync retired)"}), 403
         subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", f"nohup bash \"/boot/config/plugins/user.scripts/scripts/{script_name}/script\" > /dev/null 2>&1 &"])
         return jsonify({"status": "success", "message": f"Started {script_name}"})
     except Exception as e: return jsonify({"status": "error", "message": str(e)})

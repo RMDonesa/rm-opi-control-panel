@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-import os, shutil, subprocess, tarfile, tempfile
+import glob, os, shutil, subprocess, sys, tarfile, tempfile
 from datetime import datetime
 
-BACKUP_DIR = "/home/orangepi/backups"
-ARCHIVE_PATH = os.path.join(BACKUP_DIR, "home_opi_backup.tar.gz")
-TMP_ARCHIVE = os.path.join(BACKUP_DIR, "home_opi_backup.tar.gz.tmp")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import backup_config  # noqa: E402  (backup_paths.conf in the flask folder)
+
+CONF = backup_config.load()
+BACKUP_DIR = os.path.join(CONF["LOCAL_BACKUP_DIR"], "flask")  # pushed to NAS opi/flask/ by backup_to_nas.sh
+KEEP = int(CONF["BACKUP_KEEP"])
+ARCHIVE_PATH = os.path.join(BACKUP_DIR, f"home_opi_backup_{datetime.now():%Y%m%d_%H%M%S}.tar.gz")
+TMP_ARCHIVE = os.path.join(BACKUP_DIR, ".home_opi_backup.tar.gz.tmp")
 
 README_TEXT = """========================================================================
 HOME ORANGE PI (10.0.100.40) - FRESH OS DISASTER RECOVERY GUIDE
@@ -23,9 +28,10 @@ HOME ORANGE PI (10.0.100.40) - FRESH OS DISASTER RECOVERY GUIDE
      sudo apt-get update && sudo apt-get install -y log2ram
 
 2. UNPACK THIS BACKUP & RUN RESTORE.PY
-   Copy home_opi_backup.tar.gz to /home/orangepi/ and run:
+   Copy the newest home_opi_backup_<date>.tar.gz (NAS: /mnt/main_data/backups/opi/flask/)
+   to /home/orangepi/ and run:
      cd /home/orangepi
-     tar -xzf home_opi_backup.tar.gz
+     tar -xzf home_opi_backup_<date>.tar.gz
      cd home_opi_snapshot
      sudo python3 restore.py
 
@@ -167,6 +173,12 @@ def main():
 
     size_mb = os.path.getsize(ARCHIVE_PATH) / (1024 * 1024)
     print(f"[{datetime.now()}] Created {ARCHIVE_PATH} ({size_mb:.2f} MB)")
+
+    # Retention: keep the newest KEEP archives (the NAS copy mirrors this set)
+    archives = sorted(glob.glob(os.path.join(BACKUP_DIR, "home_opi_backup_*.tar.gz")), key=os.path.getmtime, reverse=True)
+    for old in archives[KEEP:]:
+        os.remove(old)
+        print(f"[{datetime.now()}] Pruned {old}")
 
 if __name__ == "__main__":
     main()

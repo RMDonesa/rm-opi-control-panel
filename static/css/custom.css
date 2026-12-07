@@ -62,3 +62,33 @@ video::-webkit-media-controls-enclosure {
   transform-origin: center center;
   will-change: transform;
 }
+/* OneDrive Backup Upload card (NAS tab, static/js/nas_backup.js) */
+.od-card { background: var(--panel-2); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 1rem; color: var(--ink); }
+.od-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.od-title { font-weight: 700; letter-spacing: var(--tracking-wider); color: var(--ink); }
+.od-badge { display: inline-flex; align-items: center; padding: .2rem .65rem; border-radius: 999px; font-size: .75rem; font-weight: 700; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); }
+.od-badge--ok { color: var(--ok); }
+.od-badge--running { color: var(--line-network); }
+.od-badge--error { color: var(--bad); }
+.od-badge--overdue { color: var(--warn); }
+.od-badge--offline, .od-badge--loading { color: var(--ink-3); }
+.od-times { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .75rem; }
+.od-times dt { font-size: .7rem; color: var(--ink-3); }
+.od-times dd { font-size: .9rem; color: var(--ink); }
+.od-times time[title]:not([title=""]) { text-decoration: underline dotted var(--ink-3); cursor: help; }
+.od-error { color: var(--bad); font-size: .8rem; margin-bottom: .75rem; word-break: break-word; }
+.od-actions { display: flex; gap: .5rem; margin-bottom: .75rem; }
+.od-btn { flex: 1; min-height: 44px; border-radius: var(--r-sm); border: 1px solid var(--rule-strong); background: var(--panel); color: var(--ink); font-weight: 700; font-size: .8rem; }
+.od-btn--primary { border-color: var(--line-network); color: var(--line-network); }
+.od-btn:disabled { opacity: .45; cursor: not-allowed; }
+.od-log { max-height: 16rem; overflow: auto; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: .5rem; font-size: .7rem; line-height: 1.35; white-space: pre-wrap; word-break: break-all; color: var(--ink-2); margin-bottom: .75rem; }
+.od-sub { font-size: .75rem; color: var(--ink-2); margin-bottom: .25rem; word-break: break-all; }
+.od-list { font-size: .8rem; }
+.od-row { display: flex; gap: .5rem; justify-content: space-between; padding: .2rem 0; border-top: 1px solid var(--rule); color: var(--ink-2); }
+.od-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.od-row--sub { padding-left: 1rem; font-size: .75rem; color: var(--ink-3); justify-content: flex-start; flex-wrap: wrap; }
+.od-row--sub .od-num { margin-left: auto; }
+.od-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.od-note { font-size: .75rem; color: var(--ink-3); margin-top: .5rem; }
+.od-note--right { text-align: right; }
+.od-note--bad { color: var(--bad); }
