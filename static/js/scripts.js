@@ -5051,7 +5051,8 @@ function setupSwipeTabNavigation() {
 
   window.addEventListener('touchstart', (e) => {
     if (!e.touches || e.touches.length !== 1) return;
-    if (e.target.closest('.overflow-x-auto, input, textarea, select, canvas, iframe, #nav-arrow-left, #nav-arrow-right')) return;
+    // The tab strip (.lines) scrolls sideways itself; a swipe there must not switch tabs.
+    if (e.target.closest('.lines, .overflow-x-auto, input, textarea, select, canvas, iframe, #nav-arrow-left, #nav-arrow-right')) return;
 
     const t = e.touches[0];
     const screenW = window.innerWidth;

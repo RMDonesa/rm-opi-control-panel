@@ -1199,12 +1199,12 @@
     
 <div id="cctv-tab" class="tab hidden fixed inset-0 bg-black z-[9999] flex flex-col p-2 select-none">
     
-    <div class="flex justify-between items-center px-4 py-2 border-b border-gray-800/60 bg-gray-900/40 backdrop-blur-sm rounded-t-xl">
-        <div class="flex items-center gap-3">
-            <span class="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
-            <h2 class="text-sm font-bold tracking-wider text-gray-400 uppercase">Live Monitor Console</h2>
+    <div class="flex justify-between items-center gap-2 px-2 sm:px-4 py-2 border-b border-gray-800/60 bg-gray-900/40 backdrop-blur-sm rounded-t-xl">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3" style="min-width:0">
+            <span class="flex h-2 w-2 shrink-0 rounded-full bg-green-500 animate-pulse"></span>
+            <h2 class="cctv-title text-sm font-bold tracking-wider text-gray-400 uppercase">Live Monitor Console</h2>
             
-            <div class="flex items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
+            <div class="flex shrink-0 items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
     <span id="cctv-quality-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">LOW</span>
     <label class="relative inline-flex items-center cursor-pointer">
         <input type="checkbox" id="cctv-quality-toggle" class="sr-only peer" onchange="toggleCctvStreamQuality()">
@@ -1213,11 +1213,11 @@
     <span class="text-[10px] font-mono font-bold text-teal-400 tracking-wider">HIGH</span>
 </div>
 
-            <button onclick="launchICSeeApp()" class="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] uppercase px-2.5 py-1 rounded tracking-wide transition-all active:scale-95 shadow-md">
+            <button onclick="launchICSeeApp()" class="flex shrink-0 items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] uppercase px-2.5 py-1 rounded tracking-wide transition-all active:scale-95 shadow-md">
                 <span>📱</span> Open iCSee
             </button>
         </div>
-        <button onclick="closeCctvModal()" class="text-gray-400 hover:text-white text-3xl leading-none font-light px-2 focus:outline-none transition-colors">&times;</button>
+        <button onclick="closeCctvModal()" aria-label="Close CCTV" class="shrink-0 text-gray-400 hover:text-white text-3xl leading-none font-light px-2 focus:outline-none transition-colors">&times;</button>
     </div>
 
     <div id="cctv-grid-mount" class="flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10">

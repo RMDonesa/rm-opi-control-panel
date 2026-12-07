@@ -92,3 +92,7 @@ video::-webkit-media-controls-enclosure {
 .od-note { font-size: .75rem; color: var(--ink-3); margin-top: .5rem; }
 .od-note--right { text-align: right; }
 .od-note--bad { color: var(--bad); }
+
+/* CCTV header: hide the long title on phones so the LOW/HIGH toggle fits */
+#cctv-tab .cctv-title { display: none; }
+@media (min-width: 640px) { #cctv-tab .cctv-title { display: block; } }
