@@ -629,11 +629,12 @@ Feature-level map: `docs/CODEMAP.md`.
 | `app.py` | 6002 |  |
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
-| `backup_to_nas.sh` | 109 |  |
+| `backup_to_nas.sh` | 113 |  |
 | `generate_daily_codes.py` | 101 |  |
 | `hotspot_sync.py` | 358 |  |
 | `hub_wake.py` | 123 |  |
 | `jw_charge.py` | 88 |  |
+| `make_system_backup.sh` | 90 |  |
 | `nas_backup_status.py` | 118 |  |
 | `net_monitor.py` | 106 |  |
 | `patch_goodwe.py` | 23 |  |

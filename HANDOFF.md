@@ -1,9 +1,10 @@
 # Session Handoff
 - **Date:** 2026-12-07
-- **Current branch:** `feat/backups-to-nas` (pushed; not merged to `main`). The Pi has this branch checked out and running.
+- **Current branch:** `feat/system-backup` (pushed; not merged to `main`). The Pi has this branch checked out. `feat/backups-to-nas` is already merged to main.
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
   - OPi backups now go to NAS `root@10.0.100.5:/mnt/main_data/backups/opi/<category>/` (`flask`, `redtop`) via `rsync -a --delete`. 4 are kept locally in `/home/orangepi/backups/<category>/`. The dead `/mnt/risk_backup/RM_OneDrive/backup/flask` target is gone. The Pi never ran rclone itself.
+  - New `system` category: `make_system_backup.sh` (cron Sat 02:45) writes `system_backup_<ts>.tar.gz` (mode 600, about 0.8 MB). It holds the Pi-hole v6 teleporter zip, `mysqldump --all-databases`, `/var/lib/homebridge` (no node_modules or log), `/etc/hb-service`, `/opt/obico-{cc2,u1}/config`, `~/.octoeverywhere-elegoo` (no logs), `/etc/lirc`, `/etc/nginx`, `/etc/systemd/system/*.service`, `go2rtc.yaml`, `~/.secrets`, `/root/.ssh` and a README_RESTORE. Ran it by hand and it was pushed to NAS `opi/system/`. The flask snapshot now skips `.agents` (back to about 12 MB).
   - All paths are in `backup_paths.conf` (bash-sourced, read by Python through `backup_config.py`).
   - Push status file `data/opi_backup_status.json` holds `{last_run, state ok|error, message, last_success}`. Exit codes: 2 = NAS unreachable, 3 = push failed. Local copies are never deleted when a push fails.
   - Ran `make_backup.py` and `backup_to_nas.sh` by hand on the Pi: exit 0, and the archives are listed on the NAS. Tested the NAS-unreachable path against a fake host: exit 2, error status written, local files kept.
@@ -17,8 +18,8 @@
   - NAS log shows the last upload ran with `--dry-run`, yet the status file says `ok`. Check the NAS script.
   - The redtop OPi (10.0.0.40 / 100.124.31.92) was unreachable, so its newest archive is still from Nov 12.
   - The flask snapshot grew from 11 MB to 41 MB.
-  - No Docker-volume or Toistypuds backup exists on the Pi. The container has no named volumes, and all its bind-mounted data is inside the flask snapshot. Toistypuds only exists as old data in NAS `onedrive-Backup/toistypuds`.
+  - The system archive contains keys and passwords, and it reaches OneDrive through the NAS upload (the flask snapshot already holds `.env` and `.ssh`). Toistypuds only exists as old data in NAS `onedrive-Backup/toistypuds`.
   - The user must add the Pi key (`/home/orangepi/.ssh/id_rsa.pub`) to Unraid `/boot/config/ssh/root/authorized_keys` so it survives a NAS reboot.
 - **Current bug / blocker:** None.
-- **Exact next step:** Open the NAS tab while logged in and check the card. Then merge `feat/backups-to-nas` into main and switch the Pi back to main (`git checkout main && git pull`).
+- **Exact next step:** Merge `feat/system-backup` into main and switch the Pi back to main (`git checkout main && git pull`, no restart needed). Then open the NAS tab while logged in and check the card.
 - **Suggested model for next step:** Sonnet 5.5
