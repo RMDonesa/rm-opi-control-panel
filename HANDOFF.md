@@ -1,18 +1,24 @@
 # Session Handoff
-- **Date:** 2026-12-06
-- **Current branch:** `chore/handoff-deployed` (from `main`, which equals `origin/main` at `8ed911f`; handoff doc only)
-- **Last AI used:** Antigravity (Claude Sonnet 5.5)
+- **Date:** 2026-12-07
+- **Current branch:** `feat/backups-to-nas` (pushed; not merged to `main`). The Pi has this branch checked out and running.
+- **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - Merged `feat/perf-and-ui-polish` (15 commits, A1–A8 perf + B1–B8 UI) into `main` (fast-forward) and pushed to origin.
-  - Deployed to Pi: `git pull` (now at `8ed911f`) + `docker restart rm_opi_dashboard`. No new .py modules or pip deps.
-  - Live checks (read-only, curl from Pi on `127.0.0.1:5000`; container uses host network): container Up, no error/traceback in logs for 5 min, `/` = 200 + gzip, `scripts.js`/`chart.min.js`/`qrcode.min.js`/`sw.js`/`theme.css` = 200, `/api/glance` 0.48s cold then ~0.008s warm (TTL cache working).
-  - No relay, Tuya, alarm or MikroTik write calls were made.
-- **Files modified:** `HANDOFF.md` only this session (code deployed was already committed).
+  - OPi backups now go to NAS `root@10.0.100.5:/mnt/main_data/backups/opi/<category>/` (`flask`, `redtop`) via `rsync -a --delete`. 4 are kept locally in `/home/orangepi/backups/<category>/`. The dead `/mnt/risk_backup/RM_OneDrive/backup/flask` target is gone. The Pi never ran rclone itself.
+  - All paths are in `backup_paths.conf` (bash-sourced, read by Python through `backup_config.py`).
+  - Push status file `data/opi_backup_status.json` holds `{last_run, state ok|error, message, last_success}`. Exit codes: 2 = NAS unreachable, 3 = push failed. Local copies are never deleted when a push fails.
+  - Ran `make_backup.py` and `backup_to_nas.sh` by hand on the Pi: exit 0, and the archives are listed on the NAS. Tested the NAS-unreachable path against a fake host: exit 2, error status written, local files kept.
+  - `SHOW_LEGACY_CLOUD_SYNC = False` (app.py, RCLONE section): the Backups tab and its menu button are not rendered, `/rclone_status` returns 404 (checked live), and `_legacy_sync_blocked` hides and refuses `Sync_*`/`Resync_*`/`1_Sync_*`/`OneDrive_weekly_bisync` in `/unraid/scripts` and `/unraid/run_script`.
+  - NAS tab card "OneDrive Backup Upload" (`nas_backup_status.py`, `static/js/nas_backup.js`, `.od-*` in custom.css): `/nas/onedrive_backup/status|log|run`. Status is cached 60 s, sizes 10 min. Checked the module output inside the container against the real NAS. Checked the layout with mock data at 375px.
+  - NAS status file format: `{"last_run", "state": running|ok|error, "message", "exit_code", "last_success"}`, at `/mnt/cache_drive/appdata/rclone/logs/backups_to_onedrive.status.json`.
+  - Container recreated (3 new bind mounts). Live cron: push `30 1 * * 0` (moved from Sun 03:00 so it doesn't collide with the NAS upload); flask snapshot `30 2 * * 6`. Old crontab saved at `/root/crontab.before-backups-to-nas.txt` on the Pi.
+- **Files modified:** app.py, backup_to_nas.sh, py/make_backup.py, templates/index.html, static/js/scripts.js, static/css/custom.css, docker/docker-compose.yml, backup/host_configs/root_crontab.txt, docs/CODEMAP*.md; new: backup_paths.conf, backup_config.py, nas_backup_status.py, static/js/nas_backup.js
 - **Not verified / risks:**
-  - Browser check of lazy-loaded charts (Solar/Power/JWatt), CCTV HLS (hls.js comes from jsDelivr CDN, not local), Wi-Fi QR, Relay ON/OFF pills, theme toggle and new service worker: not done yet.
-  - Not exercised: DITO/PLDT cache individually, hotspot profile cache invalidation on switch, emergency banner.
-  - Static files are `direct_passthrough`, so gzip only covers HTML/JSON (not static JS/CSS). `/api/glance` (~959 B) is under the 1 KB gzip threshold.
-  - `.claude/launch.json` and `.playwright-cli/` remain uncommitted locally on purpose.
-- **Current bug / blocker:** None known.
-- **Exact next step:** User opens the live panel (phone + desktop, hard refresh) and checks the CCTV, Solar/Power and Wi-Fi Codes tabs. Report any broken tab. Rollback = `git revert` on main, then Pi pull + restart (ask before ssh).
-- **Suggested model for next step:** Sonnet 5.5 (UI fixes or optional static-gzip follow-up); delete merged branch `feat/perf-and-ui-polish` only after asking.
+  - The card hasn't been checked in a logged-in browser on the live site. "Run now" hasn't been clicked.
+  - NAS log shows the last upload ran with `--dry-run`, yet the status file says `ok`. Check the NAS script.
+  - The redtop OPi (10.0.0.40 / 100.124.31.92) was unreachable, so its newest archive is still from Nov 12.
+  - The flask snapshot grew from 11 MB to 41 MB.
+  - No Docker-volume or Toistypuds backup exists on the Pi. The container has no named volumes, and all its bind-mounted data is inside the flask snapshot. Toistypuds only exists as old data in NAS `onedrive-Backup/toistypuds`.
+  - The user must add the Pi key (`/home/orangepi/.ssh/id_rsa.pub`) to Unraid `/boot/config/ssh/root/authorized_keys` so it survives a NAS reboot.
+- **Current bug / blocker:** None.
+- **Exact next step:** Open the NAS tab while logged in and check the card. Then merge `feat/backups-to-nas` into main and switch the Pi back to main (`git checkout main && git pull`).
+- **Suggested model for next step:** Sonnet 5.5
