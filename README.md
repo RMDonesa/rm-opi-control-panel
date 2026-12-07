@@ -53,3 +53,7 @@ The compose file mounts host devices (`/dev`, `/sys`) and runs privileged so the
 ## License
 
 MIT
+
+---
+
+Maintained by Rey Maurice Donesa: Systems, Network, IoT & Solar Automation in General Santos City (https://rmdonesa.com/builds/solar-inverter-cooling-dashboard/).
