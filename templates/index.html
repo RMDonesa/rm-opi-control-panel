@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts3" defer></script>
   <script src="/static/js/cctv-player.js?v=1" defer></script>
   <script src="/static/js/powerline.js?v=2" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
@@ -701,6 +701,33 @@
             <input type="checkbox" id="alert-sunset" class="w-6 h-6 accent-teal-500">
         </label>
 
+        <div class="pt-4 border-t border-gray-700 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <label for="alert-voice" class="text-white font-bold">Alert Voice (English / Taglish / Tagalog)</label>
+                <span id="alert-cache-status" class="text-xs font-mono text-gray-400">Cache: --</span>
+            </div>
+            <select id="alert-voice" onchange="syncVoiceDropdowns(this.value)" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
+                <optgroup label="Multilingual (English + Taglish)">
+                    <option value="en-US-AvaMultilingualNeural">Ava — Warm Female (Default)</option>
+                    <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
+                    <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
+                    <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
+                </optgroup>
+                <optgroup label="Filipino (Tagalog)">
+                    <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
+                    <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
+                </optgroup>
+            </select>
+            <div class="flex flex-wrap gap-2 justify-end">
+                <button type="button" onclick="saveVoiceSetting('alert-voice')" id="btn-save-alert-voice" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
+                    💾 Save Voice
+                </button>
+                <button type="button" onclick="cacheAlertPhrasesNow()" id="btn-cache-alerts" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
+                    ⚡ Cache Alerts Now
+                </button>
+            </div>
+        </div>
+
         <div class="pt-4 border-t border-gray-700">
             <div class="flex items-center justify-between mb-3">
                 <span class="text-white font-bold">Speaker Volume</span>
@@ -822,18 +849,23 @@
         <!-- Voice Selector (Multilingual English/Taglish + Filipino) -->
         <div class="pt-1 pb-3 border-b border-gray-800">
             <label for="tts-voice" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Voice (English / Taglish / Tagalog)</label>
-            <select id="tts-voice" onchange="changeTtsVoice(this.value)" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
-                <optgroup label="Multilingual (English + Taglish)">
-                    <option value="en-US-AvaMultilingualNeural">Ava — Warm Female (Default)</option>
-                    <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
-                    <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
-                    <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
-                </optgroup>
-                <optgroup label="Filipino (Tagalog)">
-                    <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
-                    <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
-                </optgroup>
-            </select>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <select id="tts-voice" onchange="changeTtsVoice(this.value)" class="flex-1 bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
+                    <optgroup label="Multilingual (English + Taglish)">
+                        <option value="en-US-AvaMultilingualNeural">Ava — Warm Female (Default)</option>
+                        <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
+                        <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
+                        <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
+                    </optgroup>
+                    <optgroup label="Filipino (Tagalog)">
+                        <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
+                        <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
+                    </optgroup>
+                </select>
+                <button type="button" onclick="saveVoiceSetting('tts-voice')" id="btn-save-tts-voice" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow transition-all active:scale-95 whitespace-nowrap">
+                    💾 Save Voice
+                </button>
+            </div>
         </div>
 
         <!-- Dedicated TTS Tab Volume Control Slider -->
@@ -856,6 +888,22 @@
             <button onclick="dispatchTtsAnnouncement()" id="btn-main-tts" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
                 <span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi Speaker</span>
             </button>
+        </div>
+
+        <!-- SAVED PHRASES (INSTANT CACHED ANNOUNCEMENTS) -->
+        <div class="pt-2 pb-4 border-b border-gray-800 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <div>
+                    <h3 class="text-teal-400 font-bold text-sm uppercase tracking-wider">Saved Phrases (Instant Cached)</h3>
+                    <p class="text-[11px] text-gray-400">Cached permanently on disk until deleted. Plays using the Pi / Device toggle below.</p>
+                </div>
+                <button type="button" onclick="openAddPhraseModal()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">
+                    ➕ Add Phrase
+                </button>
+            </div>
+            <div id="saved-phrases-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <p class="text-xs text-gray-500 col-span-full">No saved phrases yet.</p>
+            </div>
         </div>
 
         <!-- SEPARATE DYNAMIC SOUNDBOARD BOX FRAME SECTION WITH INTEGRATED ROUTING TOGGLE -->
@@ -885,6 +933,45 @@
             </div>
         </div>
 
+    </div>
+</div>
+
+<!-- ADD SAVED PHRASE MODAL -->
+<div id="tts-phrase-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this) closeAddPhraseModal()">
+    <div class="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md p-5 space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 class="text-lg font-bold text-teal-300">Add Saved Phrase</h3>
+            <button type="button" onclick="closeAddPhraseModal()" class="text-gray-400 hover:text-white text-xl leading-none px-2">✕</button>
+        </div>
+        <div class="space-y-3">
+            <div>
+                <label for="tts-phrase-label" class="block text-xs font-bold text-gray-400 uppercase mb-1">Short Label (Optional)</label>
+                <input id="tts-phrase-label" type="text" maxlength="60" placeholder="e.g. Dinner Time" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none">
+            </div>
+            <div>
+                <label for="tts-phrase-text" class="block text-xs font-bold text-gray-400 uppercase mb-1">Phrase to Speak</label>
+                <textarea id="tts-phrase-text" rows="3" placeholder="e.g. Kain na po, ready na ang pagkain!" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none resize-none"></textarea>
+            </div>
+            <div>
+                <label for="tts-phrase-voice" class="block text-xs font-bold text-gray-400 uppercase mb-1">Voice</label>
+                <select id="tts-phrase-voice" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none">
+                    <optgroup label="Multilingual (English + Taglish)">
+                        <option value="en-US-AvaMultilingualNeural">Ava — Warm Female</option>
+                        <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
+                        <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
+                        <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
+                    </optgroup>
+                    <optgroup label="Filipino (Tagalog)">
+                        <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
+                        <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
+                    </optgroup>
+                </select>
+            </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeAddPhraseModal()" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold px-4 py-2.5 rounded-lg">Cancel</button>
+            <button type="button" onclick="saveNewTtsPhrase()" id="btn-save-tts-phrase" class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow">💾 Save &amp; Cache</button>
+        </div>
     </div>
 </div>
 

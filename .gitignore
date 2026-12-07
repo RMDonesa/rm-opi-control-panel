@@ -11,6 +11,7 @@ node_modules/
 
 logs/
 audio/tts_cache/
+audio/tts_phrases/
 mikrotik/
 tuya/
 solar/

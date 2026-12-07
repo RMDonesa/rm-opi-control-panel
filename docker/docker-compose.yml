@@ -34,6 +34,7 @@ services:
       - /home/orangepi/flask/spotify_idle.py:/home/orangepi/flask/spotify_idle.py:ro
       - /home/orangepi/flask/tuya_power.py:/home/orangepi/flask/tuya_power.py:ro
       - /home/orangepi/flask/tts_engine.py:/home/orangepi/flask/tts_engine.py:ro
+      - /home/orangepi/flask/tts_phrases.py:/home/orangepi/flask/tts_phrases.py:ro
       - /home/orangepi/flask/generate_daily_codes.py:/home/orangepi/flask/generate_daily_codes.py:ro
       - /home/orangepi/flask/hotspot_sync.py:/home/orangepi/flask/hotspot_sync.py:ro
       - /home/orangepi/flask/config:/home/orangepi/flask/config

@@ -39,6 +39,7 @@ from net_monitor import load_net_monitor_config, save_net_monitor_config, start_
 import jw_charge
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import tts_engine
+import tts_phrases
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -4026,6 +4027,8 @@ def load_alert_settings():
     return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "tts_voice": tts_engine.DEFAULT_VOICE, "mute_schedules": []}
     
 TTS_CACHE_DIR = os.path.join(BASE_DIR, "audio/tts_cache")
+TTS_PHRASES_FILE = os.path.join(BASE_DIR, "config/tts_phrases.json")
+TTS_PHRASES_AUDIO_DIR = os.path.join(BASE_DIR, "audio/tts_phrases")
 alert_config = load_alert_settings()
 tts_engine.prewarm_common_alerts(alert_config.get("tts_voice"), TTS_CACHE_DIR)
 
@@ -4033,15 +4036,79 @@ tts_engine.prewarm_common_alerts(alert_config.get("tts_voice"), TTS_CACHE_DIR)
 def handle_alerts():
     global alert_config
     if request.method == 'POST':
+        payload = request.get_json(silent=True) or {}
         prev_voice = alert_config.get("tts_voice")
-        alert_config = request.json
+        merged = dict(load_alert_settings())
+        merged.update(payload)
+        merged["tts_voice"] = tts_engine.resolve_voice(merged.get("tts_voice"))
+        alert_config = merged
         with open(ALERTS_FILE, 'w') as f:
             json.dump(alert_config, f)
         new_voice = alert_config.get("tts_voice")
         if new_voice and new_voice != prev_voice:
             tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR)
-        return jsonify({"status": "success"})
+        return jsonify({"status": "success", "tts_voice": new_voice})
     return jsonify(alert_config)
+
+@app.route('/api/tts/cache', methods=['GET', 'POST'])
+def tts_cache_endpoint():
+    if request.method == 'POST':
+        payload = request.get_json(silent=True) or {}
+        voice = tts_engine.resolve_voice(payload.get("voice") or load_alert_settings().get("tts_voice"))
+        status = tts_engine.prewarm_sync(voice, TTS_CACHE_DIR)
+        return jsonify({"status": "success", **status})
+    voice = request.args.get("voice") or load_alert_settings().get("tts_voice")
+    return jsonify({"status": "success", **tts_engine.cache_status(voice, TTS_CACHE_DIR)})
+
+@app.route('/api/tts/phrases', methods=['GET', 'POST'])
+def tts_phrases_endpoint():
+    if request.method == 'POST':
+        payload = request.get_json(silent=True) or {}
+        text = (payload.get("text") or "").strip()
+        label = (payload.get("label") or "").strip()
+        voice = payload.get("voice") or load_alert_settings().get("tts_voice")
+        if not text:
+            return jsonify({"status": "error", "message": "Phrase text is required"}), 400
+        try:
+            entry = tts_phrases.add_phrase(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR, text, label=label, voice=voice)
+            return jsonify({"status": "success", "phrase": entry}), 201
+        except Exception as e:
+            logger.error(f"Failed to save TTS phrase: {e}")
+            return jsonify({"status": "error", "message": str(e)}), 500
+    phrases = tts_phrases.list_phrases(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR)
+    return jsonify({"status": "success", "phrases": phrases})
+
+@app.route('/api/tts/phrases/<phrase_id>/play', methods=['POST'])
+def play_tts_phrase_endpoint(phrase_id):
+    payload = request.get_json(silent=True) or {}
+    target = payload.get("target", "pi")
+    try:
+        item, mp3_path = tts_phrases.ensure_phrase_audio(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR, phrase_id)
+        if not item:
+            return jsonify({"status": "error", "message": "Phrase not found"}), 404
+        if target == "pi":
+            current_settings = load_alert_settings()
+            vol = current_settings.get("tts_volume", 100)
+            scale_factor = int(32768 * (vol / 100.0))
+            silence_file = os.path.join(BASE_DIR, "audio/silence.mp3")
+            play_args = ["mpg123", "-f", str(scale_factor)]
+            if os.path.exists(silence_file):
+                play_args.append(silence_file)
+            play_args.append(mp3_path)
+            subprocess.Popen(play_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return jsonify({"status": "success", "message": f"Playing {item['label']}"}), 200
+        from flask import send_file
+        return send_file(mp3_path, mimetype='audio/mpeg', as_attachment=False, download_name=f"{phrase_id}.mp3")
+    except Exception as e:
+        logger.error(f"Failed to play TTS phrase {phrase_id}: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/tts/phrases/<phrase_id>', methods=['DELETE'])
+def delete_tts_phrase_endpoint(phrase_id):
+    deleted = tts_phrases.delete_phrase(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR, phrase_id)
+    if not deleted:
+        return jsonify({"status": "error", "message": "Phrase not found"}), 404
+    return jsonify({"status": "success"})
 
 @app.route('/api/alerts/test', methods=['POST'])
 def test_alert():

@@ -1509,15 +1509,276 @@ function sendTTS() {
     }
     
 
-function changeTtsVoice(val) {
+function syncVoiceDropdowns(val) {
+    const ttsEl = document.getElementById('tts-voice');
+    const alertEl = document.getElementById('alert-voice');
+    if (ttsEl && ttsEl.value !== val) ttsEl.value = val;
+    if (alertEl && alertEl.value !== val) alertEl.value = val;
     if (window.currentAlertSettingsCache) {
         window.currentAlertSettingsCache.tts_voice = val;
-        fetch('/api/alerts', {
+    }
+    loadAlertCacheStatus(val);
+}
+
+function changeTtsVoice(val) {
+    syncVoiceDropdowns(val);
+    fetch('/api/alerts', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ tts_voice: val })
+    }).catch(() => {});
+}
+
+function saveVoiceSetting(selectId) {
+    const el = document.getElementById(selectId);
+    const val = el ? el.value : 'en-US-AvaMultilingualNeural';
+    const btnId = selectId === 'alert-voice' ? 'btn-save-alert-voice' : 'btn-save-tts-voice';
+    const btn = document.getElementById(btnId);
+    syncVoiceDropdowns(val);
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Saving...';
+    }
+    fetch('/api/alerts', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ tts_voice: val })
+    })
+    .then(r => r.json())
+    .then(() => {
+        if (btn) btn.textContent = '✅ Saved';
+        setTimeout(() => loadAlertCacheStatus(val), 1500);
+    })
+    .catch(() => {
+        if (btn) btn.textContent = '❌ Error';
+    })
+    .finally(() => {
+        setTimeout(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '💾 Save Voice';
+            }
+        }, 1400);
+    });
+}
+
+function loadAlertCacheStatus(voiceOverride) {
+    const statusEl = document.getElementById('alert-cache-status');
+    if (!statusEl) return;
+    const alertEl = document.getElementById('alert-voice');
+    const voice = voiceOverride || (alertEl && alertEl.value) || '';
+    const qs = voice ? ('?voice=' + encodeURIComponent(voice)) : '';
+    fetch('/api/tts/cache' + qs)
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'success') {
+                statusEl.textContent = `Cached ${d.cached}/${d.total}`;
+                statusEl.className = d.cached >= d.total
+                    ? 'text-xs font-mono text-emerald-400'
+                    : 'text-xs font-mono text-amber-400';
+            }
+        })
+        .catch(() => {});
+}
+
+function cacheAlertPhrasesNow() {
+    const btn = document.getElementById('btn-cache-alerts');
+    const alertEl = document.getElementById('alert-voice');
+    const voice = alertEl ? alertEl.value : undefined;
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Caching...';
+    }
+    fetch('/api/tts/cache', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ voice: voice })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.status === 'success') {
+            const statusEl = document.getElementById('alert-cache-status');
+            if (statusEl) {
+                statusEl.textContent = `Cached ${d.cached}/${d.total}`;
+                statusEl.className = d.cached >= d.total
+                    ? 'text-xs font-mono text-emerald-400'
+                    : 'text-xs font-mono text-amber-400';
+            }
+            if (btn) btn.textContent = `✅ Cached ${d.cached}/${d.total}`;
+        } else if (btn) {
+            btn.textContent = '❌ Failed';
+        }
+    })
+    .catch(() => {
+        if (btn) btn.textContent = '❌ Error';
+    })
+    .finally(() => {
+        setTimeout(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = '⚡ Cache Alerts Now';
+            }
+        }, 2000);
+    });
+}
+
+function loadSavedTtsPhrases() {
+    fetch('/api/tts/phrases')
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'success') renderSavedTtsPhrases(d.phrases || []);
+        })
+        .catch(() => {});
+}
+
+function renderSavedTtsPhrases(phrases) {
+    const container = document.getElementById('saved-phrases-container');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!phrases.length) {
+        const empty = document.createElement('p');
+        empty.className = 'text-xs text-gray-500 col-span-full';
+        empty.textContent = 'No saved phrases yet. Click "Add Phrase" to cache one for instant playback.';
+        container.appendChild(empty);
+        return;
+    }
+    phrases.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 bg-gray-800/90 border border-gray-700 rounded-lg p-1.5';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'flex-1 text-left px-2.5 py-2 rounded-md hover:bg-gray-700/80 transition-all active:scale-95 min-w-0';
+        playBtn.onclick = () => playSavedTtsPhrase(p.id, playBtn);
+
+        const title = document.createElement('div');
+        title.className = 'text-xs font-bold text-white truncate';
+        title.textContent = '🔊 ' + (p.label || p.text);
+
+        const sub = document.createElement('div');
+        sub.className = 'text-[10px] text-gray-400 truncate';
+        sub.textContent = p.text;
+
+        playBtn.appendChild(title);
+        playBtn.appendChild(sub);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Delete saved phrase';
+        delBtn.className = 'px-2.5 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-900/30 rounded-md transition-all active:scale-95';
+        delBtn.textContent = '🗑️';
+        delBtn.onclick = () => deleteSavedTtsPhrase(p.id, p.label || p.text);
+
+        row.appendChild(playBtn);
+        row.appendChild(delBtn);
+        container.appendChild(row);
+    });
+}
+
+function openAddPhraseModal() {
+    const modal = document.getElementById('tts-phrase-modal');
+    const ttsVoice = document.getElementById('tts-voice');
+    const modalVoice = document.getElementById('tts-phrase-voice');
+    const labelEl = document.getElementById('tts-phrase-label');
+    const textEl = document.getElementById('tts-phrase-text');
+    if (labelEl) labelEl.value = '';
+    if (textEl) textEl.value = '';
+    if (ttsVoice && modalVoice) modalVoice.value = ttsVoice.value;
+    if (modal) modal.classList.remove('hidden');
+    if (textEl) setTimeout(() => textEl.focus(), 50);
+}
+
+function closeAddPhraseModal() {
+    const modal = document.getElementById('tts-phrase-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function saveNewTtsPhrase() {
+    const labelEl = document.getElementById('tts-phrase-label');
+    const textEl = document.getElementById('tts-phrase-text');
+    const voiceEl = document.getElementById('tts-phrase-voice');
+    const btn = document.getElementById('btn-save-tts-phrase');
+    const text = textEl ? textEl.value.trim() : '';
+    const label = labelEl ? labelEl.value.trim() : '';
+    const voice = voiceEl ? voiceEl.value : undefined;
+    if (!text) return alert('Please enter a phrase to save.');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Caching...';
+    }
+    fetch('/api/tts/phrases', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ label: label, text: text, voice: voice })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.status !== 'success') {
+            alert('Error: ' + (d.message || 'Could not save phrase'));
+            return;
+        }
+        closeAddPhraseModal();
+        loadSavedTtsPhrases();
+    })
+    .catch(() => alert('Network error while saving phrase.'))
+    .finally(() => {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '💾 Save & Cache';
+        }
+    });
+}
+
+function playSavedTtsPhrase(phraseId, btn) {
+    const toggle = document.getElementById('sfx-routing-toggle');
+    const target = (toggle && !toggle.checked) ? 'phone' : 'pi';
+    if (btn) btn.classList.add('opacity-60');
+    if (target === 'pi') {
+        fetch('/api/tts/phrases/' + encodeURIComponent(phraseId) + '/play', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(window.currentAlertSettingsCache)
+            body: JSON.stringify({ target: 'pi' })
+        })
+        .catch(() => alert('Failed to play saved phrase.'))
+        .finally(() => {
+            if (btn) setTimeout(() => btn.classList.remove('opacity-60'), 400);
+        });
+    } else {
+        const audioPlayer = document.getElementById('phone-audio-player');
+        if (audioPlayer) {
+            audioPlayer.pause();
+            audioPlayer.currentTime = 0;
+        }
+        fetch('/api/tts/phrases/' + encodeURIComponent(phraseId) + '/play', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ target: 'phone' })
+        })
+        .then(r => {
+            if (!r.ok) throw new Error('Audio stream error');
+            return r.blob();
+        })
+        .then(blob => {
+            if (!audioPlayer) return;
+            const url = URL.createObjectURL(blob);
+            audioPlayer.src = url;
+            const vol = parseInt(document.getElementById('tts-volume')?.value) || 100;
+            audioPlayer.volume = Math.max(0, Math.min(1, vol / 100));
+            audioPlayer.play().catch(() => {});
+        })
+        .catch(() => alert('Failed to play saved phrase on this device.'))
+        .finally(() => {
+            if (btn) setTimeout(() => btn.classList.remove('opacity-60'), 400);
         });
     }
+}
+
+function deleteSavedTtsPhrase(phraseId, label) {
+    if (!confirm(`Delete saved phrase "${label}" and its cached audio?`)) return;
+    fetch('/api/tts/phrases/' + encodeURIComponent(phraseId), { method: 'DELETE' })
+        .then(r => r.json())
+        .then(() => loadSavedTtsPhrases())
+        .catch(() => alert('Failed to delete saved phrase.'));
 }
 
 function adjustTtsTabVolume(val) {
@@ -1811,13 +2072,13 @@ document.addEventListener("DOMContentLoaded", function() {
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
         'cctv-tab': () => ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout()),
-        'tts-tab': loadDynamicSoundboardButtons,
+        'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
         'relay-control-tab': updateRelayIndicators,
         'fan-settings': fetchCpuTemp,
         'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); },
-        'alerts-tab': pollEmergencyStatus
+        'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); }
     };
     const tabTriggers = window.tabTriggers;
 
@@ -3754,8 +4015,11 @@ function loadAlertSettings() {
             document.getElementById('tts-vol-display').innerText = data.tts_volume + "%";
         }
         const ttsVoiceEl = document.getElementById('tts-voice');
-        if (ttsVoiceEl && data.tts_voice) {
-            ttsVoiceEl.value = data.tts_voice;
+        const alertVoiceEl = document.getElementById('alert-voice');
+        if (data.tts_voice) {
+            if (ttsVoiceEl) ttsVoiceEl.value = data.tts_voice;
+            if (alertVoiceEl) alertVoiceEl.value = data.tts_voice;
+            loadAlertCacheStatus(data.tts_voice);
         }
 
         // Re-render fresh matrix loops
@@ -3796,7 +4060,9 @@ document.querySelectorAll('.mute-config-row').forEach(row => {
         sunset_alert: document.getElementById('alert-sunset').checked,
         volume: parseInt(document.getElementById('alert-volume').value),
         tts_volume: parseInt(document.getElementById('tts-volume').value),
-        tts_voice: (document.getElementById('tts-voice') && document.getElementById('tts-voice').value) || 'en-US-AvaMultilingualNeural',
+        tts_voice: (document.getElementById('alert-voice') && document.getElementById('alert-voice').value)
+            || (document.getElementById('tts-voice') && document.getElementById('tts-voice').value)
+            || 'en-US-AvaMultilingualNeural',
         mute_schedules: activeSchedules  // NEW: Save array data
     };
     

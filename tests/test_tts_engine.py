@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import tts_engine
+import tts_phrases
 
 
 class TestTtsEngine(unittest.TestCase):
@@ -102,6 +103,30 @@ class TestTtsEngine(unittest.TestCase):
     def test_empty_text_raises(self):
         with self.assertRaises(ValueError):
             tts_engine.synthesize_mp3_bytes("   ")
+
+    def test_saved_phrases_add_list_delete_lifecycle(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store_file = os.path.join(tmpdir, "tts_phrases.json")
+            audio_dir = os.path.join(tmpdir, "tts_phrases")
+            with patch.object(tts_engine, "_run_edge_tts", return_value=b"PHRASE_MP3"):
+                entry = tts_phrases.add_phrase(
+                    store_file, audio_dir, "Kain na po!", label="Dinner", voice="fil-PH-AngeloNeural"
+                )
+                self.assertEqual(entry["label"], "Dinner")
+                self.assertEqual(entry["voice"], "fil-PH-AngeloNeural")
+                self.assertTrue(entry["cached"])
+
+                mp3_path = tts_phrases.phrase_audio_path(audio_dir, entry["id"])
+                self.assertTrue(os.path.exists(mp3_path))
+
+                listed = tts_phrases.list_phrases(store_file, audio_dir)
+                self.assertEqual(len(listed), 1)
+                self.assertTrue(listed[0]["cached"])
+
+                deleted = tts_phrases.delete_phrase(store_file, audio_dir, entry["id"])
+                self.assertTrue(deleted)
+                self.assertFalse(os.path.exists(mp3_path))
+                self.assertEqual(tts_phrases.list_phrases(store_file, audio_dir), [])
 
 
 if __name__ == "__main__":

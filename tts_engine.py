@@ -232,6 +232,39 @@ def synthesize_to_file(text, out_path, voice=None, rate="+0%", timeout=12, cache
     return True
 
 
+def cache_status(voice, cache_dir, rate="+0%"):
+    """Return how many PREWARM_PHRASES are cached for the given voice."""
+    selected_voice = resolve_voice(voice)
+    cached = 0
+    if cache_dir:
+        for phrase in PREWARM_PHRASES:
+            target = _cache_path(cache_dir, selected_voice, rate, phrase)
+            if os.path.exists(target) and os.path.getsize(target) > 0:
+                cached += 1
+    return {"voice": selected_voice, "cached": cached, "total": len(PREWARM_PHRASES)}
+
+
+def prewarm_sync(voice, cache_dir, rate="+0%"):
+    """Synchronously pre-warm PREWARM_PHRASES for voice and return status dict."""
+    selected_voice = resolve_voice(voice)
+    if not cache_dir:
+        return {"voice": selected_voice, "cached": 0, "total": len(PREWARM_PHRASES)}
+    os.makedirs(cache_dir, exist_ok=True)
+    for phrase in PREWARM_PHRASES:
+        target = _cache_path(cache_dir, selected_voice, rate, phrase)
+        if os.path.exists(target) and os.path.getsize(target) > 0:
+            continue
+        try:
+            audio = _run_edge_tts(phrase, selected_voice, rate=rate, timeout=12)
+            if audio:
+                _write_atomic(target, audio)
+        except Exception as exc:
+            logger.warning("[TTS] Prewarm failed for %r: %s", phrase, exc)
+            break
+    _prune_cache(cache_dir)
+    return cache_status(selected_voice, cache_dir, rate=rate)
+
+
 def prewarm_common_alerts(voice, cache_dir, rate="+0%"):
     """Pre-warm static alert phrases into disk cache in the background (skips cached entries)."""
     if not cache_dir:
