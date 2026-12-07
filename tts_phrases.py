@@ -48,24 +48,26 @@ def list_phrases(store_file, audio_dir):
     return result
 
 
-def add_phrase(store_file, audio_dir, text, label="", voice=None):
+def add_phrase(store_file, audio_dir, text, label="", voice=None, rate=None):
     clean_text = (text or "").strip()
     if not clean_text:
         raise ValueError("Phrase text is required")
 
     selected_voice = tts_engine.resolve_voice(voice)
+    selected_rate = tts_engine.resolve_rate(rate)
     clean_label = (label or "").strip() or (clean_text[:36] + ("..." if len(clean_text) > 36 else ""))
     phrase_id = secrets.token_hex(6)
     mp3_path = phrase_audio_path(audio_dir, phrase_id)
 
     os.makedirs(audio_dir, exist_ok=True)
-    tts_engine.synthesize_to_file(clean_text, mp3_path, voice=selected_voice)
+    tts_engine.synthesize_to_file(clean_text, mp3_path, voice=selected_voice, rate=selected_rate)
 
     entry = {
         "id": phrase_id,
         "label": clean_label,
         "text": clean_text,
         "voice": selected_voice,
+        "rate": selected_rate,
     }
     with _phrases_lock:
         items = _load_list(store_file)
@@ -91,7 +93,7 @@ def ensure_phrase_audio(store_file, audio_dir, phrase_id):
     mp3_path = phrase_audio_path(audio_dir, phrase_id)
     if not (os.path.exists(mp3_path) and os.path.getsize(mp3_path) > 0):
         os.makedirs(audio_dir, exist_ok=True)
-        tts_engine.synthesize_to_file(item["text"], mp3_path, voice=item.get("voice"))
+        tts_engine.synthesize_to_file(item["text"], mp3_path, voice=item.get("voice"), rate=item.get("rate"))
     return item, mp3_path
 
 

@@ -21,6 +21,15 @@ class TestTtsEngine(unittest.TestCase):
             "en-US-AndrewMultilingualNeural",
         )
 
+    def test_resolve_rate_clamps_and_formats(self):
+        self.assertEqual(tts_engine.resolve_rate(None), "+0%")
+        self.assertEqual(tts_engine.resolve_rate(-10), "-10%")
+        self.assertEqual(tts_engine.resolve_rate("-15%"), "-15%")
+        self.assertEqual(tts_engine.resolve_rate("+5%"), "+5%")
+        self.assertEqual(tts_engine.resolve_rate(-99), "-30%")
+        self.assertEqual(tts_engine.resolve_rate(99), "+30%")
+        self.assertEqual(tts_engine.resolve_rate("bad"), "+0%")
+
     def test_split_segments_groups_static_prefix_and_keeps_numbers_separate(self):
         self.assertEqual(
             tts_engine.split_segments("PLDT down, DITO is up. Speed is limited."),

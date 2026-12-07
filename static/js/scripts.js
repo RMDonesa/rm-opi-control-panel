@@ -1486,11 +1486,12 @@ function sendTTS() {
 
         const voiceEl = document.getElementById('tts-voice');
         const voice = voiceEl ? voiceEl.value : undefined;
+        const rate = formatRateParam(document.getElementById('tts-rate')?.value);
 
         fetch('/api/speak', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text, voice: voice })
+            body: JSON.stringify({ text: text, voice: voice, rate: rate })
         })
         .then(r => r.json())
         .then(data => {
@@ -1508,6 +1509,49 @@ function sendTTS() {
         });
     }
     
+
+function parseRateNum(raw) {
+    if (raw === undefined || raw === null || raw === '') return 0;
+    const n = parseInt(String(raw).replace('%', ''), 10);
+    return Number.isNaN(n) ? 0 : Math.max(-25, Math.min(20, n));
+}
+
+function formatRateParam(raw) {
+    const n = parseRateNum(raw);
+    return (n >= 0 ? '+' : '') + n + '%';
+}
+
+function updateRateLabel(displayId, raw) {
+    const el = document.getElementById(displayId);
+    if (!el) return;
+    const n = parseRateNum(raw);
+    if (n === 0) el.textContent = 'Normal (0%)';
+    else if (n < 0) el.textContent = `${n}% (Slower)`;
+    else el.textContent = `+${n}% (Faster)`;
+}
+
+function syncRateSliders(val) {
+    const n = parseRateNum(val);
+    const ttsRate = document.getElementById('tts-rate');
+    const alertRate = document.getElementById('alert-rate');
+    if (ttsRate && parseInt(ttsRate.value, 10) !== n) ttsRate.value = n;
+    if (alertRate && parseInt(alertRate.value, 10) !== n) alertRate.value = n;
+    updateRateLabel('tts-rate-display', n);
+    updateRateLabel('alert-rate-display', n);
+    if (window.currentAlertSettingsCache) {
+        window.currentAlertSettingsCache.tts_rate = formatRateParam(n);
+    }
+    loadAlertCacheStatus();
+}
+
+function changeTtsRate(val) {
+    syncRateSliders(val);
+    fetch('/api/alerts', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ tts_rate: formatRateParam(val) })
+    }).catch(() => {});
+}
 
 function syncVoiceDropdowns(val) {
     const ttsEl = document.getElementById('tts-voice');
@@ -1532,9 +1576,12 @@ function changeTtsVoice(val) {
 function saveVoiceSetting(selectId) {
     const el = document.getElementById(selectId);
     const val = el ? el.value : 'en-US-AvaMultilingualNeural';
+    const rateEl = document.getElementById(selectId === 'alert-voice' ? 'alert-rate' : 'tts-rate');
+    const rate = formatRateParam(rateEl ? rateEl.value : 0);
     const btnId = selectId === 'alert-voice' ? 'btn-save-alert-voice' : 'btn-save-tts-voice';
     const btn = document.getElementById(btnId);
     syncVoiceDropdowns(val);
+    syncRateSliders(rate);
     if (btn) {
         btn.disabled = true;
         btn.textContent = '⏳ Saving...';
@@ -1542,12 +1589,12 @@ function saveVoiceSetting(selectId) {
     fetch('/api/alerts', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ tts_voice: val })
+        body: JSON.stringify({ tts_voice: val, tts_rate: rate })
     })
     .then(r => r.json())
     .then(() => {
         if (btn) btn.textContent = '✅ Saved';
-        setTimeout(() => loadAlertCacheStatus(val), 1500);
+        setTimeout(() => loadAlertCacheStatus(val, rate), 1500);
     })
     .catch(() => {
         if (btn) btn.textContent = '❌ Error';
@@ -1562,13 +1609,17 @@ function saveVoiceSetting(selectId) {
     });
 }
 
-function loadAlertCacheStatus(voiceOverride) {
+function loadAlertCacheStatus(voiceOverride, rateOverride) {
     const statusEl = document.getElementById('alert-cache-status');
     if (!statusEl) return;
     const alertEl = document.getElementById('alert-voice');
+    const rateEl = document.getElementById('alert-rate');
     const voice = voiceOverride || (alertEl && alertEl.value) || '';
-    const qs = voice ? ('?voice=' + encodeURIComponent(voice)) : '';
-    fetch('/api/tts/cache' + qs)
+    const rate = rateOverride || formatRateParam(rateEl ? rateEl.value : 0);
+    const params = new URLSearchParams();
+    if (voice) params.set('voice', voice);
+    if (rate) params.set('rate', rate);
+    fetch('/api/tts/cache?' + params.toString())
         .then(r => r.json())
         .then(d => {
             if (d.status === 'success') {
@@ -1584,7 +1635,9 @@ function loadAlertCacheStatus(voiceOverride) {
 function cacheAlertPhrasesNow() {
     const btn = document.getElementById('btn-cache-alerts');
     const alertEl = document.getElementById('alert-voice');
+    const rateEl = document.getElementById('alert-rate');
     const voice = alertEl ? alertEl.value : undefined;
+    const rate = formatRateParam(rateEl ? rateEl.value : 0);
     if (btn) {
         btn.disabled = true;
         btn.textContent = '⏳ Caching...';
@@ -1592,7 +1645,7 @@ function cacheAlertPhrasesNow() {
     fetch('/api/tts/cache', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ voice: voice })
+        body: JSON.stringify({ voice: voice, rate: rate })
     })
     .then(r => r.json())
     .then(d => {
@@ -1679,11 +1732,17 @@ function openAddPhraseModal() {
     const modal = document.getElementById('tts-phrase-modal');
     const ttsVoice = document.getElementById('tts-voice');
     const modalVoice = document.getElementById('tts-phrase-voice');
+    const ttsRate = document.getElementById('tts-rate');
+    const modalRate = document.getElementById('tts-phrase-rate');
     const labelEl = document.getElementById('tts-phrase-label');
     const textEl = document.getElementById('tts-phrase-text');
     if (labelEl) labelEl.value = '';
     if (textEl) textEl.value = '';
     if (ttsVoice && modalVoice) modalVoice.value = ttsVoice.value;
+    if (ttsRate && modalRate) {
+        modalRate.value = ttsRate.value;
+        updateRateLabel('tts-phrase-rate-display', modalRate.value);
+    }
     if (modal) modal.classList.remove('hidden');
     if (textEl) setTimeout(() => textEl.focus(), 50);
 }
@@ -1697,10 +1756,12 @@ function saveNewTtsPhrase() {
     const labelEl = document.getElementById('tts-phrase-label');
     const textEl = document.getElementById('tts-phrase-text');
     const voiceEl = document.getElementById('tts-phrase-voice');
+    const rateEl = document.getElementById('tts-phrase-rate');
     const btn = document.getElementById('btn-save-tts-phrase');
     const text = textEl ? textEl.value.trim() : '';
     const label = labelEl ? labelEl.value.trim() : '';
     const voice = voiceEl ? voiceEl.value : undefined;
+    const rate = formatRateParam(rateEl ? rateEl.value : 0);
     if (!text) return alert('Please enter a phrase to save.');
     if (btn) {
         btn.disabled = true;
@@ -1709,7 +1770,7 @@ function saveNewTtsPhrase() {
     fetch('/api/tts/phrases', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ label: label, text: text, voice: voice })
+        body: JSON.stringify({ label: label, text: text, voice: voice, rate: rate })
     })
     .then(r => r.json())
     .then(d => {
@@ -1906,11 +1967,12 @@ function sendPhoneTTS() {
 
     const voiceEl = document.getElementById('tts-voice');
     const voice = voiceEl ? voiceEl.value : undefined;
+    const rate = formatRateParam(document.getElementById('tts-rate')?.value);
 
     fetch('/api/phone_speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text, voice: voice })
+        body: JSON.stringify({ text: text, voice: voice, rate: rate })
     })
     .then(response => {
         if (!response.ok) throw new Error("Audio generation process dropped.");
@@ -4019,6 +4081,10 @@ function loadAlertSettings() {
         if (data.tts_voice) {
             if (ttsVoiceEl) ttsVoiceEl.value = data.tts_voice;
             if (alertVoiceEl) alertVoiceEl.value = data.tts_voice;
+        }
+        if (data.tts_rate !== undefined) {
+            syncRateSliders(data.tts_rate);
+        } else {
             loadAlertCacheStatus(data.tts_voice);
         }
 
@@ -4063,6 +4129,7 @@ document.querySelectorAll('.mute-config-row').forEach(row => {
         tts_voice: (document.getElementById('alert-voice') && document.getElementById('alert-voice').value)
             || (document.getElementById('tts-voice') && document.getElementById('tts-voice').value)
             || 'en-US-AvaMultilingualNeural',
+        tts_rate: formatRateParam(document.getElementById('alert-rate')?.value ?? document.getElementById('tts-rate')?.value ?? 0),
         mute_schedules: activeSchedules  // NEW: Save array data
     };
     

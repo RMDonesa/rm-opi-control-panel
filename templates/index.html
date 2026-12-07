@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts3" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4" defer></script>
   <script src="/static/js/cctv-player.js?v=1" defer></script>
   <script src="/static/js/powerline.js?v=2" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
@@ -718,6 +718,16 @@
                     <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
                 </optgroup>
             </select>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</span>
+                    <span id="alert-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
+                </div>
+                <input type="range" id="alert-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="syncRateSliders(this.value)">
+                <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
+                    <span>Slower (-25%)</span><span>Normal</span><span>Faster (+20%)</span>
+                </div>
+            </div>
             <div class="flex flex-wrap gap-2 justify-end">
                 <button type="button" onclick="saveVoiceSetting('alert-voice')" id="btn-save-alert-voice" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
                     💾 Save Voice
@@ -866,6 +876,16 @@
                     💾 Save Voice
                 </button>
             </div>
+            <div class="mt-3">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</span>
+                    <span id="tts-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
+                </div>
+                <input type="range" id="tts-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="syncRateSliders(this.value)" onchange="changeTtsRate(this.value)">
+                <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
+                    <span>Slower (-25%)</span><span>Normal</span><span>Faster (+20%)</span>
+                </div>
+            </div>
         </div>
 
         <!-- Dedicated TTS Tab Volume Control Slider -->
@@ -966,6 +986,13 @@
                         <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
                     </optgroup>
                 </select>
+            </div>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label for="tts-phrase-rate" class="text-xs font-bold text-gray-400 uppercase">Speaking Speed</label>
+                    <span id="tts-phrase-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
+                </div>
+                <input type="range" id="tts-phrase-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="updateRateLabel('tts-phrase-rate-display', this.value)">
             </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">

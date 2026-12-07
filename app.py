@@ -2715,8 +2715,9 @@ def manual_speak():
     payload = request.get_json(silent=True) or {}
     text = (payload.get('text') or '').strip()
     voice = payload.get('voice')
+    rate = payload.get('rate')
     if text:
-        say(text, use_tts_volume=True, voice=voice)
+        say(text, use_tts_volume=True, voice=voice, rate=rate)
         return jsonify({"status": "success", "message": "Speaking..."}), 200
     return jsonify({"status": "error", "message": "No text provided"}), 400
 
@@ -4018,19 +4019,21 @@ def load_alert_settings():
                     data["tts_volume"] = 100
                 if "tts_voice" not in data:
                     data["tts_voice"] = tts_engine.DEFAULT_VOICE
+                if "tts_rate" not in data:
+                    data["tts_rate"] = tts_engine.DEFAULT_RATE
                 if "isp_failover" not in data:
                     data["isp_failover"] = True
                 if "mute_schedules" not in data:
                     data["mute_schedules"] = []
                 return data
         except: pass
-    return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "tts_voice": tts_engine.DEFAULT_VOICE, "mute_schedules": []}
-    
+    return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "tts_voice": tts_engine.DEFAULT_VOICE, "tts_rate": tts_engine.DEFAULT_RATE, "mute_schedules": []}
+
 TTS_CACHE_DIR = os.path.join(BASE_DIR, "audio/tts_cache")
 TTS_PHRASES_FILE = os.path.join(BASE_DIR, "config/tts_phrases.json")
 TTS_PHRASES_AUDIO_DIR = os.path.join(BASE_DIR, "audio/tts_phrases")
 alert_config = load_alert_settings()
-tts_engine.prewarm_common_alerts(alert_config.get("tts_voice"), TTS_CACHE_DIR)
+tts_engine.prewarm_common_alerts(alert_config.get("tts_voice"), TTS_CACHE_DIR, rate=alert_config.get("tts_rate"))
 
 @app.route('/api/alerts', methods=['GET', 'POST'])
 def handle_alerts():
@@ -4038,39 +4041,47 @@ def handle_alerts():
     if request.method == 'POST':
         payload = request.get_json(silent=True) or {}
         prev_voice = alert_config.get("tts_voice")
+        prev_rate = alert_config.get("tts_rate")
         merged = dict(load_alert_settings())
         merged.update(payload)
         merged["tts_voice"] = tts_engine.resolve_voice(merged.get("tts_voice"))
+        merged["tts_rate"] = tts_engine.resolve_rate(merged.get("tts_rate"))
         alert_config = merged
         with open(ALERTS_FILE, 'w') as f:
             json.dump(alert_config, f)
         new_voice = alert_config.get("tts_voice")
-        if new_voice and new_voice != prev_voice:
-            tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR)
-        return jsonify({"status": "success", "tts_voice": new_voice})
+        new_rate = alert_config.get("tts_rate")
+        if (new_voice and new_voice != prev_voice) or (new_rate != prev_rate):
+            tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR, rate=new_rate)
+        return jsonify({"status": "success", "tts_voice": new_voice, "tts_rate": new_rate})
     return jsonify(alert_config)
 
 @app.route('/api/tts/cache', methods=['GET', 'POST'])
 def tts_cache_endpoint():
+    settings = load_alert_settings()
     if request.method == 'POST':
         payload = request.get_json(silent=True) or {}
-        voice = tts_engine.resolve_voice(payload.get("voice") or load_alert_settings().get("tts_voice"))
-        status = tts_engine.prewarm_sync(voice, TTS_CACHE_DIR)
+        voice = tts_engine.resolve_voice(payload.get("voice") or settings.get("tts_voice"))
+        rate = tts_engine.resolve_rate(payload.get("rate") if payload.get("rate") is not None else settings.get("tts_rate"))
+        status = tts_engine.prewarm_sync(voice, TTS_CACHE_DIR, rate=rate)
         return jsonify({"status": "success", **status})
-    voice = request.args.get("voice") or load_alert_settings().get("tts_voice")
-    return jsonify({"status": "success", **tts_engine.cache_status(voice, TTS_CACHE_DIR)})
+    voice = request.args.get("voice") or settings.get("tts_voice")
+    rate = request.args.get("rate") if request.args.get("rate") is not None else settings.get("tts_rate")
+    return jsonify({"status": "success", **tts_engine.cache_status(voice, TTS_CACHE_DIR, rate=rate)})
 
 @app.route('/api/tts/phrases', methods=['GET', 'POST'])
 def tts_phrases_endpoint():
     if request.method == 'POST':
         payload = request.get_json(silent=True) or {}
+        settings = load_alert_settings()
         text = (payload.get("text") or "").strip()
         label = (payload.get("label") or "").strip()
-        voice = payload.get("voice") or load_alert_settings().get("tts_voice")
+        voice = payload.get("voice") or settings.get("tts_voice")
+        rate = payload.get("rate") if payload.get("rate") is not None else settings.get("tts_rate")
         if not text:
             return jsonify({"status": "error", "message": "Phrase text is required"}), 400
         try:
-            entry = tts_phrases.add_phrase(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR, text, label=label, voice=voice)
+            entry = tts_phrases.add_phrase(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR, text, label=label, voice=voice, rate=rate)
             return jsonify({"status": "success", "phrase": entry}), 201
         except Exception as e:
             logger.error(f"Failed to save TTS phrase: {e}")
@@ -4116,7 +4127,7 @@ def test_alert():
     say(f"This is a test of the solar alerts. Volume is at {vol} percent.")
     return jsonify({"status": "success"})
 
-def say(text, use_tts_volume=False, voice=None):
+def say(text, use_tts_volume=False, voice=None, rate=None):
     """Generates audio with cached edge-tts segments (pipelined playback) + gTTS fallback over hardware speaker"""
     try:
         def run_tts():
@@ -4152,6 +4163,7 @@ def say(text, use_tts_volume=False, voice=None):
                 
             scale_factor = int(32768 * (vol / 100.0))
             selected_voice = tts_engine.resolve_voice(voice or current_settings.get("tts_voice"))
+            selected_rate = tts_engine.resolve_rate(rate if rate is not None else current_settings.get("tts_rate"))
             segments = tts_engine.split_segments(text)
             if not segments:
                 return
@@ -4161,7 +4173,7 @@ def say(text, use_tts_volume=False, voice=None):
             temp_files = []
 
             def _prep(seg):
-                return tts_engine.get_or_synthesize_file(seg, voice=selected_voice, cache_dir=TTS_CACHE_DIR)
+                return tts_engine.get_or_synthesize_file(seg, voice=selected_voice, rate=selected_rate, cache_dir=TTS_CACHE_DIR)
 
             try:
                 with ThreadPoolExecutor(max_workers=min(2, len(segments))) as pool:
@@ -4203,8 +4215,10 @@ def phone_speak():
         import io
         from flask import send_file
 
-        selected_voice = tts_engine.resolve_voice(payload.get('voice') or load_alert_settings().get("tts_voice"))
-        audio_bytes = tts_engine.synthesize_mp3_bytes(text, voice=selected_voice, cache_dir=TTS_CACHE_DIR)
+        settings = load_alert_settings()
+        selected_voice = tts_engine.resolve_voice(payload.get('voice') or settings.get("tts_voice"))
+        selected_rate = tts_engine.resolve_rate(payload.get('rate') if payload.get('rate') is not None else settings.get("tts_rate"))
+        audio_bytes = tts_engine.synthesize_mp3_bytes(text, voice=selected_voice, rate=selected_rate, cache_dir=TTS_CACHE_DIR)
         audio_stream = io.BytesIO(audio_bytes)
         audio_stream.seek(0)
         
