@@ -4025,15 +4025,21 @@ def load_alert_settings():
         except: pass
     return {"high_discharge": True, "low_soc": True, "full_charge": True, "isp_failover": True, "volume": 100, "tts_volume": 100, "tts_voice": tts_engine.DEFAULT_VOICE, "mute_schedules": []}
     
+TTS_CACHE_DIR = os.path.join(BASE_DIR, "audio/tts_cache")
 alert_config = load_alert_settings()
+tts_engine.prewarm_common_alerts(alert_config.get("tts_voice"), TTS_CACHE_DIR)
 
 @app.route('/api/alerts', methods=['GET', 'POST'])
 def handle_alerts():
     global alert_config
     if request.method == 'POST':
+        prev_voice = alert_config.get("tts_voice")
         alert_config = request.json
         with open(ALERTS_FILE, 'w') as f:
             json.dump(alert_config, f)
+        new_voice = alert_config.get("tts_voice")
+        if new_voice and new_voice != prev_voice:
+            tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR)
         return jsonify({"status": "success"})
     return jsonify(alert_config)
 
@@ -4044,7 +4050,7 @@ def test_alert():
     return jsonify({"status": "success"})
 
 def say(text, use_tts_volume=False, voice=None):
-    """Generates audio with edge-tts (MultilingualNeural / Filipino) + gTTS fallback and plays over hardware speaker"""
+    """Generates audio with cached edge-tts segments (pipelined playback) + gTTS fallback over hardware speaker"""
     try:
         def run_tts():
             current_settings = load_alert_settings()
@@ -4078,22 +4084,43 @@ def say(text, use_tts_volume=False, voice=None):
                         print(f"Error parsing schedule volume block: {parse_err}")
                 
             scale_factor = int(32768 * (vol / 100.0))
-            notify_path = "/tmp/notify.mp3"
             selected_voice = tts_engine.resolve_voice(voice or current_settings.get("tts_voice"))
+            segments = tts_engine.split_segments(text)
+            if not segments:
+                return
+
+            from concurrent.futures import ThreadPoolExecutor
+            silence_file = os.path.join(BASE_DIR, "audio/silence.mp3")
+            temp_files = []
+
+            def _prep(seg):
+                return tts_engine.get_or_synthesize_file(seg, voice=selected_voice, cache_dir=TTS_CACHE_DIR)
 
             try:
-                generated = tts_engine.synthesize_to_file(text, notify_path, voice=selected_voice)
-            except Exception as e:
-                print(f"[TTS] Synthesis error: {e}")
-                generated = False
+                with ThreadPoolExecutor(max_workers=min(2, len(segments))) as pool:
+                    futures = [pool.submit(_prep, seg) for seg in segments]
+                    for idx, fut in enumerate(futures):
+                        try:
+                            audio_path, is_temp = fut.result()
+                            if is_temp:
+                                temp_files.append(audio_path)
+                        except Exception as e:
+                            print(f"[TTS] Segment synthesis error: {e}")
+                            continue
 
-            if generated:
-                silence_file = os.path.join(BASE_DIR, "audio/silence.mp3")
-                play_args = ["mpg123", "-f", str(scale_factor)]
-                if os.path.exists(silence_file):
-                    play_args.append(silence_file)
-                play_args.append(notify_path)
-                subprocess.run(play_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        play_args = ["mpg123", "-f", str(scale_factor)]
+                        if idx == 0 and os.path.exists(silence_file):
+                            play_args.append(silence_file)
+                        play_args.append(audio_path)
+                        res = subprocess.run(play_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        if res.returncode != 0:
+                            break
+            finally:
+                for p in temp_files:
+                    try:
+                        os.unlink(p)
+                    except OSError:
+                        pass
 
         Thread(target=run_tts, daemon=True).start()
     except Exception as e:
@@ -4110,7 +4137,7 @@ def phone_speak():
         from flask import send_file
 
         selected_voice = tts_engine.resolve_voice(payload.get('voice') or load_alert_settings().get("tts_voice"))
-        audio_bytes = tts_engine.synthesize_mp3_bytes(text, voice=selected_voice)
+        audio_bytes = tts_engine.synthesize_mp3_bytes(text, voice=selected_voice, cache_dir=TTS_CACHE_DIR)
         audio_stream = io.BytesIO(audio_bytes)
         audio_stream.seek(0)
         

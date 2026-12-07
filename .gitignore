@@ -10,6 +10,7 @@ node_modules/
 .claude/settings.local.json
 
 logs/
+audio/tts_cache/
 mikrotik/
 tuya/
 solar/

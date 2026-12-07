@@ -1,13 +1,18 @@
-"""Text-to-Speech synthesis helper using edge-tts with gTTS fallback."""
+"""Text-to-Speech synthesis helper using edge-tts with disk cache and gTTS fallback."""
 
 import asyncio
+import hashlib
 import io
 import logging
 import os
+import re
+import tempfile
+import threading
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_VOICE = "en-US-AvaMultilingualNeural"
+MAX_CACHE_FILES = 200
 
 # Curated neural voices suited for English, Taglish, and Tagalog announcements.
 TTS_VOICES = [
@@ -21,12 +26,96 @@ TTS_VOICES = [
 
 ALLOWED_VOICES = {v["id"] for v in TTS_VOICES}
 
+# Static alerts and lead-in prefixes pre-warmed into disk cache for instant (and offline) playback.
+PREWARM_PHRASES = [
+    "All internet connections are offline.",
+    "PLDT down, DITO is up. Speed is limited.",
+    "PLDT down, Converge is up. Speed is limited.",
+    "PLDT restored. Full speed restored.",
+    "Connection speed is limited. PLDT is down, running DITO.",
+    "Solar Battery fully charged.",
+    "Solar production has ended for the day.",
+    "Warning. Solar insufficient.",
+    "Solar production is high.",
+    "Warning.",
+    "Warning!",
+    "Alert.",
+    "Notice.",
+    "This is a test of the solar alerts.",
+    "Earthquake detected. Take cover immediately.",
+]
+
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+_prewarm_lock = threading.Lock()
+
 
 def resolve_voice(voice=None):
     """Return a validated voice ID from the allowlist, falling back to DEFAULT_VOICE."""
     if isinstance(voice, str) and voice.strip() in ALLOWED_VOICES:
         return voice.strip()
     return DEFAULT_VOICE
+
+
+def split_segments(text):
+    """Split text on sentence boundaries, grouping consecutive digit-free sentences together.
+
+    Purely static alerts stay a single natural MP3; mixed static + numeric alerts split right
+    before the numeric sentence so the cached prefix plays immediately while the dynamic tail
+    synthesizes in parallel.
+    """
+    clean = (text or "").strip()
+    if not clean:
+        return []
+
+    sentences = [s.strip() for s in _SENTENCE_SPLIT_RE.split(clean) if s.strip()]
+    if len(sentences) <= 1:
+        return sentences
+
+    groups = []
+    static_buf = []
+    for sentence in sentences:
+        if any(ch.isdigit() for ch in sentence):
+            if static_buf:
+                groups.append(" ".join(static_buf))
+                static_buf = []
+            groups.append(sentence)
+        else:
+            static_buf.append(sentence)
+    if static_buf:
+        groups.append(" ".join(static_buf))
+    return groups
+
+
+def _cache_path(cache_dir, voice, rate, text):
+    key = hashlib.sha256(f"{voice}|{rate}|{text}".encode("utf-8")).hexdigest()[:24]
+    return os.path.join(cache_dir, f"{key}.mp3")
+
+
+def _prune_cache(cache_dir, max_files=MAX_CACHE_FILES):
+    try:
+        entries = []
+        with os.scandir(cache_dir) as it:
+            for entry in it:
+                if entry.is_file() and entry.name.endswith(".mp3"):
+                    entries.append((entry.stat().st_mtime, entry.path))
+        if len(entries) <= max_files:
+            return
+        entries.sort(key=lambda x: x[0])
+        for _, old_path in entries[: len(entries) - max_files]:
+            try:
+                os.unlink(old_path)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def _write_atomic(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp_path = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with open(tmp_path, "wb") as f:
+        f.write(data)
+    os.replace(tmp_path, path)
 
 
 async def _edge_tts_bytes_async(text, voice, rate):
@@ -60,32 +149,113 @@ def _run_gtts(text, voice):
     return buf.getvalue()
 
 
-def synthesize_mp3_bytes(text, voice=None, rate="+0%", timeout=12):
-    """Synthesize text to MP3 bytes using edge-tts, falling back to gTTS on failure."""
+def synthesize_mp3_bytes(text, voice=None, rate="+0%", timeout=12, cache_dir=None):
+    """Synthesize text to MP3 bytes using cache -> edge-tts -> gTTS fallback."""
     clean_text = (text or "").strip()
     if not clean_text:
         raise ValueError("No text provided for TTS")
 
     selected_voice = resolve_voice(voice)
+    cached = _cache_path(cache_dir, selected_voice, rate, clean_text) if cache_dir else None
+
+    if cached and os.path.exists(cached) and os.path.getsize(cached) > 0:
+        try:
+            os.utime(cached, None)
+            with open(cached, "rb") as f:
+                return f.read()
+        except OSError:
+            pass
 
     try:
         audio = _run_edge_tts(clean_text, selected_voice, rate=rate, timeout=timeout)
         if audio:
+            if cached:
+                try:
+                    _write_atomic(cached, audio)
+                    _prune_cache(cache_dir)
+                except OSError as exc:
+                    logger.warning("[TTS] Cache write failed: %s", exc)
             return audio
     except Exception as exc:
         logger.warning("[TTS] edge-tts failed (%s), falling back to gTTS: %s", selected_voice, exc)
 
+    # Never cache gTTS fallback so offline blips don't replace neural voices permanently.
     audio = _run_gtts(clean_text, selected_voice)
     if not audio:
         raise RuntimeError("TTS synthesis returned empty audio")
     return audio
 
 
-def synthesize_to_file(text, out_path, voice=None, rate="+0%", timeout=12):
-    """Synthesize text to an MP3 file on disk. Returns True on success."""
-    audio = synthesize_mp3_bytes(text, voice=voice, rate=rate, timeout=timeout)
-    tmp_path = f"{out_path}.tmp"
-    with open(tmp_path, "wb") as f:
+def get_or_synthesize_file(text, voice=None, cache_dir=None, fallback_dir="/tmp", rate="+0%", timeout=12):
+    """Return (mp3_path, is_temp) using disk cache for edge-tts and temp file for gTTS fallback."""
+    clean_text = (text or "").strip()
+    if not clean_text:
+        raise ValueError("No text provided for TTS")
+
+    selected_voice = resolve_voice(voice)
+    cached = _cache_path(cache_dir, selected_voice, rate, clean_text) if cache_dir else None
+
+    if cached and os.path.exists(cached) and os.path.getsize(cached) > 0:
+        try:
+            os.utime(cached, None)
+        except OSError:
+            pass
+        return cached, False
+
+    try:
+        audio = _run_edge_tts(clean_text, selected_voice, rate=rate, timeout=timeout)
+        if audio:
+            if cached:
+                _write_atomic(cached, audio)
+                _prune_cache(cache_dir)
+                return cached, False
+            fd, tmp_path = tempfile.mkstemp(prefix="tts_", suffix=".mp3", dir=fallback_dir)
+            with os.fdopen(fd, "wb") as f:
+                f.write(audio)
+            return tmp_path, True
+    except Exception as exc:
+        logger.warning("[TTS] edge-tts failed (%s), falling back to gTTS: %s", selected_voice, exc)
+
+    audio = _run_gtts(clean_text, selected_voice)
+    if not audio:
+        raise RuntimeError("TTS synthesis returned empty audio")
+    fd, tmp_path = tempfile.mkstemp(prefix="tts_fallback_", suffix=".mp3", dir=fallback_dir)
+    with os.fdopen(fd, "wb") as f:
         f.write(audio)
-    os.replace(tmp_path, out_path)
+    return tmp_path, True
+
+
+def synthesize_to_file(text, out_path, voice=None, rate="+0%", timeout=12, cache_dir=None):
+    """Synthesize text to a specific MP3 path on disk. Returns True on success."""
+    audio = synthesize_mp3_bytes(text, voice=voice, rate=rate, timeout=timeout, cache_dir=cache_dir)
+    _write_atomic(out_path, audio)
     return True
+
+
+def prewarm_common_alerts(voice, cache_dir, rate="+0%"):
+    """Pre-warm static alert phrases into disk cache in the background (skips cached entries)."""
+    if not cache_dir:
+        return
+    selected_voice = resolve_voice(voice)
+
+    def _worker():
+        if not _prewarm_lock.acquire(blocking=False):
+            return
+        try:
+            os.makedirs(cache_dir, exist_ok=True)
+            for phrase in PREWARM_PHRASES:
+                target = _cache_path(cache_dir, selected_voice, rate, phrase)
+                if os.path.exists(target) and os.path.getsize(target) > 0:
+                    continue
+                try:
+                    audio = _run_edge_tts(phrase, selected_voice, rate=rate, timeout=12)
+                    if audio:
+                        _write_atomic(target, audio)
+                except Exception as exc:
+                    logger.warning("[TTS] Prewarm failed for %r: %s", phrase, exc)
+                    break
+            _prune_cache(cache_dir)
+        finally:
+            _prewarm_lock.release()
+
+    threading.Thread(target=_worker, daemon=True).start()

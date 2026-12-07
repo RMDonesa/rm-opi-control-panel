@@ -20,20 +20,75 @@ class TestTtsEngine(unittest.TestCase):
             "en-US-AndrewMultilingualNeural",
         )
 
-    def test_synthesize_uses_edge_tts_primary(self):
-        with patch.object(tts_engine, "_run_edge_tts", return_value=b"EDGE_MP3") as mock_edge, \
-             patch.object(tts_engine, "_run_gtts", return_value=b"GTTS_MP3") as mock_gtts:
-            data = tts_engine.synthesize_mp3_bytes("Kumusta, solar is ready!", voice="en-US-AvaMultilingualNeural")
-            self.assertEqual(data, b"EDGE_MP3")
-            mock_edge.assert_called_once_with("Kumusta, solar is ready!", "en-US-AvaMultilingualNeural", rate="+0%", timeout=12)
-            mock_gtts.assert_not_called()
+    def test_split_segments_groups_static_prefix_and_keeps_numbers_separate(self):
+        self.assertEqual(
+            tts_engine.split_segments("PLDT down, DITO is up. Speed is limited."),
+            ["PLDT down, DITO is up. Speed is limited."],
+        )
+        self.assertEqual(
+            tts_engine.split_segments("Warning. Solar insufficient. Drawing 450 watts from battery."),
+            ["Warning. Solar insufficient.", "Drawing 450 watts from battery."],
+        )
+        self.assertEqual(
+            tts_engine.split_segments("Solar production is high. Currently harvesting 3.2 kilowatts."),
+            ["Solar production is high.", "Currently harvesting 3.2 kilowatts."],
+        )
+        self.assertEqual(
+            tts_engine.split_segments("Warning! Inverter temperature is critical at 60 degrees!"),
+            ["Warning!", "Inverter temperature is critical at 60 degrees!"],
+        )
 
-    def test_synthesize_falls_back_to_gtts_on_edge_failure(self):
-        with patch.object(tts_engine, "_run_edge_tts", side_effect=RuntimeError("offline")), \
-             patch.object(tts_engine, "_run_gtts", return_value=b"GTTS_MP3") as mock_gtts:
-            data = tts_engine.synthesize_mp3_bytes("Magandang umaga", voice="fil-PH-BlessicaNeural")
-            self.assertEqual(data, b"GTTS_MP3")
-            mock_gtts.assert_called_once_with("Magandang umaga", "fil-PH-BlessicaNeural")
+    def test_synthesize_uses_edge_tts_primary_and_caches(self):
+        with tempfile.TemporaryDirectory() as cache_dir:
+            with patch.object(tts_engine, "_run_edge_tts", return_value=b"EDGE_MP3") as mock_edge, \
+                 patch.object(tts_engine, "_run_gtts", return_value=b"GTTS_MP3") as mock_gtts:
+                first = tts_engine.synthesize_mp3_bytes(
+                    "Kumusta, solar is ready!",
+                    voice="en-US-AvaMultilingualNeural",
+                    cache_dir=cache_dir,
+                )
+                second = tts_engine.synthesize_mp3_bytes(
+                    "Kumusta, solar is ready!",
+                    voice="en-US-AvaMultilingualNeural",
+                    cache_dir=cache_dir,
+                )
+                self.assertEqual(first, b"EDGE_MP3")
+                self.assertEqual(second, b"EDGE_MP3")
+                mock_edge.assert_called_once()
+                mock_gtts.assert_not_called()
+
+    def test_fallback_gtts_is_not_cached(self):
+        with tempfile.TemporaryDirectory() as cache_dir, tempfile.TemporaryDirectory() as tmp_dir:
+            with patch.object(tts_engine, "_run_edge_tts", side_effect=RuntimeError("offline")), \
+                 patch.object(tts_engine, "_run_gtts", return_value=b"GTTS_MP3") as mock_gtts:
+                path, is_temp = tts_engine.get_or_synthesize_file(
+                    "Magandang umaga",
+                    voice="fil-PH-BlessicaNeural",
+                    cache_dir=cache_dir,
+                    fallback_dir=tmp_dir,
+                )
+                self.assertTrue(is_temp)
+                self.assertTrue(os.path.exists(path))
+                self.assertEqual(os.listdir(cache_dir), [])
+                mock_gtts.assert_called_once_with("Magandang umaga", "fil-PH-BlessicaNeural")
+
+    def test_get_or_synthesize_file_returns_cached_path_second_time(self):
+        with tempfile.TemporaryDirectory() as cache_dir:
+            with patch.object(tts_engine, "_run_edge_tts", return_value=b"EDGE_MP3") as mock_edge:
+                path1, is_temp1 = tts_engine.get_or_synthesize_file(
+                    "Warning. Solar insufficient.",
+                    voice="en-US-AvaMultilingualNeural",
+                    cache_dir=cache_dir,
+                )
+                path2, is_temp2 = tts_engine.get_or_synthesize_file(
+                    "Warning. Solar insufficient.",
+                    voice="en-US-AvaMultilingualNeural",
+                    cache_dir=cache_dir,
+                )
+                self.assertFalse(is_temp1)
+                self.assertFalse(is_temp2)
+                self.assertEqual(path1, path2)
+                mock_edge.assert_called_once()
 
     def test_synthesize_to_file_atomic_write(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -43,7 +98,6 @@ class TestTtsEngine(unittest.TestCase):
                 self.assertTrue(ok)
                 with open(out_path, "rb") as f:
                     self.assertEqual(f.read(), b"MP3DATA")
-                self.assertFalse(os.path.exists(f"{out_path}.tmp"))
 
     def test_empty_text_raises(self):
         with self.assertRaises(ValueError):
