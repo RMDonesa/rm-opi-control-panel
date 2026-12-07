@@ -12,6 +12,7 @@ import re
 import ipaddress
 import threading
 import subprocess
+import shlex
 from logging.handlers import RotatingFileHandler
 from datetime import datetime, timedelta
 from collections import deque
@@ -1668,6 +1669,30 @@ LEGACY_SYNC_SCRIPT_RE = re.compile(r'^(Sync_|Resync_|1_Sync_)|OneDrive_weekly_bi
 def _legacy_sync_blocked(script_name):
     return not SHOW_LEGACY_CLOUD_SYNC and bool(LEGACY_SYNC_SCRIPT_RE.search(script_name or ''))
 
+# /mnt/risk_backup (failed drive) is now an empty folder in the NAS's RAM. Scripts that use it
+# would fill RAM, or worse: `rclone sync`/`bisync --force` from an empty folder deletes cloud files.
+# While it is not a real mount, every User Script whose text mentions it (or bisync, or calls the
+# old 1_Sync_* scripts, like Master_Cloud_Sync) is hidden and refused. Checked live on the NAS.
+LEGACY_MOUNT = '/mnt/risk_backup'
+UNRAID_SCRIPTS_DIR = '/boot/config/plugins/user.scripts/scripts'
+
+def _scripts_needing_missing_mount():
+    """Set of NAS User Script names unsafe to run now, or None if the NAS can't be checked."""
+    cached = _cache_get('unsafe_unraid_scripts')
+    if cached is not None:
+        return cached
+    remote = (f"mountpoint -q {LEGACY_MOUNT} && exit 0; cd {UNRAID_SCRIPTS_DIR} && "
+              "grep -l -E 'risk_backup|bisync|1_Sync_|Sync_(Dropbox|GoogleDrive|OneDrive)' */script 2>/dev/null; exit 0")
+    try:
+        r = subprocess.run(["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=5", "-i", NAS_SSH_KEY,
+                            f"{NAS_USER}@{NAS_IP}", remote], capture_output=True, text=True, timeout=10)
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    names = frozenset(line[:-len('/script')] for line in r.stdout.splitlines() if line.endswith('/script'))
+    return _cache_set('unsafe_unraid_scripts', names, 60)
+
 REMOTE_LOG_PATHS = {
     "Dropbox": "/mnt/cache_drive/appdata/rclone/logs/dropbox.log",
     "OneDrive": "/mnt/cache_drive/appdata/rclone/logs/onedrive.log",
@@ -1749,7 +1774,11 @@ def list_unraid_scripts():
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
         if result.returncode == 0:
             scripts = [s.strip() for s in result.stdout.split('\n') if s.strip()]
-            return jsonify({"status": "success", "scripts": [s for s in scripts if not _legacy_sync_blocked(s)]})
+            unsafe = _scripts_needing_missing_mount()
+            if unsafe is None:
+                return jsonify({"status": "error", "message": "Could not check which scripts are safe to run"})
+            hidden = [s for s in scripts if _legacy_sync_blocked(s) or s in unsafe]
+            return jsonify({"status": "success", "scripts": [s for s in scripts if s not in hidden], "hidden": hidden})
         return jsonify({"status": "error", "message": result.stderr.strip()})
     except Exception as e: return jsonify({"status": "error", "message": str(e)})
 
@@ -1759,9 +1788,17 @@ def run_unraid_script():
     try:
         script_name = request.json.get('script_name')
         if not script_name: return jsonify({"status": "error", "message": "Missing variable script name"})
+        if '/' in script_name or script_name.startswith('.'):
+            return jsonify({"status": "error", "message": "Invalid script name"}), 400
         if _legacy_sync_blocked(script_name):
             return jsonify({"status": "error", "message": f"{script_name} is disabled (legacy cloud sync retired)"}), 403
-        subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", f"nohup bash \"/boot/config/plugins/user.scripts/scripts/{script_name}/script\" > /dev/null 2>&1 &"])
+        unsafe = _scripts_needing_missing_mount()
+        if unsafe is None:
+            return jsonify({"status": "error", "message": "Could not check the NAS, so nothing was started"}), 503
+        if script_name in unsafe:
+            return jsonify({"status": "error", "message": f"{script_name} uses {LEGACY_MOUNT}, which is not mounted. Not started."}), 403
+        script_path = shlex.quote(f"{UNRAID_SCRIPTS_DIR}/{script_name}/script")
+        subprocess.Popen(["ssh", "-o", "StrictHostKeyChecking=no", "-i", "/home/orangepi/.ssh/id_rsa", "root@10.0.100.5", f"nohup bash {script_path} > /dev/null 2>&1 &"])
         return jsonify({"status": "success", "message": f"Started {script_name}"})
     except Exception as e: return jsonify({"status": "error", "message": str(e)})
 

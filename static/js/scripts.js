@@ -1153,6 +1153,12 @@ function updateBackupStatus() {
                     btn.onclick = () => runUnraidScript(script);
                     container.appendChild(btn);
                 });
+                if (data.hidden && data.hidden.length) {
+                    const note = document.createElement('p');
+                    note.className = 'w-full text-center text-xs text-gray-400';
+                    note.textContent = `${data.hidden.length} old scripts hidden (they use /mnt/risk_backup, which is not mounted): ${data.hidden.join(', ')}`;
+                    container.appendChild(note);
+                }
             } else {
                 container.innerHTML = '<p class="text-red-400">No scripts found or Connection Error.</p>';
             }
