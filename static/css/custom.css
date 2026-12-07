@@ -96,3 +96,5 @@ video::-webkit-media-controls-enclosure {
 /* CCTV header: hide the long title on phones so the LOW/HIGH toggle fits */
 #cctv-tab .cctv-title { display: none; }
 @media (min-width: 640px) { #cctv-tab .cctv-title { display: block; } }
+/* z-[9999] on #cctv-tab is not in the prebuilt tailwind.min.css; without this the sticky tab bar (z 30) covers the CCTV header */
+#cctv-tab { z-index: 9999; }
