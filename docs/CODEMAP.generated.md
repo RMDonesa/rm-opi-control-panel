@@ -315,21 +315,22 @@ Feature-level map: `docs/CODEMAP.md`.
 - 72 `_normalize_config()`
 
 
-## cctv_clients.py (251 lines)
+## cctv_clients.py (263 lines)
 
 **Other top-level functions**
 
 - 32 `sofia_hash()`
 - 39 `classify_dvrip_event()`
 - 45 `parse_onvif_events()`
-- 63 `_fetch_go2rtc_creds_cached()`
-- 91 `resolve_camera_creds()`
-- 110 `_dvrip_send()`
-- 115 `_dvrip_recv()`
-- 134 `_dvrip_login()`
-- 143 `run_dvrip_session()`
-- 197 `_soap_envelope()`
-- 220 `run_onvif_session()`
+- 63 `_parse_go2rtc_streams()`
+- 83 `_fetch_go2rtc_creds_cached()`
+- 103 `resolve_camera_creds()`
+- 122 `_dvrip_send()`
+- 127 `_dvrip_recv()`
+- 146 `_dvrip_login()`
+- 155 `run_dvrip_session()`
+- 209 `_soap_envelope()`
+- 232 `run_onvif_session()`
 
 
 ## generate_daily_codes.py (101 lines)
@@ -569,7 +570,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 117 `main()`
 
 
-## tests/test_cctv_alarm.py (138 lines)
+## tests/test_cctv_alarm.py (151 lines)
 
 
 ## tests/test_spotify_controls.py (96 lines)
@@ -667,7 +668,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `backup_config.py` | 22 |  |
 | `backup_to_nas.sh` | 113 |  |
 | `cctv_alarm.py` | 297 |  |
-| `cctv_clients.py` | 251 |  |
+| `cctv_clients.py` | 263 |  |
 | `generate_daily_codes.py` | 101 |  |
 | `hotspot_sync.py` | 358 |  |
 | `hub_wake.py` | 123 |  |
@@ -717,7 +718,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/spotify_voice.js` | 60 |  |
 | `templates/index.html` | 2371 | RM OPi Control Panel |
 | `tests/christmas.test.js` | 22 |  |
-| `tests/test_cctv_alarm.py` | 138 |  |
+| `tests/test_cctv_alarm.py` | 151 |  |
 | `tests/test_spotify_controls.py` | 96 |  |
 | `tests/test_spotify_hub.py` | 247 |  |
 | `tests/test_spotify_idle.py` | 102 |  |
