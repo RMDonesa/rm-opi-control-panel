@@ -4445,6 +4445,7 @@ function parkCctvStreams(destroy) {
 
 function closeCctvModal(destroy) {
     parkCctvStreams(destroy === true);
+    if (typeof stopCctvAlarmPolling === 'function') stopCctvAlarmPolling();
     const cctvTab = document.getElementById('cctv-tab');
     if (cctvTab) cctvTab.classList.add('hidden');
     showTab('member-panel-tab');
@@ -4457,6 +4458,7 @@ function openCctvConsoleWithTimeout() {
 
     // 1. Resume the paused grid if it is still there, else render and map camera streams
     if (!(window.cctvPlayer && window.cctvPlayer.resumeGrid())) loadAutomatedCctvGrid();
+    if (typeof startCctvAlarmPolling === 'function') startCctvAlarmPolling();
 
     // 2. Enforce human tolerance safety watch: Auto-close after 30 minutes (1800000ms)
     cctvTimeoutTimer = setTimeout(() => {
@@ -5788,6 +5790,7 @@ if (typeof showTab === 'function') {
     showTab = function(tabId) {
         if (tabId !== 'cctv-tab') {
             parkCctvStreams(false);
+            if (typeof stopCctvAlarmPolling === 'function') stopCctvAlarmPolling();
             const cctvTab = document.getElementById('cctv-tab');
             if (cctvTab) cctvTab.classList.add('hidden');
         }

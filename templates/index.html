@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RM OPi Control Panel</title>
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
-  <link rel="stylesheet" href="/static/css/custom.css?v=1.1" />
+  <link rel="stylesheet" href="/static/css/custom.css?v=1.2" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
   <link rel="stylesheet" href="/static/css/home.css?v=10" />
   <link rel="stylesheet" href="/static/css/nav.css?v=1" />
@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2" defer></script>
   <script src="/static/js/cctv-player.js?v=1" defer></script>
+  <script src="/static/js/cctv_alarm.js?v=1" defer></script>
   <script src="/static/js/powerline.js?v=2" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
   <script src="/static/js/motion.js?v=1" defer></script>
@@ -1218,6 +1219,74 @@
             </button>
         </div>
         <button onclick="closeCctvModal()" aria-label="Close CCTV" class="shrink-0 text-gray-400 hover:text-white text-3xl leading-none font-light px-2 focus:outline-none transition-colors">&times;</button>
+    </div>
+
+    <div id="cctv-alarm-bar" class="ca-bar">
+        <div class="ca-bar-left">
+            <span id="ca-status-pill" class="ca-pill ca-pill--loading"><span class="ca-dot"></span><span>LOADING...</span></span>
+            <span id="ca-cam-summary" class="ca-summary">--</span>
+        </div>
+        <div class="ca-bar-right">
+            <div class="ca-seg" role="group" aria-label="CCTV Alarm Mode">
+                <button type="button" class="ca-seg-btn" data-mode="disarmed" onclick="setCctvAlarmMode('disarmed')">Off</button>
+                <button type="button" class="ca-seg-btn" data-mode="schedule" onclick="setCctvAlarmMode('schedule')">Sched</button>
+                <button type="button" class="ca-seg-btn" data-mode="armed" onclick="setCctvAlarmMode('armed')">Arm</button>
+            </div>
+            <button type="button" id="ca-drawer-btn" class="ca-btn" aria-expanded="false" onclick="toggleCctvAlarmDrawer()">⚙ Alarm</button>
+        </div>
+    </div>
+
+    <div id="cctv-alarm-drawer" class="ca-drawer hidden">
+        <div class="ca-grid">
+            <div class="ca-field">
+                <label class="ca-label" for="ca-sched-start">Arm From</label>
+                <input id="ca-sched-start" type="time" class="ca-input" value="22:00" />
+            </div>
+            <div class="ca-field">
+                <label class="ca-label" for="ca-sched-end">Until</label>
+                <input id="ca-sched-end" type="time" class="ca-input" value="06:00" />
+            </div>
+            <div class="ca-field">
+                <label class="ca-label" for="ca-filter-mode">Trigger On</label>
+                <select id="ca-filter-mode" class="ca-input">
+                    <option value="human">Person / Zone Only</option>
+                    <option value="all">Person + Any Motion</option>
+                </select>
+            </div>
+            <div class="ca-field">
+                <label class="ca-label" for="ca-cooldown">Cooldown (sec)</label>
+                <input id="ca-cooldown" type="number" min="5" max="600" class="ca-input" value="30" />
+            </div>
+            <div class="ca-field ca-field--wide">
+                <label class="ca-label" for="ca-tts-voice">Pi Speaker Voice</label>
+                <select id="ca-tts-voice" class="ca-input"></select>
+            </div>
+            <div class="ca-field ca-field--wide">
+                <label class="ca-label" for="ca-tts-template">Announcement ({camera}, {event})</label>
+                <input id="ca-tts-template" type="text" maxlength="180" class="ca-input" value="Alert! {event} detected at {camera}." />
+            </div>
+        </div>
+
+        <div class="ca-checks">
+            <label class="ca-check"><input id="ca-bypass-mute" type="checkbox" checked /><span>Speak during night mute</span></label>
+            <label class="ca-check"><input id="ca-pushover" type="checkbox" /><span>Also send Pushover</span></label>
+        </div>
+
+        <div>
+            <div class="ca-label" style="margin-bottom:.35rem;">Monitored Cameras</div>
+            <div id="ca-cam-list" class="ca-cam-list"></div>
+        </div>
+
+        <div class="ca-actions">
+            <button type="button" id="ca-save-btn" class="ca-btn ca-btn--primary" onclick="saveCctvAlarmConfig()">Save Settings</button>
+            <button type="button" id="ca-test-btn" class="ca-btn ca-btn--accent" onclick="testCctvAlarmSpeaker()">🔊 Test Pi Speaker</button>
+            <span id="ca-feedback" class="ca-feedback"></span>
+        </div>
+
+        <div class="ca-events">
+            <div class="ca-label">Recent Camera Events</div>
+            <div id="ca-events-list"><div class="ca-empty">Loading...</div></div>
+        </div>
     </div>
 
     <div id="cctv-grid-mount" class="flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10">
