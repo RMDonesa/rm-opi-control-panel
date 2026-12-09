@@ -1,0 +1,137 @@
+"""Unit tests for CCTV person/motion alarm clients and manager."""
+
+import datetime
+import os
+import tempfile
+import unittest
+
+import cctv_alarm
+import cctv_clients
+
+
+class TestScheduleAndParsers(unittest.TestCase):
+    def test_manual_modes(self):
+        self.assertTrue(cctv_alarm.is_armed_now({"mode": "armed"}))
+        self.assertFalse(cctv_alarm.is_armed_now({"mode": "disarmed"}))
+
+    def test_overnight_schedule_wrap(self):
+        cfg = {"mode": "schedule", "schedule_start": "22:00", "schedule_end": "06:00"}
+        self.assertTrue(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 9, 22, 0)))
+        self.assertTrue(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 10, 2, 30)))
+        self.assertFalse(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 10, 6, 0)))
+        self.assertFalse(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 10, 14, 15)))
+
+    def test_daytime_schedule(self):
+        cfg = {"mode": "schedule", "schedule_start": "08:00", "schedule_end": "17:00"}
+        self.assertTrue(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 9, 12, 0)))
+        self.assertFalse(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 9, 18, 0)))
+
+    def test_dvrip_classification(self):
+        self.assertEqual(cctv_clients.classify_dvrip_event("HumanPedestrian", {}), "human")
+        self.assertEqual(cctv_clients.classify_dvrip_event("AppEventHumanDetectAlarm", {}), "human")
+        self.assertEqual(cctv_clients.classify_dvrip_event("VideoMotion", {"Descrip": "HumanDetect"}), "human")
+        self.assertEqual(cctv_clients.classify_dvrip_event("VideoMotion", {"Channel": 0}), "motion")
+
+    def test_onvif_event_parsing(self):
+        xml_people = (
+            '<tt:Data>'
+            '<tt:SimpleItem Name="IsMotion" Value="true"/>'
+            '<tt:SimpleItem Name="IsPeople" Value="true"/>'
+            '</tt:Data>'
+        )
+        self.assertEqual(cctv_clients.parse_onvif_events(xml_people), [("human", "IsPeople")])
+
+        xml_motion_only = (
+            '<tt:Data>'
+            '<tt:SimpleItem Name="IsPeople" Value="false"/>'
+            '<tt:SimpleItem Name="IsMotion" Value="true"/>'
+            '</tt:Data>'
+        )
+        self.assertEqual(cctv_clients.parse_onvif_events(xml_motion_only), [("motion", "IsMotion")])
+
+        xml_idle = '<tt:SimpleItem Name="IsMotion" Value="false"/>'
+        self.assertEqual(cctv_clients.parse_onvif_events(xml_idle), [])
+
+    def test_sofia_hash_length_and_determinism(self):
+        h1 = cctv_clients.sofia_hash("testpass")
+        h2 = cctv_clients.sofia_hash("testpass")
+        self.assertEqual(len(h1), 8)
+        self.assertEqual(h1, h2)
+
+
+class TestCctvAlarmManager(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.cfg_path = os.path.join(self.tmpdir.name, "cctv_alarm.json")
+        self.spoken = []
+        self.pushed = []
+        self.mgr = cctv_alarm.CctvAlarmManager(
+            config_path=self.cfg_path,
+            say_fn=lambda text, use_tts_volume=False, voice=None: self.spoken.append((text, use_tts_volume, voice)),
+            pushover_fn=lambda title, msg, priority=0: self.pushed.append((title, msg, priority)),
+        )
+
+    def tearDown(self):
+        self.mgr.stop()
+        self.tmpdir.cleanup()
+
+    def test_disarmed_records_but_does_not_speak(self):
+        act = self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian")
+        self.assertEqual(act, "disarmed")
+        self.assertEqual(len(self.spoken), 0)
+        self.assertEqual(len(self.mgr.get_status()["recent_events"]), 1)
+
+    def test_armed_human_filter_and_cooldown(self):
+        self.mgr.update_config({
+            "mode": "armed",
+            "filter_mode": "human",
+            "cooldown_sec": 60,
+            "tts_voice": "fil-PH-BlessicaNeural",
+            "tts_template": "May tao sa {camera}.",
+            "pushover_enabled": True,
+            "cameras": {"cam_49": {"name": "Front Gate", "enabled": True}},
+        })
+        # Motion should be filtered when filter_mode == human
+        self.assertEqual(self.mgr.handle_camera_event("cam_49", "motion", "VideoMotion"), "filtered")
+        self.assertEqual(len(self.spoken), 0)
+
+        # Human triggers Pi speaker TTS + Pushover
+        self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian"), "alarmed")
+        self.assertEqual(self.spoken, [("May tao sa Front Gate.", True, "fil-PH-BlessicaNeural")])
+        self.assertEqual(len(self.pushed), 1)
+
+        # Immediate repeat suppressed by cooldown
+        self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian"), "cooldown")
+        self.assertEqual(len(self.spoken), 1)
+
+    def test_config_persists_across_reload(self):
+        self.mgr.update_config({
+            "mode": "schedule",
+            "schedule_start": "23:15",
+            "schedule_end": "05:30",
+            "tts_voice": "en-US-AndrewMultilingualNeural",
+            "cameras": {"cam_91": {"name": "Porch Tapo", "enabled": True}},
+        })
+        mgr2 = cctv_alarm.CctvAlarmManager(
+            config_path=self.cfg_path,
+            say_fn=lambda *a, **k: None,
+        )
+        st = mgr2.get_status()
+        self.assertEqual(st["mode"], "schedule")
+        self.assertEqual(st["schedule_start"], "23:15")
+        self.assertEqual(st["schedule_end"], "05:30")
+        self.assertEqual(st["tts_voice"], "en-US-AndrewMultilingualNeural")
+        self.assertEqual(st["cameras"]["cam_91"]["name"], "Porch Tapo")
+
+    def test_manual_speaker_test_uses_override_voice(self):
+        msg = self.mgr.trigger_test(
+            cam_id="cam_91",
+            voice_override="en-US-EmmaMultilingualNeural",
+            template_override="Warning: {event} at {camera}!",
+        )
+        self.assertEqual(msg, "Warning: Person at Camera 91!")
+        self.assertEqual(self.spoken[-1], ("Warning: Person at Camera 91!", True, "en-US-EmmaMultilingualNeural"))
+
+
+if __name__ == "__main__":
+    unittest.main()

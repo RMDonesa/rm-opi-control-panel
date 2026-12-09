@@ -42,6 +42,7 @@ from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import tts_engine
 import tts_phrases
 import nas_backup_status
+import cctv_alarm
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -2794,6 +2795,65 @@ def handle_cctv_tuya_action():
         dev.set_status((action == 'on'), dp)
         return jsonify({'status': 'success', 'message': f'Switch toggled {action.upper()}'})
     except Exception as e: return jsonify({'status': 'error', 'message': str(e)}), 500
+
+CCTV_ALARM_CONFIG_FILE = os.path.join(BASE_DIR, 'config/cctv_alarm.json')
+_cctv_alarm_mgr = None
+
+
+def get_cctv_alarm_manager():
+    global _cctv_alarm_mgr
+    if _cctv_alarm_mgr is None:
+        _cctv_alarm_mgr = cctv_alarm.CctvAlarmManager(
+            config_path=CCTV_ALARM_CONFIG_FILE,
+            say_fn=say,
+            pushover_fn=send_pushover_notification,
+        )
+    return _cctv_alarm_mgr
+
+
+@app.route('/api/cctv_alarm/status', methods=['GET'])
+def api_cctv_alarm_status():
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    data = get_cctv_alarm_manager().get_status()
+    data['is_admin'] = (session.get('user_role') == 'admin')
+    return jsonify(data)
+
+
+@app.route('/api/cctv_alarm/arm', methods=['POST'])
+def api_cctv_alarm_arm():
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    payload = request.get_json(silent=True) or {}
+    mode = str(payload.get('mode') or '').strip().lower()
+    if mode not in cctv_alarm.VALID_MODES:
+        return jsonify({'status': 'error', 'message': 'Invalid mode'}), 400
+    status = get_cctv_alarm_manager().set_mode(mode)
+    status['is_admin'] = (session.get('user_role') == 'admin')
+    return jsonify({'status': 'success', 'data': status})
+
+
+@app.route('/api/cctv_alarm/config', methods=['POST'])
+def api_cctv_alarm_config():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin authorization required'}), 403
+    payload = request.get_json(silent=True) or {}
+    status = get_cctv_alarm_manager().update_config(payload)
+    status['is_admin'] = True
+    return jsonify({'status': 'success', 'data': status})
+
+
+@app.route('/api/cctv_alarm/test', methods=['POST'])
+def api_cctv_alarm_test():
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin authorization required'}), 403
+    payload = request.get_json(silent=True) or {}
+    text = get_cctv_alarm_manager().trigger_test(
+        cam_id=payload.get('cam_id'),
+        voice_override=payload.get('tts_voice'),
+        template_override=payload.get('tts_template'),
+    )
+    return jsonify({'status': 'success', 'message': text})
 
 @app.route('/api/speak', methods=['POST'])
 def manual_speak():
@@ -6028,6 +6088,11 @@ try:
     threading.Thread(target=monitor_fan, daemon=True).start()
 except Exception as e:
     logger.error(f"[CPU FAN] Thread start error: {e}")
+
+try:
+    get_cctv_alarm_manager().start()
+except Exception as e:
+    logger.error(f"[CCTV-ALARM] Manager start error: {e}")
 
 if __name__ == '__main__':
     try:
