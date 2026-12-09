@@ -60,6 +60,26 @@ def parse_onvif_events(xml_text: str) -> list:
     return [found_motion] if found_motion else []
 
 
+def _parse_go2rtc_streams(streams: dict) -> dict:
+    """Extract (user, password, is_hashed) per cam_id from go2rtc /api/streams JSON."""
+    parsed = {}
+    for name, info in (streams or {}).items():
+        m = re.match(r"^(cam_\d+)_(high|low)$", name)
+        if not m:
+            continue
+        cam_id, qual = m.group(1), m.group(2)
+        for prod in info.get("producers") or []:
+            u = urllib.parse.urlsplit(prod.get("url", ""))
+            if not u.hostname or u.hostname == "127.0.0.1":
+                continue
+            mp = re.search(r"user=([^_&]+)_password=([^_&]+)", u.path)
+            if mp:
+                parsed[cam_id] = (urllib.parse.unquote(mp.group(1)), urllib.parse.unquote(mp.group(2)), True)
+            elif u.password and (cam_id not in parsed or qual == "high"):
+                parsed[cam_id] = (u.username or "admin", urllib.parse.unquote(u.password), True)
+    return parsed
+
+
 def _fetch_go2rtc_creds_cached() -> dict:
     """Read camera creds in-memory from local go2rtc API (never persisted or logged)."""
     now = time.time()
@@ -71,15 +91,7 @@ def _fetch_go2rtc_creds_cached() -> dict:
         req = urllib.request.Request(GO2RTC_STREAMS_URL, headers={"Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=4) as resp:
             streams = json.loads(resp.read().decode("utf-8", errors="replace"))
-        for name, info in streams.items():
-            m = re.match(r"^(cam_\d+)_(high|low)$", name)
-            if not m:
-                continue
-            cam_id, qual = m.group(1), m.group(2)
-            for prod in info.get("producers") or []:
-                u = urllib.parse.urlsplit(prod.get("url", ""))
-                if u.hostname and u.password and (cam_id not in parsed or qual == "high"):
-                    parsed[cam_id] = (u.username or "admin", urllib.parse.unquote(u.password), True)
+        parsed = _parse_go2rtc_streams(streams)
     except Exception as exc:
         logger.debug("[CCTV-ALARM] go2rtc lookup skipped: %s", exc)
     with _go2rtc_lock:

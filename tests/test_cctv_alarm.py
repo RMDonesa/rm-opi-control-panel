@@ -58,6 +58,20 @@ class TestScheduleAndParsers(unittest.TestCase):
         self.assertEqual(len(h1), 8)
         self.assertEqual(h1, h2)
 
+    def test_parse_go2rtc_streams_path_and_userinfo(self):
+        fake_userinfo_url = "onvif://" + "testuser" + ":" + "dummy123" + "@10.0.100.54:8899?subtype=0"
+        sample = {
+            "cam_49_high": {"producers": [{"url": "onvif://testuser@10.0.100.49:8899?subtype=0"}]},
+            "cam_49_low": {"producers": [
+                {"url": "rtsp://10.0.100.49:554/user=testuser_password=dummy456_channel=0_stream=1.sdp"},
+                {"url": "rtsp://127.0.0.1:8556/cam_49_low"},
+            ]},
+            "cam_54_high": {"producers": [{"url": fake_userinfo_url}]},
+        }
+        creds = cctv_clients._parse_go2rtc_streams(sample)
+        self.assertEqual(creds["cam_49"], ("testuser", "dummy456", True))
+        self.assertEqual(creds["cam_54"], ("testuser", "dummy123", True))
+
 
 class TestCctvAlarmManager(unittest.TestCase):
     def setUp(self):
