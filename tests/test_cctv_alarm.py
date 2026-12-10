@@ -312,6 +312,31 @@ class TestCctvAlarmManager(unittest.TestCase):
         self.assertIn("Alert! Motion detected at Living Room.", phrases)
         self.assertNotIn("Alert! Motion detected at Gate.", phrases)
 
+    def test_status_for_role_redacts_admin_settings_for_members(self):
+        self.mgr.update_config({
+            "mode": "schedule",
+            "schedules": [{"camera": "cam_49", "start": "22:00", "end": "06:00", "methods": ["tts", "telegram"]}],
+            "tts_template": "Secret template {camera}",
+            "cameras": {"cam_49": {"name": "Gate", "enabled": True}},
+        })
+        raw = self.mgr.get_status()
+
+        admin_view = cctv_alarm.status_for_role(raw, is_admin=True)
+        self.assertTrue(admin_view["is_admin"])
+        self.assertIn("schedules", admin_view)
+        self.assertIn("tts_template", admin_view)
+        self.assertIn("channels", admin_view)
+        self.assertIn("recent_events", admin_view)
+
+        member_view = cctv_alarm.status_for_role(raw, is_admin=False)
+        self.assertFalse(member_view["is_admin"])
+        self.assertEqual(member_view["mode"], "schedule")
+        self.assertEqual(member_view["schedule_count"], 1)
+        self.assertIn("cam_49", member_view["cameras"])
+        self.assertEqual(member_view["cameras"]["cam_49"]["name"], "Gate")
+        for admin_key in ("schedules", "tts_template", "tts_voice", "channels", "recent_events", "voices", "manual_methods", "cooldown_sec"):
+            self.assertNotIn(admin_key, member_view)
+
 
 if __name__ == "__main__":
     unittest.main()

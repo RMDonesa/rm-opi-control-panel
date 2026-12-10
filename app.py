@@ -2860,8 +2860,8 @@ def get_cctv_alarm_manager():
 def api_cctv_alarm_status():
     if session.get('user_role') not in ['admin', 'member']:
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
-    data = get_cctv_alarm_manager().get_status()
-    data['is_admin'] = (session.get('user_role') == 'admin')
+    is_admin = (session.get('user_role') == 'admin')
+    data = cctv_alarm.status_for_role(get_cctv_alarm_manager().get_status(), is_admin)
     return jsonify(data)
 
 
@@ -2873,8 +2873,8 @@ def api_cctv_alarm_arm():
     mode = str(payload.get('mode') or '').strip().lower()
     if mode not in cctv_alarm.VALID_MODES:
         return jsonify({'status': 'error', 'message': 'Invalid mode'}), 400
-    status = get_cctv_alarm_manager().set_mode(mode)
-    status['is_admin'] = (session.get('user_role') == 'admin')
+    is_admin = (session.get('user_role') == 'admin')
+    status = cctv_alarm.status_for_role(get_cctv_alarm_manager().set_mode(mode), is_admin)
     return jsonify({'status': 'success', 'data': status})
 
 
