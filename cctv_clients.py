@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 import requests
 
@@ -42,19 +43,78 @@ def classify_dvrip_event(event_raw: str, info: dict = None) -> str:
     return "human" if any(k in blob for k in _HUMAN_KW) else "motion"
 
 
+_ONVIF_HUMAN_ITEMS = (
+    "ispeople", "isperson", "isintrusion", "isareaintrusion",
+    "islinecross", "islinecrossing", "istpsmartevent", "istamper",
+)
+_ONVIF_HUMAN_TOPICS = ("people", "person", "human", "intrusion", "linecross", "smartevent", "tamper")
+
+
+def _local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def _classify_onvif_item(name: str, val: str, topic: str = ""):
+    if str(val or "").strip().lower() not in ("true", "1"):
+        return None
+    lname = str(name or "").strip().lower()
+    ltopic = str(topic or "").strip().lower()
+    if lname in _ONVIF_HUMAN_ITEMS or any(k in ltopic for k in _ONVIF_HUMAN_TOPICS):
+        label = name or topic.rsplit("/", 1)[-1] or "SmartEvent"
+        return ("human", label)
+    if lname in ("ismotion", "state") or "motion" in ltopic:
+        return ("motion", name or "IsMotion")
+    return None
+
+
 def parse_onvif_events(xml_text: str) -> list:
     """Extract active (kind, name) pairs from an ONVIF PullMessages XML body."""
     if not xml_text:
         return []
     found_human = found_motion = None
-    for name, val in re.findall(r'SimpleItem\s+Name="([^"]+)"\s+Value="([^"]+)"', xml_text):
-        if val.strip().lower() not in ("true", "1"):
-            continue
-        lname = name.lower()
-        if lname in ("ispeople", "isintrusion", "islinecross", "istpsmartevent"):
-            found_human = ("human", name)
-        elif lname in ("ismotion", "state"):
-            found_motion = ("motion", name)
+    parsed_via_xml = False
+    try:
+        root = ET.fromstring(xml_text)
+        parsed_via_xml = True
+        msgs = [el for el in root.iter() if _local_tag(el.tag) == "NotificationMessage"]
+        containers = msgs if msgs else [root]
+        for msg in containers:
+            topic = ""
+            for el in msg.iter():
+                if _local_tag(el.tag) == "Topic" and el.text:
+                    topic = el.text.strip()
+                    break
+            data_nodes = [el for el in msg.iter() if _local_tag(el.tag) == "Data"]
+            search_nodes = data_nodes if data_nodes else [msg]
+            for dn in search_nodes:
+                for item in dn.iter():
+                    if _local_tag(item.tag) != "SimpleItem":
+                        continue
+                    hit = _classify_onvif_item(item.attrib.get("Name", ""), item.attrib.get("Value", ""), topic)
+                    if not hit:
+                        continue
+                    if hit[0] == "human":
+                        found_human = hit
+                    elif not found_motion:
+                        found_motion = hit
+    except ET.ParseError:
+        pass
+
+    if not parsed_via_xml:
+        # Order-independent attribute fallback (handles fragments without xmlns declarations)
+        for attrs in re.findall(r"SimpleItem\b([^>]+)>", xml_text):
+            m_name = re.search(r'\bName\s*=\s*["\']([^"\']+)["\']', attrs)
+            m_val = re.search(r'\bValue\s*=\s*["\']([^"\']+)["\']', attrs)
+            if not (m_name and m_val):
+                continue
+            hit = _classify_onvif_item(m_name.group(1), m_val.group(1))
+            if not hit:
+                continue
+            if hit[0] == "human":
+                found_human = hit
+            elif not found_motion:
+                found_motion = hit
+
     if found_human:
         return [found_human]
     return [found_motion] if found_motion else []
@@ -235,28 +295,57 @@ def run_onvif_session(ip: str, user: str, password: str,
     """Subscribe to Tapo ONVIF PullPoint events and long-poll until error or stop."""
     ev_url = f"http://{ip}:{port}/onvif/service"
     headers = {"Content-Type": "application/soap+xml; charset=utf-8"}
-    sub_xml = _soap_envelope(
-        "http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionRequest",
-        ev_url, user, password,
-        "<tev:CreatePullPointSubscription><tev:InitialTerminationTime>PT120S</tev:InitialTerminationTime></tev:CreatePullPointSubscription>",
-    )
-    resp = requests.post(ev_url, data=sub_xml, headers=headers, timeout=6)
-    if resp.status_code != 200:
-        on_status("error", f"ONVIF subscribe HTTP {resp.status_code}")
-        return 60.0
-    m = re.search(r"<[^:]*:?Address[^>]*>([^<]+)</[^:]*:?Address>", resp.text)
-    if not m:
-        on_status("error", "ONVIF subscription address missing")
-        return 60.0
-    sub_url = m.group(1).strip()
-    on_status("connected", "ONVIF PullPoint active")
-    pull_act = "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesRequest"
-    pull_body = "<tev:PullMessages><tev:Timeout>PT10S</tev:Timeout><tev:MessageLimit>20</tev:MessageLimit></tev:PullMessages>"
-    while not stop_event.is_set():
-        r = requests.post(sub_url, data=_soap_envelope(pull_act, sub_url, user, password, pull_body),
+    sess = requests.Session()
+    try:
+        sub_xml = _soap_envelope(
+            "http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionRequest",
+            ev_url, user, password,
+            "<tev:CreatePullPointSubscription><tev:InitialTerminationTime>PT300S</tev:InitialTerminationTime></tev:CreatePullPointSubscription>",
+        )
+        resp = sess.post(ev_url, data=sub_xml, headers=headers, timeout=6)
+        if resp.status_code != 200:
+            on_status("error", f"ONVIF subscribe HTTP {resp.status_code}")
+            return 60.0
+        m = re.search(r"<[^:]*:?Address[^>]*>([^<]+)</[^:]*:?Address>", resp.text)
+        if not m:
+            on_status("error", "ONVIF subscription address missing")
+            return 60.0
+        sub_url = m.group(1).strip()
+        try:
+            sync_xml = _soap_envelope(
+                "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/SetSynchronizationPointRequest",
+                sub_url, user, password, "<tev:SetSynchronizationPoint/>",
+            )
+            sess.post(sub_url, data=sync_xml, headers=headers, timeout=5)
+        except Exception:
+            pass
+        on_status("connected", "ONVIF PullPoint active")
+        pull_act = "http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesRequest"
+        pull_body = "<tev:PullMessages><tev:Timeout>PT10S</tev:Timeout><tev:MessageLimit>20</tev:MessageLimit></tev:PullMessages>"
+        renew_act = "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/RenewRequest"
+        renew_body = '<wsnt:Renew xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2"><wsnt:TerminationTime>PT300S</wsnt:TerminationTime></wsnt:Renew>'
+        last_renew = time.monotonic()
+
+        while not stop_event.is_set():
+            if time.monotonic() - last_renew >= 180.0:
+                try:
+                    rr = sess.post(sub_url, data=_soap_envelope(renew_act, sub_url, user, password, renew_body),
+                                   headers=headers, timeout=6)
+                    if rr.status_code != 200:
+                        return 2.0
+                    last_renew = time.monotonic()
+                except Exception:
+                    return 2.0
+            r = sess.post(sub_url, data=_soap_envelope(pull_act, sub_url, user, password, pull_body),
                           headers=headers, timeout=16)
-        if r.status_code != 200:
-            return 3.0
-        for kind, raw in parse_onvif_events(r.text):
-            on_event(kind, raw)
-    return 3.0
+            if r.status_code != 200 or ":Fault>" in r.text or "<Fault>" in r.text:
+                return 3.0
+            events = parse_onvif_events(r.text)
+            if events:
+                for kind, raw in events:
+                    on_event(kind, raw)
+            elif "NotificationMessage" in r.text:
+                logger.info("[CCTV-ALARM] Unmatched Tapo ONVIF message: %s", re.sub(r"\s+", " ", r.text)[:300])
+        return 3.0
+    finally:
+        sess.close()
