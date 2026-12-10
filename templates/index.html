@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RM OPi Control Panel</title>
+  <script>
+    // Direct CCTV links (#cctv-tab or ?cam=) on Desktop/Android: start the hls.js download
+    // while the rest of the page loads. Same pinned URL as ensureHlsJs() in scripts.js.
+    (function () {
+      if (!window.MediaSource || (location.hash !== '#cctv-tab' && !/[?&]cam=/.test(location.search))) return;
+      var l = document.createElement('link');
+      l.rel = 'preload'; l.as = 'script';
+      l.href = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
+      document.head.appendChild(l);
+    })();
+  </script>
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.7" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
@@ -12,8 +23,8 @@
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls5" defer></script>
-  <script src="/static/js/cctv-player.js?v=9" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6" defer></script>
+  <script src="/static/js/cctv-player.js?v=10" defer></script>
   <script src="/static/js/cctv_alarm.js?v=7" defer></script>
   <script src="/static/js/powerline.js?v=2" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>

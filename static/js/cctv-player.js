@@ -37,12 +37,27 @@
       gestureUnlockBound = false;
       tiles.forEach((tile) => {
         if (tile.paused || tile.live || !tile.video.isConnected) return;
+        tile.needsTap = false;
+        tile.lastProgress = now();
         prepVideo(tile.video);
         tile.video.play().catch(() => {});
       });
     };
     document.addEventListener('touchstart', unlock, { once: true, passive: true });
     document.addEventListener('pointerdown', unlock, { once: true, passive: true });
+  }
+
+  // Request playback; when iOS blocks autoplay (Low Power Mode, in-app browsers such as
+  // Telegram's), show TAP TO PLAY instead of a stuck CONNECTING bar.
+  function kickPlay(t) {
+    const p = t.video.play();
+    if (!p || typeof p.catch !== 'function') return;
+    p.catch((err) => {
+      if (!err || err.name !== 'NotAllowedError' || t.paused || t.live) return;
+      t.needsTap = true;
+      armGestureUnlock();
+      show(t, 'TAP TO PLAY', t.lastPct || 10);
+    });
   }
 
   function buildOverlay(card) {
@@ -120,15 +135,10 @@
       t.mode = 'native-hls';
       prepVideo(v);
       progress(t, 'CONNECTING', 10);
-      // Let iOS Safari's native HTML <source> autoplay start without a premature play() call;
-      // loadedmetadata/canplay listeners will kick play() if needed.
-      armGestureUnlock();
-      if (v.readyState >= 1 && v.paused) {
-        const p = v.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
-        }
-      }
+      // iOS Safari does not fetch media until playback is requested, so waiting for
+      // loadedmetadata deadlocks at 10% on a direct #cctv-tab load. Ask to play now
+      // (muted inline play needs no tap); if iOS still refuses, say so instead of hanging.
+      kickPlay(t);
       return;
     }
 
@@ -149,6 +159,7 @@
       srcEl.type = 'application/vnd.apple.mpegurl';
       v.appendChild(srcEl);
       v.load();
+      kickPlay(t);
       return;
     }
 
@@ -220,19 +231,13 @@
     v.addEventListener('loadedmetadata', () => {
       progress(t, 'BUFFERING', 50);
       if (v.paused && !t.paused) {
-        const p = v.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
-        }
+        kickPlay(t);
       }
     });
     v.addEventListener('progress', () => { if (!t.live) progress(t, 'BUFFERING', 80); });
     v.addEventListener('canplay', () => {
       if (v.paused && !t.paused) {
-        const p = v.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
-        }
+        kickPlay(t);
       }
     });
     v.addEventListener('timeupdate', () => {
@@ -255,7 +260,7 @@
     const ts = now();
     tiles.forEach((t) => {
       if (!t.video.isConnected) { teardown(t); tiles.delete(t); return; }
-      if (t.paused || t.failed || t.retryTimer) return;
+      if (t.paused || t.failed || t.retryTimer || t.needsTap) return;
       if (ts - t.lastProgress > STALL_MS) retry(t, t.live ? 'playback stalled' : 'no progress');
     });
     if (!tiles.size) { clearInterval(watchdog); watchdog = null; }
