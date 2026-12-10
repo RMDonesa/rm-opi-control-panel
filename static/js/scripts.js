@@ -252,7 +252,7 @@ async function logout() {
     function ensureHlsJs() { return window.Hls ? Promise.resolve() : loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'); }
 
     function refreshSystemResources() {
-        if (!isPanelActive()) return;
+        if (!isPanelActive() || isTabVisible('cctv-tab')) return;
         fetch('/system_resources')
             .then(response => response.json())
             .then(data => {
@@ -2281,43 +2281,61 @@ function initDashboardUI() {
 }
 
 function runDashboardInitialization() {
+    if (window.__opiDashboardInitialized) return;
+    window.__opiDashboardInitialized = true;
     const role = localStorage.getItem('userRole') || 'member';
     
     initDashboardUI();
-    syncEnrollmentStateFromRouter();
 
-    fetch('/jw/settings', { method: 'GET' })
-        .then(r => r.json())
-        .then(data => {
-            const modeToggle = document.getElementById('jw-mode-toggle');
-            if(modeToggle) {
-                modeToggle.value = data.mode;
-                document.getElementById('jw-time-input').value = data.timer_sec;
-                document.getElementById('jw-volt-input').value = data.target_v;
-                document.getElementById('jw-soc-input').value = data.target_soc || 85;
-                document.getElementById('jw-auto-enabled').checked = data.auto_charge_enabled;
-                document.getElementById('jw-auto-soc').value = data.auto_charge_soc;
-                document.getElementById('jw-auto-start').value = data.auto_charge_start;
-                document.getElementById('jw-auto-end').value = data.auto_charge_end;
-                switchJwUi();
+    // Defer non-visible tab/settings prefetches until browser is idle so first paint
+    // and direct #cctv-tab streaming don't compete for the 6-connection browser pool.
+    const scheduleIdlePrefetch = () => {
+        const runPrefetch = () => {
+            if (isTabVisible('cctv-tab')) {
+                setTimeout(scheduleIdlePrefetch, 4000);
+                return;
             }
-        })
-        .catch(() => console.log("Could not load BMS parameters."));
+            syncEnrollmentStateFromRouter();
+            fetch('/jw/settings', { method: 'GET' })
+                .then(r => r.json())
+                .then(data => {
+                    const modeToggle = document.getElementById('jw-mode-toggle');
+                    if (modeToggle) {
+                        modeToggle.value = data.mode;
+                        document.getElementById('jw-time-input').value = data.timer_sec;
+                        document.getElementById('jw-volt-input').value = data.target_v;
+                        document.getElementById('jw-soc-input').value = data.target_soc || 85;
+                        document.getElementById('jw-auto-enabled').checked = data.auto_charge_enabled;
+                        document.getElementById('jw-auto-soc').value = data.auto_charge_soc;
+                        document.getElementById('jw-auto-start').value = data.auto_charge_start;
+                        document.getElementById('jw-auto-end').value = data.auto_charge_end;
+                        switchJwUi();
+                    }
+                })
+                .catch(() => console.log("Could not load BMS parameters."));
 
-    if (role === 'admin') {
-        refreshSystemResources();
-        loadFanSettings();
-        loadInvFanSettings();
-        initJwDischargeUI();
-        loadDevices();
-        updateNasStatus();
-        updateServiceHealth();
-        toggleSafetyMode(); 
-        fetchWorkModeStatus();
-        loadNetworkSettings();
-        loadAlertSettings();
-        loadDitoSettings();
-    }
+            if (role === 'admin') {
+                refreshSystemResources();
+                loadFanSettings();
+                loadInvFanSettings();
+                initJwDischargeUI();
+                loadDevices();
+                updateNasStatus();
+                updateServiceHealth();
+                toggleSafetyMode();
+                fetchWorkModeStatus();
+                loadNetworkSettings();
+                loadAlertSettings();
+                loadDitoSettings();
+            }
+        };
+        if (window.requestIdleCallback) {
+            requestIdleCallback(runPrefetch, { timeout: 3500 });
+        } else {
+            setTimeout(runPrefetch, 1500);
+        }
+    };
+    setTimeout(scheduleIdlePrefetch, 1500);
 
     // --- UNIVERSAL BACKGROUND TELEMETRY ---
     updateDashboardGlance();                         // Immediate run on startup
@@ -2372,8 +2390,10 @@ function runDashboardInitialization() {
         window.__opiVisibilityRefreshBound = true;
         document.addEventListener('visibilitychange', () => {
             if (!isPanelActive()) return;
-            refreshSystemResources();
             const activeTab = document.querySelector('.tab:not(.hidden)');
+            // cctv-player.js already resumes active camera streams on visibilitychange
+            if (activeTab && activeTab.id === 'cctv-tab') return;
+            refreshSystemResources();
             if (activeTab && window.tabTriggers && typeof window.tabTriggers[activeTab.id] === 'function') {
                 window.tabTriggers[activeTab.id]();
             }
@@ -2817,7 +2837,7 @@ renderCctvFrames = function() {
 
     window.discoveredCctvBases.forEach(baseName => {
         const wrapper = document.createElement('div');
-        wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer transition-all duration-300 z-10 overflow-hidden";
+        wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer z-10 overflow-hidden";
         
         const mappedInfo = (window.activeCctvTuyaMaps && window.activeCctvTuyaMaps[baseName]) ? window.activeCctvTuyaMaps[baseName] : {};
         const displayName = mappedInfo.nickname ? mappedInfo.nickname.toUpperCase() : baseName.replace('cam_', 'CAMERA ');
@@ -2828,14 +2848,14 @@ renderCctvFrames = function() {
     ${mediaHtml}
     <div class="absolute top-0 left-0 right-0 h-[calc(100%-3rem)] z-20 click-overlay"></div>
     
-    <div class="absolute bottom-0 left-0 right-0 h-12 bg-gray-900/5 backdrop-blur-[1px] border-t border-gray-800/10 flex items-center justify-between px-2 z-30 shadow-2xl">
+    <div class="absolute bottom-0 left-0 right-0 h-12 bg-gray-950/75 border-t border-gray-800/40 flex items-center justify-between px-2 z-30">
         <span class="text-xs text-teal-400 font-bold tracking-wider uppercase truncate max-w-[20%] select-none">${displayName}</span>
         <div id="cctv-actions-for-${baseName}" class="flex gap-1.5 justify-end items-center w-[80%]">
             <span class="text-[9px] text-gray-600 italic">No device mapped</span>
         </div>
     </div>
 
-            <button class="back-grid-btn hidden absolute top-4 left-4 z-50 bg-gray-900/90 hover:bg-gray-800 text-teal-400 font-bold text-xs uppercase px-3 py-2 rounded-lg border border-teal-500/50 shadow-lg backdrop-blur-sm transition-all">
+            <button class="back-grid-btn hidden absolute top-4 left-4 z-50 bg-gray-900/90 hover:bg-gray-800 text-teal-400 font-bold text-xs uppercase px-3 py-2 rounded-lg border border-teal-500/50 shadow-lg">
                 ⬅ Back to Grid
             </button>
         `;
@@ -2849,9 +2869,10 @@ renderCctvFrames = function() {
                     if (card !== wrapper) card.classList.add('hidden');
                 });
                 wrapper.classList.remove('h-[30vh]', 'landscape:h-[45vh]', 'sm:h-[45vh]', 'min-h-[200px]', 'sm:min-h-[250px]');
-                wrapper.className = "cctv-card is-fullscreen fixed inset-0 h-full w-full bg-black z-40 flex items-center justify-center transition-all duration-300 overflow-hidden";
+                wrapper.className = "cctv-card is-fullscreen fixed inset-0 h-full w-full bg-black z-40 flex items-center justify-center overflow-hidden";
                 const iframe = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video') || wrapper.querySelector('iframe');
-                iframe.className = "absolute inset-0 w-full h-full border-none pointer-events-none bg-black transform scale-100 origin-center";
+                iframe.className = "absolute inset-0 w-full h-full border-none pointer-events-none bg-black";
+                if (window.cctvPlayer && window.cctvPlayer.pauseExcept) window.cctvPlayer.pauseExcept(iframe);
                 backBtn.classList.remove('hidden');
                 overlay.classList.add('hidden');
             }
@@ -2860,9 +2881,10 @@ renderCctvFrames = function() {
         backBtn.addEventListener('click', (e) => {
             e.stopPropagation(); 
             Array.from(gridContainer.children).forEach(card => card.classList.remove('hidden'));
-            wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer transition-all duration-300 z-10 overflow-hidden";
+            wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer z-10 overflow-hidden";
             const iframe = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video') || wrapper.querySelector('iframe');
-            iframe.className = "absolute inset-0 w-full h-full border-none pointer-events-none bg-black transform scale-105 origin-center";
+            iframe.className = "cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black";
+            if (window.cctvPlayer && window.cctvPlayer.resumeAll) window.cctvPlayer.resumeAll();
             backBtn.classList.add('hidden');
             overlay.classList.remove('hidden');
         });
