@@ -2124,7 +2124,15 @@ document.addEventListener("DOMContentLoaded", function() {
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
-        'cctv-tab': openCctvConsoleWithTimeout,
+        'cctv-tab': () => {
+            // Only fetch local hls.min.js on browsers with MediaSource (Android/Desktop);
+            // iPhone Safari uses synchronous native HLS directly.
+            if (window.MediaSource && !window.Hls) {
+                ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout());
+            } else {
+                openCctvConsoleWithTimeout();
+            }
+        },
         'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
@@ -2980,14 +2988,7 @@ renderCctvFrames = function() {
 
         gridContainer.appendChild(wrapper);
         if (!focusCam || focusCam === baseName) {
-            const vidEl = wrapper.querySelector('video[data-hls-src]');
-            // On narrow phones, let the top 2 visible cameras grab bandwidth first, then attach the rest.
-            const idx = window.discoveredCctvBases.indexOf(baseName);
-            if (!focusCam && window.innerWidth < 640 && idx >= 2) {
-                setTimeout(() => { if (vidEl.isConnected && !vidEl._cctv) attachCctvHls(vidEl); }, 350 * (idx - 1));
-            } else {
-                attachCctvHls(vidEl);
-            }
+            attachCctvHls(wrapper.querySelector('video[data-hls-src]'));
         }
         if (focusCam === baseName) focusedWrapper = wrapper;
         
