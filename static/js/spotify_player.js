@@ -123,11 +123,12 @@
   function tick() { if (!document.hidden && onHome()) refresh(0); }
 
   // Called by the search box right after Play works: open now, fill in details shortly.
-  function wake(title) {
+  function wake(title, opts) {
     touchedAt = Date.now();
     if (title) { $('sp-title').textContent = title; $('sp-sub').textContent = 'Starting on the Hub…'; $('sp-art').hidden = true; }
     $('sp-now').dataset.state = 'ok';
     showPlaying(true);
+    if (opts && opts.shuffle) { shuffleSetAt = Date.now(); showShuffle(true, !!opts.smart_shuffle, true); }
     setOpen(true);
     refresh(1500);
   }

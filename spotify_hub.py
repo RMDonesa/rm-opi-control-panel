@@ -255,7 +255,22 @@ def _body(match, token, http):
     return {"uris": uris}
 
 
-def play(query, sleep=time.sleep, http=requests, title=None):
+def _ensure_shuffle(token, device, http):
+    """Enable Spotify shuffle when not already on (keeps Smart Shuffle if active)."""
+    try:
+        r = http.get(f"{API}/me/player", headers=_h(token), timeout=5)
+        if r.status_code == 200:
+            p = r.json() or {}
+            if p.get("smart_shuffle") or p.get("shuffle_state"):
+                return True, bool(p.get("smart_shuffle"))
+        r = http.put(f"{API}/me/player/shuffle", headers=_h(token),
+                     params={"state": "true", "device_id": device}, timeout=5)
+        return r.status_code in (200, 202, 204), False
+    except requests.RequestException:
+        return False, False
+
+
+def play(query, sleep=time.sleep, http=requests, title=None, auto_shuffle=False):
     """Speaker on, wait for Bluetooth, play the best match on the Hub."""
     query = (query or "").strip()
     if not query:
@@ -267,6 +282,7 @@ def play(query, sleep=time.sleep, http=requests, title=None):
         sleep(s["bt_wait_s"])
     else:
         notes.append("no speaker switch chosen in Settings")
+    shuffled, smart_shuffle = False, False
     try:
         token = access_token()
         match = _direct_match(query, title=title)
@@ -294,6 +310,8 @@ def play(query, sleep=time.sleep, http=requests, title=None):
         if r.status_code not in (200, 202, 204):
             return {"ok": False, "error": f"Spotify could not start playback ({r.status_code}).",
                     "notes": notes}
+        if auto_shuffle or match["kind"] == "playlist":
+            shuffled, smart_shuffle = _ensure_shuffle(token, device, http)
     except NotConnected as e:
         return {"ok": False, "error": f"{str(e) or 'Spotify not connected'}. Connect Spotify in Settings.",
                 "notes": notes}
@@ -301,4 +319,8 @@ def play(query, sleep=time.sleep, http=requests, title=None):
         return {"ok": False, "error": WAKE_MSG, "notes": notes}
     except requests.RequestException:
         return {"ok": False, "error": "Spotify did not answer. Try again.", "notes": notes}
-    return {"ok": True, "now_playing": f"{match['name']} ({match['subtitle']})", "notes": notes}
+    out = {"ok": True, "now_playing": f"{match['name']} ({match['subtitle']})", "notes": notes}
+    if shuffled:
+        out["shuffle"] = True
+        out["smart_shuffle"] = smart_shuffle
+    return out

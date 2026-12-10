@@ -29,7 +29,7 @@
       const span = document.createElement('span');
       span.textContent = c.title || c.command;
       btn.appendChild(span);
-      btn.addEventListener('click', () => spotifyPlay(c.command, c.title || c.command));
+      btn.addEventListener('click', () => spotifyPlay(c.command, c.title || c.command, true));
       box.appendChild(btn);
     });
   }
@@ -44,7 +44,7 @@
     } catch (e) { /* keep existing buttons on transient error */ }
   }
 
-  async function spotifyPlay(overrideQuery, overrideTitle) {
+  async function spotifyPlay(overrideQuery, overrideTitle, autoShuffle) {
     const input = $('sp-query'), btn = $('sp-play');
     if (!input || !btn || btn.disabled) return;
     if (typeof overrideQuery === 'string') input.value = overrideQuery;
@@ -57,6 +57,7 @@
     try {
       const payload = { query };
       if (overrideTitle) payload.title = overrideTitle;
+      if (autoShuffle) payload.shuffle = true;
       const r = await fetch('/api/spotify/play', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload), signal: ctrl.signal,
@@ -64,7 +65,11 @@
       let data = {};
       try { data = await r.json(); } catch (e) { /* non-JSON reply */ }
       const notes = (data.notes || []).length ? ` · ${data.notes.join(' · ')}` : '';
-      if (r.ok && data.ok) { setStatus(`Now playing: ${data.now_playing}${notes}`, 'ok'); if (window.spPlayer) window.spPlayer.wake(data.now_playing); }
+      const shuf = data.shuffle ? (data.smart_shuffle ? ' · Smart Shuffle' : ' · Shuffle on') : '';
+      if (r.ok && data.ok) {
+        setStatus(`Now playing: ${data.now_playing}${shuf}${notes}`, 'ok');
+        if (window.spPlayer) window.spPlayer.wake(data.now_playing, { shuffle: !!data.shuffle, smart_shuffle: !!data.smart_shuffle });
+      }
       else setStatus((data.error || `Dashboard error (${r.status}).`) + notes, 'error');
     } catch (e) {
       setStatus(e.name === 'AbortError' ? 'No reply from the dashboard. Check the speaker and try again.'

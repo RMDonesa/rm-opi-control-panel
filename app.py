@@ -1037,9 +1037,10 @@ def spotify_play():
     body = request.get_json(silent=True) or {}
     query = (body.get('query') or '').strip()
     title = (body.get('title') or '').strip()[:40]
+    auto_shuffle = bool(body.get('shuffle'))
     if not query:
         return jsonify({'ok': False, 'error': 'Type a song, artist or playlist first.'}), 400
-    result = spotify_hub.play(query, title=title or None)
+    result = spotify_hub.play(query, title=title or None, auto_shuffle=auto_shuffle)
     logger.info(f"Spotify play by {session.get('user_role')}: ok={result.get('ok')}")
     if not result.get('ok'):
         logger.info(f"Spotify play failed: {result.get('error')}")
