@@ -32,3 +32,17 @@ test('buildWsUrl selects wss for https and ws for http', () => {
     'ws://10.0.100.40:5000/cctv-ws?src=cam_91_high'
   );
 });
+
+test('isSupported returns false when only ManagedMediaSource exists (iPhone Safari uses native HLS)', () => {
+  const prevMS = globalThis.MediaSource;
+  const prevMMS = globalThis.ManagedMediaSource;
+  try {
+    delete globalThis.MediaSource;
+    globalThis.ManagedMediaSource = { isTypeSupported: () => true };
+    assert.equal(mse.isSupported(), false);
+  } finally {
+    if (prevMS !== undefined) globalThis.MediaSource = prevMS;
+    if (prevMMS !== undefined) globalThis.ManagedMediaSource = prevMMS;
+    else delete globalThis.ManagedMediaSource;
+  }
+});
