@@ -57,6 +57,7 @@
       t.needsTap = true;
       armGestureUnlock();
       show(t, 'TAP TO PLAY', t.lastPct || 10);
+      if (window.cctvPreview) window.cctvPreview.start(t);
     });
   }
 
@@ -102,7 +103,10 @@
     }
   }
 
+  function stopPreview(t) { if (window.cctvPreview) window.cctvPreview.stop(t); }
+
   function teardown(t) {
+    stopPreview(t);
     t.gen = (t.gen || 0) + 1;
     clearTimeout(t.retryTimer);
     t.retryTimer = null;
@@ -244,7 +248,7 @@
       if (v.readyState < 2 || v.paused || v.currentTime === t.lastTime) return;
       t.lastTime = v.currentTime;
       t.lastProgress = now();
-      if (!t.live) { t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t); }
+      if (!t.live) { t.live = true; t.retries = 0; stopPreview(t); show(t, 'LIVE', 100); hide(t); }
     });
     v.addEventListener('error', () => {
       if (t.mode === 'native-hls' && (v.getAttribute('src') || v.querySelector('source'))) retry(t, 'video error');
@@ -294,6 +298,7 @@
   function pauseTile(t) {
     if (t.paused) return;
     t.paused = true;
+    stopPreview(t);
     t.pausedAt = now();
     t.needsFresh = !!t.retryTimer || !t.live;
     clearTimeout(t.retryTimer);

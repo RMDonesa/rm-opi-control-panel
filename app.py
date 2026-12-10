@@ -2856,6 +2856,26 @@ def get_cctv_alarm_manager():
     return _cctv_alarm_mgr
 
 
+@app.route('/api/cctv_frame/<cam_id>', methods=['GET'])
+def api_cctv_frame(cam_id):
+    """One live JPEG from NAS go2rtc. Used as a no-tap preview while iOS blocks video autoplay."""
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    if not re.fullmatch(r'cam_\d{1,4}', cam_id or ''):
+        return jsonify({'status': 'error', 'message': 'Bad camera id'}), 400
+    streams_url = os.environ.get("GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
+    base_url = streams_url.rsplit("/api/", 1)[0] if "/api/" in streams_url else "http://10.0.100.5:1984"
+    try:
+        resp = requests.get(f"{base_url}/api/frame.jpeg", params={"src": f"{cam_id}_low"}, timeout=5)
+    except Exception as exc:
+        return jsonify({'status': 'error', 'message': type(exc).__name__}), 504
+    if not (resp.ok and resp.content.startswith(b"\xff\xd8")):
+        return jsonify({'status': 'error', 'message': f'HTTP {resp.status_code}'}), 502
+    out = Response(resp.content, mimetype='image/jpeg')
+    out.headers['Cache-Control'] = 'no-store'
+    return out
+
+
 @app.route('/api/cctv_alarm/status', methods=['GET'])
 def api_cctv_alarm_status():
     if session.get('user_role') not in ['admin', 'member']:
