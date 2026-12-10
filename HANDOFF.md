@@ -1,16 +1,16 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (at `f624b27` + this handoff); `origin/main` and Pi (`opi`) are synced at `f624b27`.
+- **Current branch:** `main` (at `98e79b1` + this handoff); `origin/main` and Pi (`opi`) are synced at `98e79b1`.
 - **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Added Spotify **Shuffle** toggle (`PUT /me/player/shuffle`) in the Home music player deck (`#sp-shuffle`) with live `shuffle` + `smart_shuffle` state from `/api/spotify/now` (shows active dot + `✦` Smart Shuffle badge when active from the Spotify app).
-  - Added **one-click Quick Play commands** (`#sp-cmds`) below the Home music search box, backed by `GET /api/spotify/commands` and a dynamic **Quick play commands** table in **Settings → Spotify on the Hub** (`+ Add Command`, `−`, saved in `config/spotify_hub.json`); supports search text and direct Spotify URLs/URIs (`_direct_match`).
-  - Added **auto-shuffle** (`_ensure_shuffle` in `spotify_hub.py`) when pressing any quick-play button (`shuffle: true`) or playing any playlist (preserves Smart Shuffle if already active via `/me/player`; otherwise turns standard Shuffle on; single-track search remains unshuffled).
-  - Verified: `pytest --rootdir=tests tests/test_spotify_*.py` (60/60 passed), `py_compile`, `node --check`, merged (`286a02b`, `f624b27`), pushed, and deployed live on `opi` (`rm_opi_dashboard` `Up 15 seconds`, `HTTP / -> 200`, clean logs).
-- **Files modified:** `app.py`, `spotify_controls.py`, `spotify_hub.py`, `templates/index.html`, `static/css/home.css`, `static/js/spotify_hub.js`, `static/js/spotify_player.js`, `tests/test_spotify_controls.py`, `tests/test_spotify_hub.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
+  - Restricted CCTV alarm settings (`#ca-drawer-btn` + `#cctv-alarm-drawer`) and mode toggle (`#ca-admin-controls`: Off / Sched / Arm) to admin accounts only; members now see only the read-only alarm status pill and live camera count.
+  - Added `cctv_alarm.status_for_role()` so `/api/cctv_alarm/status` returns only bar-summary fields (`mode`, `armed_now`, `armed_cameras`, `schedule_count`, basic `cameras`, `is_admin: false`) to members, and locked `/api/cctv_alarm/arm` to `admin` (`403` for members).
+  - Fixed the bottom footer (`CPU / Mem / Temp / Swap / Uptime`) staying `--` on member accounts by moving `refreshSystemResources()` + its 15 s interval into universal startup telemetry in `static/js/scripts.js`.
+  - Verified: `python3 -m unittest tests/test_cctv_alarm.py` (17/17 passed), `py_compile`, `node --check`, merged (`9e97e9d`, `98e79b1`), pushed, and deployed live on `opi` (`rm_opi_dashboard Up 6 seconds`, `HTTP / -> 200`, clean logs).
+- **Files modified:** `app.py`, `cctv_alarm.py`, `templates/index.html`, `static/css/custom.css`, `static/js/cctv_alarm.js`, `static/js/scripts.js`, `tests/test_cctv_alarm.py`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
 - **Not verified / risks:**
-  - Live browser test on `opi.rmdonesa.com`: add a playlist/query in **Settings → Spotify on the Hub**, save, tap it on Home, and verify auto-shuffle + Shuffle toggle on the Nest Hub.
-  - Carryover: grant `@homecctvalarm_bot` admin/photo rights in the Telegram supergroup and test CCTV Telegram alerts; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
-- **Current bug / blocker:** None for Spotify. (Carryover: Telegram supergroup photo permission for `@homecctvalarm_bot` on user's phone.)
-- **Exact next step:** Refresh `opi.rmdonesa.com`, add Quick Play commands (e.g., Spotify playlist links) in **Settings → Spotify on the Hub**, click **Save**, and test one-click playback + auto-shuffle on the Home tab.
+  - Live browser check on a member account: confirm CCTV tab hides **Off / Sched / Arm** + **⚙ Alarm** while keeping the status pill, and footer stats populate immediately.
+  - Carryover: live test Spotify Quick Play + auto-shuffle on `opi.rmdonesa.com`; grant `@homecctvalarm_bot` admin/photo rights in the Telegram supergroup and test CCTV Telegram alerts; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
+- **Current bug / blocker:** None for CCTV alarm UI or footer stats. (Carryover: Telegram supergroup photo permission for `@homecctvalarm_bot` on user's phone.)
+- **Exact next step:** Refresh `opi.rmdonesa.com` on a member account and an admin account to verify CCTV alarm controls are admin-only and footer CPU/Mem/Temp/Swap/Uptime populate immediately.
 - **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for live verification or minor UI tweaks.
