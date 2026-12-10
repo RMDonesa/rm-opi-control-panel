@@ -1,18 +1,16 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (at `5eb05fa` + this handoff); `origin/main` and Pi (`opi`) are synced at `5eb05fa`.
+- **Current branch:** `main` (at `286a02b` + this handoff); `origin/main` and Pi (`opi`) are synced at `286a02b`.
 - **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Upgraded CCTV Alarm Guard to per-camera multi-window dynamic schedule table (`+ Add` / `−`, per-row `OPi TTS` / `Pushover` / `Telegram`, manual `Arm` channels, legacy config migration) and per-camera **Trigger On** filter (`Follow Global` / `Person Only` / `Person + Motion`) with locked desktop column widths (`b74c3d2`, `ab216a6`, `fb1fa7e`).
-  - Added dedicated CCTV Telegram bot alerts via `CCTV_TELEGRAM_BOT_TOKEN` and `CCTV_TELEGRAM_CHAT_ID` in Pi `.env` (separate from MikroTik `TELEGRAM_*`), sending `go2rtc` HD snapshots (`10s` cold-start timeout + retry + MediaMTX HLS fallback), per-camera fullscreen deep link (`https://opi.rmdonesa.com/?cam=<id>#cctv-tab`), and automatic `migrate_to_chat_id` supergroup handling (`48e617b`, `aaf722e`, `7ca6b65`, `5eb05fa`).
-  - Fixed Tapo C100 (`10.0.100.91`) ONVIF PullPoint event parsing for gSOAP reversed attributes (`Value` before `Name`) + `SetSynchronizationPoint` + 180 s `Renew` (`8a2c35b`); confirmed live `IsMotion` arrives in dashboard.
-  - Added automatic CCTV TTS phrase pre-caching (`tts_engine.prewarm_phrases_async`) on boot, camera rename, voice/template/filter changes, and global alert voice changes (`7ca6b65`).
-  - Fixed URL hash + `?cam=` preservation across Google login/expired-session reloads (`67ded80`, `ab216a6`) and optimized CCTV + dashboard performance: pooled MediaMTX proxy (64 KB chunks), HLS.js `backBufferLength: 8` + `liveSyncDurationCount: 2`, pause hidden cameras in fullscreen (`pauseExcept`), removed video `backdrop-blur`, deferred idle admin boot prefetches (`ee574b4`).
-  - Verified live on `opi`: `rm_opi_dashboard` recreated & healthy (`HTTP /` 200), `go2rtc` snapshots work on `cam_49_high` & `cam_91_high`; unit tests `python3 -m unittest tests/test_cctv_alarm.py` (16/16 pass) & `node --test tests/christmas.test.js` (3/3 pass).
-- **Files modified:** `app.py`, `cctv_alarm.py`, `cctv_clients.py`, `tts_engine.py`, `templates/index.html`, `static/js/scripts.js`, `static/js/cctv-player.js`, `static/js/cctv_alarm.js`, `static/css/custom.css`, `.env.example`, `tests/test_cctv_alarm.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
+  - Added Spotify **Shuffle** toggle (`PUT /me/player/shuffle`) in the Home music player transport bar (`#sp-shuffle`) with live `shuffle` + `smart_shuffle` status from `/api/spotify/now` (shows active dot + `✦` Smart Shuffle sparkle badge when enabled from the Spotify app).
+  - Added **one-click Quick Play commands** row (`#sp-cmds`) right below the Home music search box: tapping a button fills `#sp-query` and immediately triggers Play (supports plain search queries and direct Spotify URLs/URIs via `_direct_match`), served to both admin and member users via `GET /api/spotify/commands`.
+  - Added dynamic **Quick play commands** table in **Settings → Spotify on the Hub** (`+ Add Command`, remove `−`, mobile-responsive, saved to `config/spotify_hub.json` via `/api/spotify/settings`, immediately updates Home buttons).
+  - Verified: `pytest --rootdir=tests tests/test_spotify_*.py` (59/59 passed), `py_compile`, `node --check`, codemap regenerated, merged (`286a02b`), pushed, and deployed live on `opi` (`rm_opi_dashboard` restarted, `HTTP / -> 200`, clean logs).
+- **Files modified:** `app.py`, `spotify_controls.py`, `spotify_hub.py`, `templates/index.html`, `static/css/home.css`, `static/js/spotify_hub.js`, `static/js/spotify_player.js`, `tests/test_spotify_controls.py`, `tests/test_spotify_hub.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
 - **Not verified / risks:**
-  - User needs to grant `@homecctvalarm_bot` admin/photo permission in the upgraded Telegram supergroup (last live test hit `not enough rights to send photos to the chat`) and test **✈️ Test Telegram** + per-camera fullscreen deep link after disabling Telegram's In-App Browser.
-  - Carryover: `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
-- **Current bug / blocker:** Telegram supergroup photo permission for `@homecctvalarm_bot` (Telegram group setting on user's phone, not code).
-- **Exact next step:** Grant `@homecctvalarm_bot` admin/photo rights in the Telegram group, tap **✈️ Test Telegram** in **⚙ Alarm**, and confirm the snapshot + `?cam=<id>#cctv-tab` fullscreen link + Living Room (`Person + Motion`) trigger work end-to-end.
-- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for verification or minor UI/filter tweaks.
+  - Live UI test in browser on `opi.rmdonesa.com` for adding/saving Quick Play commands in Settings, tapping them on Home, and toggling Shuffle during active Hub playback.
+  - Carryover: grant `@homecctvalarm_bot` admin/photo rights in the Telegram supergroup and test CCTV Telegram alerts; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
+- **Current bug / blocker:** None for Spotify. (Carryover: Telegram supergroup photo permission for `@homecctvalarm_bot` on user's phone.)
+- **Exact next step:** Open `opi.rmdonesa.com`, add a few Quick Play commands in **Settings → Spotify on the Hub**, click **Save**, and test one-click playback + Shuffle toggle on the Home tab.
+- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for UI tweaks or verification.
