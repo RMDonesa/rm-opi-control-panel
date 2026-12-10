@@ -2265,7 +2265,11 @@ function initDashboardUI() {
             if (solarRefreshBtn) solarRefreshBtn.style.display = 'flex';
             if (restartOpiBtn) restartOpiBtn.style.display = 'block';
             if (logoutBtn) logoutBtn.className = "bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg w-full md:w-1/2";
-            populateSettingsMenu(settings);
+            if (isTabVisible('cctv-tab')) {
+                setTimeout(() => populateSettingsMenu(settings), 6000);
+            } else {
+                populateSettingsMenu(settings);
+            }
         } else {
             if (settingsBtn) settingsBtn.style.display = 'none';
             if (restartFlaskBtn) restartFlaskBtn.style.display = 'none';
@@ -2355,9 +2359,13 @@ function runDashboardInitialization() {
     setTimeout(scheduleIdlePrefetch, 1500);
 
     // --- UNIVERSAL BACKGROUND TELEMETRY ---
-    updateDashboardGlance();                         // Immediate run on startup
-    refreshSystemResources();                        // Immediate footer stats for all roles
-    loadHotspotProfileStatus();
+    // If the user landed directly on #cctv-tab, defer non-CCTV startup requests so
+    // video streams don't compete for the browser/Cloudflare connection pool.
+    if (!isTabVisible('cctv-tab')) {
+        updateDashboardGlance();                         // Immediate run on startup
+        refreshSystemResources();                        // Immediate footer stats for all roles
+        loadHotspotProfileStatus();
+    }
     setInterval(updateDashboardGlance, 4000);        // 1 single combined request every 4s
     setInterval(refreshSystemResources, 15000);      // Footer CPU/Mem/Temp/Swap/Uptime for all roles
     setInterval(loadHotspotProfileStatus, 15000);
@@ -2841,18 +2849,36 @@ function hydrateCctvOverlayButtons() {
 const originalRunDashboardInitialization = runDashboardInitialization;
 runDashboardInitialization = function() {
     originalRunDashboardInitialization();
-    
-    Promise.all([
-        fetch('/load_devices').then(r => r.json()),
-        fetch('/api/cctv_tuya/config').then(r => r.json())
-    ])
-    .then(([devices, dataPayload]) => {
+
+    const fetchCctvMappings = () => fetch('/api/cctv_tuya/config').then(r => r.json()).catch(() => ({}));
+    const hydrateCctvOnly = (dataPayload) => {
         const savedMappings = dataPayload.mappings || {};
-        const serverCameras = dataPayload.discovered_cameras || [];
-        
-        prebuildTuyaDropdownCache(devices, savedMappings, serverCameras);
         window.activeCctvTuyaMaps = savedMappings;
         hydrateCctvOverlayButtons();
+        return { savedMappings, serverCameras: dataPayload.discovered_cameras || [] };
+    };
+
+    if (isTabVisible('cctv-tab')) {
+        // On direct #cctv-tab load, fetch only the tiny mapping config first; defer the
+        // heavy /load_devices dropdown cache until after video has started.
+        fetchCctvMappings().then(dataPayload => {
+            const { savedMappings, serverCameras } = hydrateCctvOnly(dataPayload);
+            setTimeout(() => {
+                fetch('/load_devices').then(r => r.json()).then(devices => {
+                    prebuildTuyaDropdownCache(devices, savedMappings, serverCameras);
+                }).catch(() => {});
+            }, 6000);
+        });
+        return;
+    }
+
+    Promise.all([
+        fetch('/load_devices').then(r => r.json()),
+        fetchCctvMappings()
+    ])
+    .then(([devices, dataPayload]) => {
+        const { savedMappings, serverCameras } = hydrateCctvOnly(dataPayload);
+        prebuildTuyaDropdownCache(devices, savedMappings, serverCameras);
     });
 };
 
@@ -6036,7 +6062,9 @@ function jwDischargeAction(act) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(initJwDischargeUI, 600);
+    setTimeout(() => {
+        if (!isTabVisible('cctv-tab')) initJwDischargeUI();
+    }, 600);
     setInterval(() => {
         const jwTab = document.getElementById('james-watt-tab');
         if (jwTab && !jwTab.classList.contains('hidden') && !document.hidden) {

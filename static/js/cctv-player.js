@@ -32,14 +32,46 @@
     return el;
   }
 
+  function prepVideo(v) {
+    // iOS Safari does NOT reliably sync the `muted` HTML attribute from innerHTML to the
+    // live JS property, causing autoplay to be blocked on direct #cctv-tab refreshes.
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.autoplay = true;
+    v.preload = 'auto';
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+  }
+
+  function showTapToPlay(t) {
+    if (!t.ui || t.live || t.paused) return;
+    t.awaitingTap = true;
+    const ui = t.ui;
+    ui.querySelector('.cctv-load-label').textContent = 'TAP TO PLAY';
+    ui.querySelector('.cctv-load-pct').textContent = '';
+    ui.querySelector('.cctv-load-track').classList.add('hidden');
+    const btn = ui.querySelector('.cctv-retry-btn');
+    btn.textContent = 'Play';
+    btn.classList.remove('hidden');
+    ui.querySelector('.cctv-load-text').style.color = '#5eead4';
+    ui.style.zIndex = '35';
+    ui.classList.remove('hidden');
+    ui.style.opacity = '1';
+  }
+
   function show(t, label, pct, failed) {
     const ui = t.ui; if (!ui) return;
+    t.awaitingTap = false;
     ui.querySelector('.cctv-load-label').textContent = label;
     const pctEl = ui.querySelector('.cctv-load-pct');
     pctEl.textContent = failed || pct == null ? '' : Math.round(pct) + '%';
     if (pct != null) ui.querySelector('.cctv-load-bar').style.width = Math.round(pct) + '%';
     ui.querySelector('.cctv-load-track').classList.toggle('hidden', !!failed);
-    ui.querySelector('.cctv-retry-btn').classList.toggle('hidden', !failed);
+    const btn = ui.querySelector('.cctv-retry-btn');
+    btn.textContent = 'Retry';
+    btn.classList.toggle('hidden', !failed);
     ui.querySelector('.cctv-load-text').style.color = failed ? '#fca5a5' : '';
     ui.style.zIndex = failed ? '35' : '';
     ui.classList.remove('hidden');
@@ -68,16 +100,20 @@
     clearTimeout(t.mseStartTimer);
     t.mseStartTimer = null;
     t.live = false;
+    t.awaitingTap = false;
     t.mode = '';
     t.lastPct = 0;
     if (t.mse) { try { t.mse.destroy(); } catch (e) {} t.mse = null; }
     if (t.hls) { try { t.hls.destroy(); } catch (e) {} t.hls = null; }
     t.video._hls = null;
     try {
-      t.video.pause();
-      t.video.srcObject = null;
-      t.video.removeAttribute('src');
-      t.video.load();
+      const hadSource = !!t.video.getAttribute('src') || !!t.video.srcObject;
+      if (hadSource) {
+        t.video.pause();
+        t.video.srcObject = null;
+        t.video.removeAttribute('src');
+        t.video.load();
+      }
     } catch (e) {}
   }
 
@@ -89,8 +125,17 @@
     // ManagedMediaSource stalls that hls.js v1.6 triggers on multi-tile grids.
     if (!window.MediaSource && useNative(v)) {
       t.mode = 'native-hls';
+      prepVideo(v);
       v.src = t.url;
-      v.play().catch(() => {});
+      v.load();
+      const p = v.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          if (err && err.name === 'NotAllowedError' && t.gen === gen && !t.paused && !t.live) {
+            showTapToPlay(t);
+          }
+        });
+      }
       return;
     }
     const attachNow = () => {
@@ -149,6 +194,7 @@
     t.paused = false;
     t.mediaRecovered = false;
     t.lastTime = -1;
+    prepVideo(t.video);
     progress(t, 'CONNECTING', 10);
 
     const gen = t.gen;
@@ -203,7 +249,10 @@
 
   function bindVideo(t) {
     const v = t.video;
-    v.addEventListener('loadedmetadata', () => progress(t, 'BUFFERING', 50));
+    v.addEventListener('loadedmetadata', () => {
+      progress(t, 'BUFFERING', 50);
+      if (v.paused && !t.paused) v.play().catch(() => {});
+    });
     v.addEventListener('progress', () => { if (!t.live) progress(t, 'BUFFERING', 80); });
     v.addEventListener('canplay', () => { if (v.paused && !t.paused) v.play().catch(() => {}); });
     v.addEventListener('timeupdate', () => {
@@ -213,6 +262,7 @@
       if (!t.live) {
         clearTimeout(t.mseStartTimer);
         t.mseStartTimer = null;
+        t.awaitingTap = false;
         t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t);
       }
     });
@@ -223,6 +273,18 @@
     });
     t.ui.querySelector('.cctv-retry-btn').addEventListener('click', (e) => {
       e.stopPropagation();
+      if (t.awaitingTap) {
+        // User gesture unlocks all paused/blocked tiles at once (e.g., iOS Low Power Mode).
+        tiles.forEach((tile) => {
+          if (tile.paused || tile.live || !tile.video.isConnected) return;
+          tile.awaitingTap = false;
+          prepVideo(tile.video);
+          tile.lastProgress = now();
+          show(tile, 'BUFFERING', Math.max(tile.lastPct || 15, 25));
+          tile.video.play().catch(() => start(tile));
+        });
+        return;
+      }
       t.retries = 0;
       t.preferHls = false;
       if (window.cctvMse && window.cctvMse.resetCooldown) window.cctvMse.resetCooldown();
@@ -234,7 +296,7 @@
     const ts = now();
     tiles.forEach((t) => {
       if (!t.video.isConnected) { teardown(t); tiles.delete(t); return; }
-      if (t.paused || t.failed || t.retryTimer) return;
+      if (t.paused || t.failed || t.retryTimer || t.awaitingTap) return;
       if (ts - t.lastProgress > STALL_MS) {
         if (t.mode === 'mse') t.preferHls = true;
         retry(t, t.live ? 'playback stalled' : 'no progress');

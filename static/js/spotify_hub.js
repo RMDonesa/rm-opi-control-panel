@@ -260,6 +260,10 @@
     if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') spotifyPlay(); });
     const tab = $('btn-tab-settings');
     if (tab) tab.addEventListener('click', loadSpotifySettings);
-    loadSpotifyCommands();
+    if (window.location.hash === '#cctv-tab') {
+      setTimeout(loadSpotifyCommands, 6000);
+    } else {
+      loadSpotifyCommands();
+    }
   });
 })();

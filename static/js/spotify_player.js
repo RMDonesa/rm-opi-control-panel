@@ -146,7 +146,7 @@
       $('sp-vol').textContent = range.value;
     });
     range.addEventListener('change', () => { dragging = false; control('volume', null, +range.value); });
-    refresh(0);
+    refresh(window.location.hash === '#cctv-tab' ? 6000 : 0);
     setInterval(tick, POLL_MS);
     document.addEventListener('visibilitychange', tick);
   });
