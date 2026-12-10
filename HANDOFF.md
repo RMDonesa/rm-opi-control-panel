@@ -1,21 +1,18 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (at `505ee7b` + this handoff). Branches `feat/cctv-person-alarm` and `fix/icsee-go2rtc-path-creds` are merged; the Pi runs `main`.
+- **Current branch:** `main` (at `5eb05fa` + this handoff); `origin/main` and Pi (`opi`) are synced at `5eb05fa`.
 - **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Inspected Unraid NAS specs (`10.0.100.5`): Intel N100 (4 cores, UHD iGPU), 15 GiB RAM (9.5 GiB used). Chose lightweight camera-native event listeners on the OPi instead of Frigate so the NAS has zero added load.
-  - Built & deployed CCTV Person/Motion Alarm Guard (`d31b032`, `505ee7b`, container rebuilt with new mounts + restarted):
-    - `cctv_clients.py`: pure-Python iCSee DVRIP (`34567`) alarm guard client (`GUARD_REQ` `1500` → `ALARM_REQ` `1504` + `KeepAlive` + 5m backoff on `Ret=205`) and Tapo ONVIF (`2020`) PullPoint client (`IsPeople`, `IsIntrusion`, `IsLineCross`, `IsMotion`). Reads `.env` overrides (`TAPO_USER`/`TAPO_PASS`, `ICSEE_CAM_*`) with in-memory fallback to `GO2RTC_STREAMS_URL` (parsing iCSee RTSP `user=..._password=...` path).
-    - `cctv_alarm.py`: `CctvAlarmManager` with modes (`disarmed` / `schedule` supporting overnight windows like `22:00–06:00` / `armed`), `human` vs `all` filter, per-camera names/toggles/cooldown, Pi speaker TTS via `say()` (selectable voice from `tts_engine.TTS_VOICES`, custom `{camera}`/`{event}` template, night-mute bypass, optional Pushover), and last-25 event ring buffer. Config stored in `config/cctv_alarm.json`.
-    - Flask routes in `app.py` §8: `/api/cctv_alarm/{status,arm,config,test}` (auth verified: 401 unauthenticated).
-    - Mobile-first CCTV Alarm Guard bar + collapsible `⚙ Alarm` drawer in `templates/index.html`, `static/js/cctv_alarm.js`, `static/css/custom.css`, hooked into `static/js/scripts.js`.
-  - Verified live on `opi`: `rm_opi_dashboard` Up, `HTTP /` 200; all 3 iCSee cameras (`10.0.100.{49,54,79}:34567`) `ESTAB` with `Detect.HumanDetection` enabled (`PedRules=4`) and `GUARD_REQ` `Ret=100`; Tapo (`10.0.100.91:2020/1024`) ONVIF PullPoint active.
-  - Unit tests: `python3 -m unittest tests/test_cctv_alarm.py` (11/11 pass) and `node --test tests/christmas.test.js` (3/3 pass); `docs/CODEMAP*.md` updated.
-- **Files modified:** `app.py`, `docker/docker-compose.yml`, `.env.example`, `templates/index.html`, `static/js/scripts.js`, `static/css/custom.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`; new: `cctv_clients.py`, `cctv_alarm.py`, `static/js/cctv_alarm.js`, `tests/test_cctv_alarm.py`
+  - Upgraded CCTV Alarm Guard to per-camera multi-window dynamic schedule table (`+ Add` / `−`, per-row `OPi TTS` / `Pushover` / `Telegram`, manual `Arm` channels, legacy config migration) and per-camera **Trigger On** filter (`Follow Global` / `Person Only` / `Person + Motion`) with locked desktop column widths (`b74c3d2`, `ab216a6`, `fb1fa7e`).
+  - Added dedicated CCTV Telegram bot alerts via `CCTV_TELEGRAM_BOT_TOKEN` and `CCTV_TELEGRAM_CHAT_ID` in Pi `.env` (separate from MikroTik `TELEGRAM_*`), sending `go2rtc` HD snapshots (`10s` cold-start timeout + retry + MediaMTX HLS fallback), per-camera fullscreen deep link (`https://opi.rmdonesa.com/?cam=<id>#cctv-tab`), and automatic `migrate_to_chat_id` supergroup handling (`48e617b`, `aaf722e`, `7ca6b65`, `5eb05fa`).
+  - Fixed Tapo C100 (`10.0.100.91`) ONVIF PullPoint event parsing for gSOAP reversed attributes (`Value` before `Name`) + `SetSynchronizationPoint` + 180 s `Renew` (`8a2c35b`); confirmed live `IsMotion` arrives in dashboard.
+  - Added automatic CCTV TTS phrase pre-caching (`tts_engine.prewarm_phrases_async`) on boot, camera rename, voice/template/filter changes, and global alert voice changes (`7ca6b65`).
+  - Fixed URL hash + `?cam=` preservation across Google login/expired-session reloads (`67ded80`, `ab216a6`) and optimized CCTV + dashboard performance: pooled MediaMTX proxy (64 KB chunks), HLS.js `backBufferLength: 8` + `liveSyncDurationCount: 2`, pause hidden cameras in fullscreen (`pauseExcept`), removed video `backdrop-blur`, deferred idle admin boot prefetches (`ee574b4`).
+  - Verified live on `opi`: `rm_opi_dashboard` recreated & healthy (`HTTP /` 200), `go2rtc` snapshots work on `cam_49_high` & `cam_91_high`; unit tests `python3 -m unittest tests/test_cctv_alarm.py` (16/16 pass) & `node --test tests/christmas.test.js` (3/3 pass).
+- **Files modified:** `app.py`, `cctv_alarm.py`, `cctv_clients.py`, `tts_engine.py`, `templates/index.html`, `static/js/scripts.js`, `static/js/cctv-player.js`, `static/js/cctv_alarm.js`, `static/css/custom.css`, `.env.example`, `tests/test_cctv_alarm.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
 - **Not verified / risks:**
-  - Live walk-by event trigger in front of an iCSee camera and Tapo `cam_91` has not been tested by the user yet; if an iCSee camera emits an unexpected `Event` string for human detection, add it to `_HUMAN_KW` in `cctv_clients.py`.
-  - New CCTV Alarm Guard bar/drawer and the previous session's OneDrive Backup card haven't been visually checked in a logged-in browser at 375px / desktop.
-  - Carryover from prior handoff: `opi-redtop` still offline in Tailscale; verify `/mnt/main_data/backups/redtop-billing/db_backups/` has fresh backups.
-- **Current bug / blocker:** None.
-- **Exact next step:** Open the CCTV tab while logged in, tap `⚙ Alarm` → **Test Pi Speaker**, walk past one iCSee camera and Tapo `cam_91`, and check **Recent Camera Events** to confirm raw event names classify as `human` before switching to `Sched`/`Arm`.
-- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for event-keyword tweaks or UI polish.
+  - User needs to grant `@homecctvalarm_bot` admin/photo permission in the upgraded Telegram supergroup (last live test hit `not enough rights to send photos to the chat`) and test **✈️ Test Telegram** + per-camera fullscreen deep link after disabling Telegram's In-App Browser.
+  - Carryover: `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
+- **Current bug / blocker:** Telegram supergroup photo permission for `@homecctvalarm_bot` (Telegram group setting on user's phone, not code).
+- **Exact next step:** Grant `@homecctvalarm_bot` admin/photo rights in the Telegram group, tap **✈️ Test Telegram** in **⚙ Alarm**, and confirm the snapshot + `?cam=<id>#cctv-tab` fullscreen link + Living Room (`Person + Motion`) trigger work end-to-end.
+- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for verification or minor UI/filter tweaks.
