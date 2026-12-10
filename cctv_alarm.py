@@ -16,15 +16,16 @@ logger = logging.getLogger(__name__)
 
 VALID_MODES = ("disarmed", "schedule", "armed")
 VALID_FILTERS = ("human", "all")
+VALID_CAM_FILTERS = ("default", "human", "all")
 VALID_METHODS = ("tts", "pushover", "telegram")
 ALL_CAMERAS = "all"
 MAX_SCHEDULES = 40
 
 DEFAULT_CAMERAS = {
-    "cam_49": {"name": "Camera 49", "ip": "10.0.100.49", "type": "icsee", "enabled": True},
-    "cam_54": {"name": "Camera 54", "ip": "10.0.100.54", "type": "icsee", "enabled": True},
-    "cam_79": {"name": "Camera 79", "ip": "10.0.100.79", "type": "icsee", "enabled": True},
-    "cam_91": {"name": "Camera 91", "ip": "10.0.100.91", "type": "tapo", "enabled": True},
+    "cam_49": {"name": "Camera 49", "ip": "10.0.100.49", "type": "icsee", "enabled": True, "filter_mode": "default"},
+    "cam_54": {"name": "Camera 54", "ip": "10.0.100.54", "type": "icsee", "enabled": True, "filter_mode": "default"},
+    "cam_79": {"name": "Camera 79", "ip": "10.0.100.79", "type": "icsee", "enabled": True, "filter_mode": "default"},
+    "cam_91": {"name": "Camera 91", "ip": "10.0.100.91", "type": "tapo", "enabled": True, "filter_mode": "default"},
 }
 
 DEFAULT_SCHEDULES = [
@@ -154,12 +155,20 @@ def format_announcement(template: str, cam_name: str, kind: str) -> str:
     return tpl.replace("{camera}", cam_name).replace("{event}", event_word)
 
 
+def effective_camera_filter(cfg: dict, cam: dict) -> str:
+    """Resolve effective filter ('human' or 'all') for a camera."""
+    cam_f = (cam or {}).get("filter_mode", "default")
+    if cam_f in VALID_FILTERS:
+        return cam_f
+    g = (cfg or {}).get("filter_mode", "human")
+    return g if g in VALID_FILTERS else "human"
+
+
 def build_cache_phrases(cfg: dict) -> list:
     """Return deduplicated TTS phrases to pre-cache for all enabled cameras."""
     if not isinstance(cfg, dict):
         return []
     tpl = cfg.get("tts_template") or DEFAULT_CONFIG["tts_template"]
-    kinds = ("human", "motion") if cfg.get("filter_mode") == "all" else ("human",)
     phrases, seen = [], set()
     for cam in (cfg.get("cameras") or {}).values():
         if not isinstance(cam, dict) or not cam.get("enabled", True):
@@ -167,6 +176,7 @@ def build_cache_phrases(cfg: dict) -> list:
         name = cam.get("name") or ""
         if not name:
             continue
+        kinds = ("human", "motion") if effective_camera_filter(cfg, cam) == "all" else ("human",)
         for kind in kinds:
             text = format_announcement(tpl, name, kind)
             if text not in seen:
@@ -232,6 +242,8 @@ def _normalize_config(raw: dict) -> dict:
         if isinstance(override, dict):
             base["name"] = str(override.get("name") or base["name"]).strip()[:40] or base["name"]
             base["enabled"] = bool(override.get("enabled", base["enabled"]))
+            cf = str(override.get("filter_mode") or "default").strip().lower()
+            base["filter_mode"] = cf if cf in VALID_CAM_FILTERS else "default"
     return cfg
 
 
@@ -361,7 +373,7 @@ class CctvAlarmManager:
             methods = get_active_methods(cfg, cam_id, now=now)
             if not methods:
                 action = "disarmed"
-            elif cfg["filter_mode"] == "human" and kind != "human":
+            elif effective_camera_filter(cfg, cam) == "human" and kind != "human":
                 action = "filtered"
             elif ts - self._last_fire_ts.get(cam_id, 0.0) < cfg["cooldown_sec"]:
                 action = "cooldown"
@@ -422,7 +434,7 @@ class CctvAlarmManager:
                 self._config.get("tts_voice"),
                 self._config.get("tts_template"),
                 self._config.get("filter_mode"),
-                tuple((cid, c.get("name"), c.get("enabled")) for cid, c in sorted(self._config.get("cameras", {}).items())),
+                tuple((cid, c.get("name"), c.get("enabled"), c.get("filter_mode")) for cid, c in sorted(self._config.get("cameras", {}).items())),
             )
             merged = copy.deepcopy(self._config)
             for k in ("mode", "schedules", "manual_methods", "cooldown_sec",
@@ -440,7 +452,7 @@ class CctvAlarmManager:
                 self._config.get("tts_voice"),
                 self._config.get("tts_template"),
                 self._config.get("filter_mode"),
-                tuple((cid, c.get("name"), c.get("enabled")) for cid, c in sorted(self._config.get("cameras", {}).items())),
+                tuple((cid, c.get("name"), c.get("enabled"), c.get("filter_mode")) for cid, c in sorted(self._config.get("cameras", {}).items())),
             )
             need_prewarm = (new_key != prev_key)
         if need_prewarm:

@@ -197,12 +197,18 @@
         const armedBadge = c.armed_now
           ? '<span class="ca-cam-armed" title="Active methods: ' + esc((c.active_methods || []).join(', ')) + '">ARMED</span>'
           : '';
+        const cf = c.filter_mode || 'default';
+        const dis = isAdmin ? '' : ' disabled';
         return '<div class="ca-cam-row" data-cam-id="' + esc(c.id) + '">' +
           '<label class="ca-cam-toggle"><input type="checkbox" class="ca-cam-enabled"' +
-          (c.enabled ? ' checked' : '') + (isAdmin ? '' : ' disabled') + ' />' +
+          (c.enabled ? ' checked' : '') + dis + ' />' +
           '<span class="ca-cam-tag">' + esc(c.type.toUpperCase()) + '</span></label>' +
-          '<input type="text" class="ca-input ca-cam-name" maxlength="40" value="' + esc(c.name) + '"' +
-          (isAdmin ? '' : ' disabled') + ' />' +
+          '<input type="text" class="ca-input ca-cam-name" maxlength="40" value="' + esc(c.name) + '"' + dis + ' />' +
+          '<select class="ca-input ca-cam-filter" aria-label="Trigger filter for ' + esc(c.name) + '"' + dis + '>' +
+          '<option value="default"' + (cf === 'default' ? ' selected' : '') + '>Follow Global</option>' +
+          '<option value="human"' + (cf === 'human' ? ' selected' : '') + '>Person Only</option>' +
+          '<option value="all"' + (cf === 'all' ? ' selected' : '') + '>Person + Motion</option>' +
+          '</select>' +
           '<div class="ca-cam-badges">' + armedBadge +
           '<span class="ca-cam-state ca-cam-state--' + cls + '" title="' + esc(c.message) + '">' +
           '<span class="ca-dot"></span>' + esc(c.state) + '</span></div></div>';
@@ -282,9 +288,11 @@
   async function saveCctvAlarmConfig() {
     const cameras = {};
     document.querySelectorAll('#ca-cam-list .ca-cam-row').forEach((row) => {
+      const fSel = row.querySelector('.ca-cam-filter');
       cameras[row.dataset.camId] = {
         enabled: !!row.querySelector('.ca-cam-enabled').checked,
         name: (row.querySelector('.ca-cam-name').value || '').trim(),
+        filter_mode: fSel ? fSel.value : 'default',
       };
     });
     const schedules = [];

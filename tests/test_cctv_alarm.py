@@ -290,6 +290,28 @@ class TestCctvAlarmManager(unittest.TestCase):
         self.assertEqual(prewarmed[-1][1], "fil-PH-BlessicaNeural")
         self.assertIn("May tao sa Front Porch.", prewarmed[-1][0])
 
+    def test_per_camera_filter_override_and_motion_cache(self):
+        self.mgr.update_config({
+            "mode": "armed",
+            "manual_methods": ["tts", "telegram"],
+            "filter_mode": "human",
+            "cameras": {
+                "cam_49": {"name": "Gate", "enabled": True, "filter_mode": "default"},
+                "cam_91": {"name": "Living Room", "enabled": True, "filter_mode": "all"},
+            },
+        })
+        # cam_49 follows global 'human' -> motion is filtered
+        self.assertEqual(self.mgr.handle_camera_event("cam_49", "motion", "VideoMotion"), "filtered")
+        # cam_91 overrides to 'all' -> Tapo IsMotion alarms cleanly
+        self.assertEqual(self.mgr.handle_camera_event("cam_91", "motion", "IsMotion"), "alarmed")
+        self.assertEqual(len(self.spoken), 1)
+        self.assertEqual(len(self.telegrams), 1)
+
+        # TTS cache builder includes Motion for cam_91 but only Person for cam_49
+        phrases = cctv_alarm.build_cache_phrases(self.mgr.get_status())
+        self.assertIn("Alert! Motion detected at Living Room.", phrases)
+        self.assertNotIn("Alert! Motion detected at Gate.", phrases)
+
 
 if __name__ == "__main__":
     unittest.main()
