@@ -1,16 +1,16 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (at `286a02b` + this handoff); `origin/main` and Pi (`opi`) are synced at `286a02b`.
+- **Current branch:** `main` (at `f624b27` + this handoff); `origin/main` and Pi (`opi`) are synced at `f624b27`.
 - **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Added Spotify **Shuffle** toggle (`PUT /me/player/shuffle`) in the Home music player transport bar (`#sp-shuffle`) with live `shuffle` + `smart_shuffle` status from `/api/spotify/now` (shows active dot + `✦` Smart Shuffle sparkle badge when enabled from the Spotify app).
-  - Added **one-click Quick Play commands** row (`#sp-cmds`) right below the Home music search box: tapping a button fills `#sp-query` and immediately triggers Play (supports plain search queries and direct Spotify URLs/URIs via `_direct_match`), served to both admin and member users via `GET /api/spotify/commands`.
-  - Added dynamic **Quick play commands** table in **Settings → Spotify on the Hub** (`+ Add Command`, remove `−`, mobile-responsive, saved to `config/spotify_hub.json` via `/api/spotify/settings`, immediately updates Home buttons).
-  - Verified: `pytest --rootdir=tests tests/test_spotify_*.py` (59/59 passed), `py_compile`, `node --check`, codemap regenerated, merged (`286a02b`), pushed, and deployed live on `opi` (`rm_opi_dashboard` restarted, `HTTP / -> 200`, clean logs).
+  - Added Spotify **Shuffle** toggle (`PUT /me/player/shuffle`) in the Home music player deck (`#sp-shuffle`) with live `shuffle` + `smart_shuffle` state from `/api/spotify/now` (shows active dot + `✦` Smart Shuffle badge when active from the Spotify app).
+  - Added **one-click Quick Play commands** (`#sp-cmds`) below the Home music search box, backed by `GET /api/spotify/commands` and a dynamic **Quick play commands** table in **Settings → Spotify on the Hub** (`+ Add Command`, `−`, saved in `config/spotify_hub.json`); supports search text and direct Spotify URLs/URIs (`_direct_match`).
+  - Added **auto-shuffle** (`_ensure_shuffle` in `spotify_hub.py`) when pressing any quick-play button (`shuffle: true`) or playing any playlist (preserves Smart Shuffle if already active via `/me/player`; otherwise turns standard Shuffle on; single-track search remains unshuffled).
+  - Verified: `pytest --rootdir=tests tests/test_spotify_*.py` (60/60 passed), `py_compile`, `node --check`, merged (`286a02b`, `f624b27`), pushed, and deployed live on `opi` (`rm_opi_dashboard` `Up 15 seconds`, `HTTP / -> 200`, clean logs).
 - **Files modified:** `app.py`, `spotify_controls.py`, `spotify_hub.py`, `templates/index.html`, `static/css/home.css`, `static/js/spotify_hub.js`, `static/js/spotify_player.js`, `tests/test_spotify_controls.py`, `tests/test_spotify_hub.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
 - **Not verified / risks:**
-  - Live UI test in browser on `opi.rmdonesa.com` for adding/saving Quick Play commands in Settings, tapping them on Home, and toggling Shuffle during active Hub playback.
+  - Live browser test on `opi.rmdonesa.com`: add a playlist/query in **Settings → Spotify on the Hub**, save, tap it on Home, and verify auto-shuffle + Shuffle toggle on the Nest Hub.
   - Carryover: grant `@homecctvalarm_bot` admin/photo rights in the Telegram supergroup and test CCTV Telegram alerts; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
 - **Current bug / blocker:** None for Spotify. (Carryover: Telegram supergroup photo permission for `@homecctvalarm_bot` on user's phone.)
-- **Exact next step:** Open `opi.rmdonesa.com`, add a few Quick Play commands in **Settings → Spotify on the Hub**, click **Save**, and test one-click playback + Shuffle toggle on the Home tab.
-- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for UI tweaks or verification.
+- **Exact next step:** Refresh `opi.rmdonesa.com`, add Quick Play commands (e.g., Spotify playlist links) in **Settings → Spotify on the Hub**, click **Save**, and test one-click playback + auto-shuffle on the Home tab.
+- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for live verification or minor UI tweaks.
