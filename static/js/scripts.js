@@ -2151,7 +2151,9 @@ document.addEventListener("DOMContentLoaded", function() {
 
     if (savedLogin && savedRole) {
         document.getElementById('login-form').style.display = 'none';
-        document.getElementById('control-panel').style.display = 'block';
+        const cp = document.getElementById('control-panel');
+        cp.classList.remove('hidden');
+        cp.style.display = 'block';
         runDashboardInitialization();
     }
 
@@ -2926,10 +2928,31 @@ renderCctvFrames = function() {
         const mappedInfo = (window.activeCctvTuyaMaps && window.activeCctvTuyaMaps[baseName]) ? window.activeCctvTuyaMaps[baseName] : {};
         const displayName = mappedInfo.nickname ? mappedInfo.nickname.toUpperCase() : baseName.replace('cam_', 'CAMERA ');
         const hlsUrl = `/cctv/${baseName}_${currentMode}/index.m3u8`;
-        const mediaHtml = `<video data-hls-src="${hlsUrl}" autoplay muted playsinline webkit-playsinline class="cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black"></video>`;
-            
+        const shouldAttachNow = !focusCam || focusCam === baseName;
+
+        // Build <video> via createElement (not innerHTML) so iOS Safari honors muted/playsInline
+        // properties and native HTML <source> autoplay on direct #cctv-tab refreshes.
+        const videoEl = document.createElement('video');
+        videoEl.setAttribute('data-hls-src', hlsUrl);
+        videoEl.className = 'cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black';
+        videoEl.muted = true;
+        videoEl.defaultMuted = true;
+        videoEl.playsInline = true;
+        videoEl.autoplay = true;
+        videoEl.preload = 'auto';
+        videoEl.setAttribute('muted', '');
+        videoEl.setAttribute('playsinline', '');
+        videoEl.setAttribute('webkit-playsinline', '');
+        videoEl.setAttribute('autoplay', '');
+        if (shouldAttachNow && !window.MediaSource && !!videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+            const srcEl = document.createElement('source');
+            srcEl.src = hlsUrl;
+            srcEl.type = 'application/vnd.apple.mpegurl';
+            videoEl.appendChild(srcEl);
+            videoEl.dataset.nativePrebound = '1';
+        }
+
         wrapper.innerHTML = `
-    ${mediaHtml}
     <div class="absolute top-0 left-0 right-0 h-[calc(100%-3rem)] z-20 click-overlay"></div>
     
     <div class="absolute bottom-0 left-0 right-0 h-12 bg-gray-950/75 border-t border-gray-800/40 flex items-center justify-between px-2 z-30">
@@ -2943,6 +2966,7 @@ renderCctvFrames = function() {
                 ⬅ Back to Grid
             </button>
         `;
+        wrapper.prepend(videoEl);
 
         const overlay = wrapper.querySelector('.click-overlay');
         const backBtn = wrapper.querySelector('.back-grid-btn');
