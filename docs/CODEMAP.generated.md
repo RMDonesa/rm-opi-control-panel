@@ -736,7 +736,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/pages.css` | 147 |  |
 | `static/css/theme.css` | 292 |  |
 | `static/js/cctv-mse.js` | 284 |  |
-| `static/js/cctv-player.js` | 314 |  |
+| `static/js/cctv-player.js` | 324 |  |
 | `static/js/cctv_alarm.js` | 438 |  |
 | `static/js/christmas.js` | 158 |  |
 | `static/js/motion.js` | 93 |  |
@@ -888,7 +888,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 183 `startWs()`
 
 
-## static/js/cctv-player.js (314 lines)
+## static/js/cctv-player.js (324 lines)
 
 **Functions**
 
@@ -899,19 +899,19 @@ Feature-level map: `docs/CODEMAP.md`.
 - 35 `show()`
 - 49 `hide()`
 - 55 `progress()`
-- 60 `teardown()`
-- 78 `startHls()`
-- 89 `attachNow()`
-- 137 `start()`
-- 182 `retry()`
-- 196 `bindVideo()`
-- 223 `tick()`
-- 254 `destroyTile()`
-- 262 `pauseTile()`
-- 274 `pauseAll()`
-- 278 `pauseExcept()`
-- 282 `resumeAll()`
-- 298 `resumeGrid()`
+- 64 `teardown()`
+- 84 `startHls()`
+- 96 `attachNow()`
+- 145 `start()`
+- 190 `retry()`
+- 204 `bindVideo()`
+- 233 `tick()`
+- 264 `destroyTile()`
+- 272 `pauseTile()`
+- 284 `pauseAll()`
+- 288 `pauseExcept()`
+- 292 `resumeAll()`
+- 308 `resumeGrid()`
 
 
 ## static/js/cctv_alarm.js (438 lines)
