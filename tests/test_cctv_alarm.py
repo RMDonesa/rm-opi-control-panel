@@ -78,6 +78,42 @@ class TestScheduleAndParsers(unittest.TestCase):
         xml_idle = '<tt:SimpleItem Name="IsMotion" Value="false"/>'
         self.assertEqual(cctv_clients.parse_onvif_events(xml_idle), [])
 
+        # Tapo gSOAP serializes Value before Name inside full SOAP NotificationMessage
+        tapo_gsoap_people = (
+            '<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope" '
+            'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2" '
+            'xmlns:tt="http://www.onvif.org/ver10/schema" '
+            'xmlns:tev="http://www.onvif.org/ver10/events/wsdl">'
+            '<SOAP-ENV:Body><tev:PullMessagesResponse>'
+            '<wsnt:NotificationMessage>'
+            '<wsnt:Topic>tns1:RuleEngine/PeopleDetector/People</wsnt:Topic>'
+            '<wsnt:Message><tt:Message><tt:Data>'
+            '<tt:SimpleItem Value="true" Name="IsPeople"/>'
+            '</tt:Data></tt:Message></wsnt:Message>'
+            '</wsnt:NotificationMessage>'
+            '</tev:PullMessagesResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>'
+        )
+        self.assertEqual(cctv_clients.parse_onvif_events(tapo_gsoap_people), [("human", "IsPeople")])
+
+        tapo_gsoap_topic_state = (
+            '<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope" '
+            'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2" '
+            'xmlns:tt="http://www.onvif.org/ver10/schema">'
+            '<SOAP-ENV:Body><wsnt:NotificationMessage>'
+            '<wsnt:Topic>tns1:RuleEngine/TPSmartEventDetector/TPSmartEvent</wsnt:Topic>'
+            '<wsnt:Message><tt:Message><tt:Data>'
+            '<tt:SimpleItem Value="true" Name="State"/>'
+            '</tt:Data></tt:Message></wsnt:Message>'
+            '</wsnt:NotificationMessage></SOAP-ENV:Body></SOAP-ENV:Envelope>'
+        )
+        self.assertEqual(cctv_clients.parse_onvif_events(tapo_gsoap_topic_state), [("human", "State")])
+
+        # Fragment with reversed Value/Name order also works via fallback
+        self.assertEqual(
+            cctv_clients.parse_onvif_events('<tt:SimpleItem Value="true" Name="IsMotion"/>'),
+            [("motion", "IsMotion")],
+        )
+
     def test_sofia_hash_length_and_determinism(self):
         h1 = cctv_clients.sofia_hash("testpass")
         h2 = cctv_clients.sofia_hash("testpass")
