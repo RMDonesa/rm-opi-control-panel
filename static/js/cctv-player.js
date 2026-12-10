@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const STALL_MS = 12000;          // no progress this long -> rebuild this tile only
-  const MSE_FIRST_FRAME_MS = 5000; // fast fallback to HLS if MSE doesn't start playing within 5 s
+  const MSE_FIRST_FRAME_MS = 9500; // allow WS handshake + ~2-3 s browser MSE preroll before falling back to HLS
   const MAX_RETRIES = 4;
   const BACKOFF_MS = [1200, 2500, 5000, 9000];
   const RESUME_FRESH_MS = 20000;   // paused longer than this -> reattach at the live edge
@@ -54,7 +54,11 @@
 
   function progress(t, label, pct) {
     t.lastProgress = now();
-    if (!t.live && label) show(t, t.retries ? label + ' · RETRY ' + t.retries : label, pct);
+    if (!t.live && label) {
+      const nextPct = pct == null ? null : Math.max(t.lastPct || 0, pct);
+      if (nextPct != null) t.lastPct = nextPct;
+      show(t, t.retries ? label + ' · RETRY ' + t.retries : label, nextPct);
+    }
   }
 
   function teardown(t) {
@@ -64,6 +68,8 @@
     clearTimeout(t.mseStartTimer);
     t.mseStartTimer = null;
     t.live = false;
+    t.mode = '';
+    t.lastPct = 0;
     if (t.mse) { try { t.mse.destroy(); } catch (e) {} t.mse = null; }
     if (t.hls) { try { t.hls.destroy(); } catch (e) {} t.hls = null; }
     t.video._hls = null;
@@ -82,6 +88,7 @@
     // On iPhone Safari (!window.MediaSource), native HLS is hardware-accelerated and avoids
     // ManagedMediaSource stalls that hls.js v1.6 triggers on multi-tile grids.
     if (!window.MediaSource && useNative(v)) {
+      t.mode = 'native-hls';
       v.src = t.url;
       v.play().catch(() => {});
       return;
@@ -118,6 +125,7 @@
         v._hls = hls;
         v.play().catch(() => {});
       } else if (useNative(v)) {
+        t.mode = 'native-hls';
         v.src = t.url;
         v.play().catch(() => {});
       } else {
@@ -209,7 +217,9 @@
       }
     });
     v.addEventListener('error', () => {
-      if (t.mode === 'hls' && v.getAttribute('src') && !t.hls) retry(t, 'video error');
+      // Only treat <video> error events as fatal in native-hls mode (ignore stale teardown
+      // errors fired asynchronously after clearing an MSE blob: URL or while hls.js loads).
+      if (t.mode === 'native-hls' && v.getAttribute('src')) retry(t, 'video error');
     });
     t.ui.querySelector('.cctv-retry-btn').addEventListener('click', (e) => {
       e.stopPropagation();
