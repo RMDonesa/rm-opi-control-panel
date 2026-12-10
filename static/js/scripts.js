@@ -249,10 +249,13 @@ async function logout() {
     }
     function ensureChartJs() { return window.Chart ? Promise.resolve() : loadScriptOnce('/static/js/chart.min.js'); }
     function ensureQrCodeJs() { return window.QRCode ? Promise.resolve() : loadScriptOnce('/static/js/qrcode.min.js'); }
+    // Pinned version: jsDelivr caches exact versions for a year (the @1 range only 7 days).
+    // Keep in sync with the preload in templates/index.html.
+    const HLS_CDN_URL = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
     function ensureHlsJs() {
         return window.Hls
             ? Promise.resolve()
-            : loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js').catch(() => loadScriptOnce('/static/js/hls.min.js'));
+            : loadScriptOnce(HLS_CDN_URL).catch(() => loadScriptOnce('/static/js/hls.min.js'));
     }
     window.ensureHlsJs = ensureHlsJs;
 
@@ -2125,13 +2128,11 @@ document.addEventListener("DOMContentLoaded", function() {
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
         'cctv-tab': () => {
-            // Only fetch local hls.min.js on browsers with MediaSource (Android/Desktop);
-            // iPhone Safari uses synchronous native HLS directly.
-            if (window.MediaSource && !window.Hls) {
-                ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout());
-            } else {
-                openCctvConsoleWithTimeout();
-            }
+            // Start hls.js (Android/Desktop only) but don't wait for it: tiles render and
+            // show CONNECTING right away; cctv-player.js attaches each stream once it loads.
+            // iPhone Safari uses native HLS and never downloads hls.js.
+            if (window.MediaSource && !window.Hls) ensureHlsJs().catch(() => {});
+            openCctvConsoleWithTimeout();
         },
         'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
