@@ -65,6 +65,28 @@ body[data-dir="back"] .tab:not(.hidden) { animation-name: tab-in-back; }
 .tab:not(.hidden) > :nth-child(n+5) { animation-delay: .16s; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+/* Floating edge arrows (desktop only; theme.css hides them under 768px,
+   where swipe + the tab bar do the job). Tokens keep them right in light theme. */
+.edge-nav-btn {
+  position: fixed; top: 50%; transform: translateY(-50%); z-index: 45;
+  width: 22px; height: 76px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in oklab, var(--panel) 70%, transparent);
+  border: 1px solid var(--rule); color: var(--ink-3);
+  cursor: pointer; touch-action: manipulation; user-select: none;
+  opacity: .6; transition: opacity .2s ease-out, background-color .2s ease-out, color .2s ease-out;
+}
+.edge-nav-left { left: 0; border-left: 0; border-radius: 0 10px 10px 0; }
+.edge-nav-right { right: 0; border-right: 0; border-radius: 10px 0 0 10px; }
+.edge-nav-btn svg { width: 16px; height: 16px; }
+.edge-nav-btn:hover, .edge-nav-btn:active { opacity: 1; background: var(--panel-2); color: var(--ink); }
+.edge-nav-btn:focus-visible { opacity: 1; outline: 2px solid var(--line); outline-offset: 2px; }
+
+/* Arrow/swipe navigation: slide from the direction of travel (scripts.js navigateTabs) */
+.tab.slide-in-right { animation: tab-in .22s cubic-bezier(.2, 0, .2, 1) both; }
+.tab.slide-in-left { animation: tab-in-back .22s cubic-bezier(.2, 0, .2, 1) both; }
+body, .tab { touch-action: pan-y pinch-zoom; }
+
 /* Live status dots breathe (any element using .pulse-dot) */
 .pulse-dot { position: relative; }
 .pulse-dot::after {
@@ -75,6 +97,6 @@ body[data-dir="back"] .tab:not(.hidden) { animation-name: tab-in-back; }
 
 @media (prefers-reduced-motion: reduce) {
   .topbar::after, .pulse-dot::after { animation: none; display: none; }
-  .tab:not(.hidden), .tab:not(.hidden) > * { animation: none; }
+  .tab:not(.hidden), .tab:not(.hidden) > *, .tab.slide-in-right, .tab.slide-in-left { animation: none; }
   .lines__train { transition: none; }
 }

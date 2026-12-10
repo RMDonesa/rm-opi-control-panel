@@ -32,6 +32,7 @@ from flask import Flask, render_template, request, jsonify, Response, send_from_
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.utils import safe_join
 from sems_client import DirectSEMS
 from librouteros import connect
 
@@ -131,12 +132,64 @@ app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
 
 _GZIP_TYPES = ('text/html', 'text/css', 'application/javascript', 'text/javascript', 'application/json', 'image/svg+xml')
 
+# Static files come from send_file (direct passthrough), so the gzip step below used to
+# skip them: scripts.js, chart.min.js and the CSS went out uncompressed (~620 KB).
+# Compress each file once at level 9 and keep it in memory until the file changes.
+_STATIC_GZ_CACHE = {}
+_STATIC_GZ_LOCK = threading.Lock()
+_STATIC_GZ_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _gzip_static_file(rel_path):
+    full = safe_join(app.static_folder, rel_path)
+    if not full:
+        return None
+    try:
+        st = os.stat(full)
+    except OSError:
+        return None
+    if st.st_size <= 1024 or st.st_size > _STATIC_GZ_MAX_BYTES:
+        return None
+    key = (st.st_mtime_ns, st.st_size)
+    with _STATIC_GZ_LOCK:
+        hit = _STATIC_GZ_CACHE.get(full)
+    if hit and hit[0] == key:
+        return hit[1]
+    with open(full, 'rb') as fh:
+        gz = gzip.compress(fh.read(), compresslevel=9)
+    with _STATIC_GZ_LOCK:
+        _STATIC_GZ_CACHE[full] = (key, gz)
+    return gz
+
 
 @app.after_request
 def add_cors_headers(response):
     response.headers['Access-Control-Allow-Origin'] = '*'
     response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With'
+    if (
+        response.status_code == 200
+        and response.direct_passthrough
+        and request.path.startswith('/static/')
+        and 'Content-Encoding' not in response.headers
+        and 'Range' not in request.headers
+        and 'gzip' in request.headers.get('Accept-Encoding', '').lower()
+        and any(response.mimetype.startswith(t) for t in _GZIP_TYPES)
+    ):
+        gz = _gzip_static_file(request.path[len('/static/'):])
+        if gz is not None:
+            response.close()
+            response.direct_passthrough = False
+            response.set_data(gz)
+            response.headers['Content-Encoding'] = 'gzip'
+            response.headers['Content-Length'] = str(len(gz))
+            response.headers.add('Vary', 'Accept-Encoding')
+            # Same tag, marked weak (what nginx does): the bytes differ from the
+            # identity file, but If-None-Match still matches so revalidation gets 304.
+            etag, _weak = response.get_etag()
+            if etag:
+                response.set_etag(etag, weak=True)
+        return response
     if (
         response.status_code == 200
         and not response.direct_passthrough
