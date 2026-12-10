@@ -141,6 +141,7 @@ video::-webkit-media-controls-enclosure {
 .ca-btn--primary { border-color: var(--line-network); color: var(--line-network); }
 .ca-btn--accent { border-color: var(--ok); color: var(--ok); }
 .ca-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ca-btn.hidden, .ca-btn[hidden] { display: none; }
 .ca-drawer {
   margin-top: .35rem; padding: .75rem; max-height: 70vh; overflow-y: auto;
   background: var(--panel); border: 1px solid var(--rule-strong); border-radius: var(--r-md);

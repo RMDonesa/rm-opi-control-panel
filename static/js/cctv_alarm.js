@@ -119,7 +119,32 @@
     }
   }
 
+  function isAdminUser(data) {
+    if (data && typeof data.is_admin === 'boolean') return data.is_admin;
+    if (lastData && typeof lastData.is_admin === 'boolean') return lastData.is_admin;
+    return localStorage.getItem('userRole') === 'admin';
+  }
+
+  function syncAdminVisibility(isAdmin) {
+    const btn = $('ca-drawer-btn');
+    const drawer = $('cctv-alarm-drawer');
+    if (btn) {
+      btn.classList.toggle('hidden', !isAdmin);
+      btn.hidden = !isAdmin;
+      if (!isAdmin) btn.setAttribute('aria-expanded', 'false');
+    }
+    if (!isAdmin && drawer) {
+      drawerOpen = false;
+      formDirty = false;
+      drawer.classList.add('hidden');
+      ['ca-sched-rows', 'ca-cam-list', 'ca-events-list', 'ca-channel-hints'].forEach((id) => {
+        if ($(id)) $(id).innerHTML = '';
+      });
+    }
+  }
+
   function renderBar(data) {
+    syncAdminVisibility(!!data.is_admin);
     const mode = data.mode || 'disarmed';
     const armedIds = data.armed_cameras || [];
     const enabled = Object.values(data.cameras || {}).filter((c) => c.enabled);
@@ -133,7 +158,9 @@
         setStatusPill('armed', 'ARMED');
       }
     } else if (mode === 'schedule') {
-      const count = (data.schedules || []).length;
+      const count = typeof data.schedule_count === 'number'
+        ? data.schedule_count
+        : (data.schedules || []).length;
       setStatusPill('sched', 'SCHED (' + count + (count === 1 ? ' rule)' : ' rules)'));
     } else {
       setStatusPill('off', 'DISARMED');
@@ -153,8 +180,9 @@
   }
 
   function renderForm(data) {
-    if (formDirty) return;
     const isAdmin = !!data.is_admin;
+    if (!isAdmin) return;
+    if (formDirty) return;
     const map = {
       'ca-filter-mode': data.filter_mode || 'human',
       'ca-cooldown': data.cooldown_sec || 30,
@@ -229,6 +257,7 @@
   }
 
   function renderEvents(data) {
+    if (!data || !data.is_admin) return;
     const list = $('ca-events-list');
     if (!list) return;
     const events = data.recent_events || [];
@@ -355,6 +384,10 @@
   function toggleCctvAlarmDrawer(force) {
     const drawer = $('cctv-alarm-drawer'), btn = $('ca-drawer-btn');
     if (!drawer) return;
+    if (force !== false && !isAdminUser()) {
+      syncAdminVisibility(false);
+      return;
+    }
     drawerOpen = typeof force === 'boolean' ? force : !drawerOpen;
     drawer.classList.toggle('hidden', !drawerOpen);
     if (btn) btn.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
@@ -363,6 +396,9 @@
 
   function startCctvAlarmPolling() {
     stopCctvAlarmPolling();
+    const roleIsAdmin = localStorage.getItem('userRole') === 'admin';
+    if (lastData && !!lastData.is_admin !== roleIsAdmin) lastData = null;
+    syncAdminVisibility(roleIsAdmin);
     fetchStatus();
     pollTimer = setInterval(fetchStatus, POLL_MS);
     staleTimer = setInterval(() => {

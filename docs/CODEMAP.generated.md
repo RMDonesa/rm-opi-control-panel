@@ -314,7 +314,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 11 `load()`
 
 
-## cctv_alarm.py (532 lines)
+## cctv_alarm.py (557 lines)
 
 **Other top-level functions**
 
@@ -330,6 +330,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 167 `build_cache_phrases()`
 - 188 `_normalize_schedules()`
 - 215 `_normalize_config()`
+- 534 `status_for_role()`
 
 
 ## cctv_clients.py (352 lines)
@@ -594,7 +595,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 117 `main()`
 
 
-## tests/test_cctv_alarm.py (318 lines)
+## tests/test_cctv_alarm.py (343 lines)
 
 
 ## tests/test_spotify_controls.py (116 lines)
@@ -696,7 +697,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
 | `backup_to_nas.sh` | 113 |  |
-| `cctv_alarm.py` | 532 |  |
+| `cctv_alarm.py` | 557 |  |
 | `cctv_clients.py` | 352 |  |
 | `generate_daily_codes.py` | 101 |  |
 | `hotspot_sync.py` | 358 |  |
@@ -728,14 +729,14 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/input.css` | 2 |  |
 | `static/sw.js` | 43 |  |
 | `static/css/christmas.css` | 57 |  |
-| `static/css/custom.css` | 263 |  |
+| `static/css/custom.css` | 264 |  |
 | `static/css/home.css` | 402 |  |
 | `static/css/motion.css` | 73 |  |
 | `static/css/nav.css` | 81 |  |
 | `static/css/pages.css` | 147 |  |
 | `static/css/theme.css` | 292 |  |
 | `static/js/cctv-player.js` | 263 |  |
-| `static/js/cctv_alarm.js` | 396 |  |
+| `static/js/cctv_alarm.js` | 432 |  |
 | `static/js/christmas.js` | 158 |  |
 | `static/js/motion.js` | 93 |  |
 | `static/js/nas_backup.js` | 180 |  |
@@ -747,7 +748,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/spotify_voice.js` | 60 |  |
 | `templates/index.html` | 2403 | RM OPi Control Panel |
 | `tests/christmas.test.js` | 22 |  |
-| `tests/test_cctv_alarm.py` | 318 |  |
+| `tests/test_cctv_alarm.py` | 343 |  |
 | `tests/test_spotify_controls.py` | 116 |  |
 | `tests/test_spotify_hub.py` | 314 |  |
 | `tests/test_spotify_idle.py` | 102 |  |
@@ -891,7 +892,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 245 `scheduleWarm()`
 
 
-## static/js/cctv_alarm.js (396 lines)
+## static/js/cctv_alarm.js (432 lines)
 
 **Functions**
 
@@ -905,17 +906,19 @@ Feature-level map: `docs/CODEMAP.md`.
 - 89 `updateEmptyScheduleNotice()`
 - 104 `addCctvScheduleRow()`
 - 113 `removeCctvScheduleRow()`
-- 122 `renderBar()`
-- 155 `renderForm()`
-- 231 `renderEvents()`
-- 249 `apiJson()`
-- 262 `fetchStatus()`
-- 275 `setCctvAlarmMode()`
-- 288 `saveCctvAlarmConfig()`
-- 337 `testCctvAlarmChannel()`
-- 355 `toggleCctvAlarmDrawer()`
-- 364 `startCctvAlarmPolling()`
-- 373 `stopCctvAlarmPolling()`
+- 122 `isAdminUser()`
+- 128 `syncAdminVisibility()`
+- 146 `renderBar()`
+- 182 `renderForm()`
+- 259 `renderEvents()`
+- 278 `apiJson()`
+- 291 `fetchStatus()`
+- 304 `setCctvAlarmMode()`
+- 317 `saveCctvAlarmConfig()`
+- 366 `testCctvAlarmChannel()`
+- 384 `toggleCctvAlarmDrawer()`
+- 397 `startCctvAlarmPolling()`
+- 409 `stopCctvAlarmPolling()`
 
 
 ## static/js/christmas.js (158 lines)

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RM OPi Control Panel</title>
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
-  <link rel="stylesheet" href="/static/css/custom.css?v=1.5" />
+  <link rel="stylesheet" href="/static/css/custom.css?v=1.6" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
   <link rel="stylesheet" href="/static/css/home.css?v=11" />
   <link rel="stylesheet" href="/static/css/nav.css?v=1" />
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1" defer></script>
   <script src="/static/js/cctv-player.js?v=2" defer></script>
-  <script src="/static/js/cctv_alarm.js?v=5" defer></script>
+  <script src="/static/js/cctv_alarm.js?v=6" defer></script>
   <script src="/static/js/powerline.js?v=2" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
   <script src="/static/js/motion.js?v=1" defer></script>
@@ -1236,7 +1236,7 @@
                 <button type="button" class="ca-seg-btn" data-mode="schedule" onclick="setCctvAlarmMode('schedule')">Sched</button>
                 <button type="button" class="ca-seg-btn" data-mode="armed" onclick="setCctvAlarmMode('armed')">Arm</button>
             </div>
-            <button type="button" id="ca-drawer-btn" class="ca-btn" aria-expanded="false" onclick="toggleCctvAlarmDrawer()">⚙ Alarm</button>
+            <button type="button" id="ca-drawer-btn" class="ca-btn hidden" hidden aria-expanded="false" onclick="toggleCctvAlarmDrawer()">⚙ Alarm</button>
         </div>
     </div>
 

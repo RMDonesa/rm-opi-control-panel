@@ -529,3 +529,28 @@ class CctvAlarmManager:
                 "recent_events": list(self._recent_events),
                 "server_time": now.strftime("%H:%M:%S"),
             }
+
+
+def status_for_role(status: dict, is_admin: bool) -> dict:
+    """Return full alarm status for admins, or bar-only summary for members."""
+    if is_admin:
+        return {**status, "is_admin": True}
+    cams = {
+        cid: {
+            "id": cam.get("id", cid),
+            "name": cam.get("name", cid),
+            "enabled": bool(cam.get("enabled")),
+            "state": cam.get("state", "connecting"),
+            "armed_now": bool(cam.get("armed_now")),
+        }
+        for cid, cam in (status.get("cameras") or {}).items()
+    }
+    return {
+        "mode": status.get("mode", "disarmed"),
+        "armed_now": bool(status.get("armed_now")),
+        "armed_cameras": list(status.get("armed_cameras") or []),
+        "schedule_count": len(status.get("schedules") or []),
+        "cameras": cams,
+        "server_time": status.get("server_time", ""),
+        "is_admin": False,
+    }
