@@ -1,21 +1,21 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (all work merged and pushed; Pi `opi` deployed at the CCTV preview merge)
+- **Current branch:** `main` (branch `polish/dashboard-ui-perf` merged, pushed; Pi `opi` deployed at merge `efa4b38`, container restarted)
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - CCTV startup: hls.js pinned to `@1.7.5` (1-year browser cache), preloaded in `<head>` on `#cctv-tab`/`?cam=` links; grid renders without waiting for hls.js. Live timing: first camera request 1.9 s → 1.17 s (cold), ~0.7 s cached.
-  - iOS: Safari blocks autoplay of the muted HLS stream on direct links (confirmed on the user's iPhone with a bare test page). Player now calls `play()` immediately, shows TAP TO PLAY on `NotAllowedError`, and `cctv-preview.js` shows a ~1 fps JPEG preview from new `/api/cctv_frame/<cam>` (logged-in only; 401 verified) until the first tap. Preview verified on the live site in the laptop browser; user saw TAP TO PLAY → smooth after tap.
-  - Pi-hole LAN DNS: `misc.dnsmasq_lines` = `local=` + `address=` pairs for `opi.rmdonesa.com` and `nas.rmdonesa.com` → `10.0.100.5` (NAS NPM). A/AAAA/HTTPS answers verified (AAAA + HTTPS/ECH empty); headless Edge loaded both via `10.0.100.5`, zero Cloudflare connections. LAN request ~0.03 s vs ~0.45 s via Cloudflare. Outside view unchanged (Cloudflare DoH still returns CF IPs).
-  - `player.rmdonesa.com` local record removed (NPM has no HTTPS host for it); now loads via Cloudflare at home.
-  - Root cause of old Chrome errors: Pi-hole Local DNS Records only override A; Cloudflare AAAA + HTTPS(ECH) leaked through. Documented in `docs/SETUP.md`.
-- **Files modified:** `static/js/cctv-player.js`, `static/js/cctv-preview.js` (new), `static/js/scripts.js`, `templates/index.html`, `app.py` (`api_cctv_frame`), `docs/SETUP.md`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`. Pi: `/etc/pihole/pihole.toml` (backups `pihole.toml.bak-20261210-*`).
+  - Static gzip in Flask (`_gzip_static_file`, app.py): `send_file` responses were never compressed. Live curl: scripts.js 273→62 KB, chart.min.js 205→70 KB, tailwind 59→10 KB; weak ETag, `If-None-Match` → 304 verified live. Range requests and non-gzip clients untouched (Flask test client, Flask 3.1.0 / Werkzeug 3.1.3).
+  - `getTuyaDevices(force)` in scripts.js: one shared `/load_devices` (57 KB) request, 30 s reuse; wizard forces refresh. Live: 6 → 1 request per page load.
+  - Edge arrows: inline `<style>` in index.html forced `display:flex !important`, overriding theme.css phone hide. Moved to `nav.css` with tokens (light theme OK), focus ring, no infinite breathe animation, z-index 45 (below modals). Slide-in tab animations moved too and now respect reduced motion.
+  - Home (375px): ISP pills stack Up/Down under the name at ≤420px (S2S was clipped); power stations show whole watts, `nowrap`; footer CPU temp 1 decimal; admin buttons inset 16px; App Setup button + Quick Connect placeholder use tokens.
+  - Checked live in the built-in browser at 375px, 1280px and light theme; no console errors after reload.
+- **Files modified:** `app.py`, `static/js/scripts.js`, `static/css/home.css`, `static/css/nav.css`, `templates/index.html` (asset versions bumped), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`.
 - **Not verified / risks:**
-  - Phones and the user's real Chrome not yet tested on the new LAN DNS (browsers may cache old answers for minutes; quit/reopen).
-  - Real iPhone not re-tested since the preview deploy. Preview badge sits mid-tile (Tailwind `top-2/left-2` likely missing) — cosmetic.
-  - Tailscale devices with subnet routes off would get `10.0.100.5` but can't reach it.
-  - Unused leftovers: `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, NPM `location = /cctv-ws`.
-  - Carryover: Spotify Quick Play live test; Telegram bot photo permission; `.playwright-cli/` untracked (left alone).
+  - Not tested on a real iPhone/Android, or on the CCTV tab after the arrow/animation move.
+  - First request per changed static file compresses at level 9 on the Pi (one-time CPU spike, small).
+  - Design detector flagged pre-existing low contrast in admin tabs (white text on light grey/green buttons around index.html lines 325, 483, 488). Not fixed.
+  - Google sign-in script still loads for signed-in users (non-blocking; left alone to avoid touching login).
+  - Carryover: Spotify Quick Play live test; Telegram bot photo permission; unused `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, NPM `location = /cctv-ws`; `.playwright-cli/` untracked (left alone).
 - **Current bug / blocker:**
-  - SECURITY: `https://opi.rmdonesa.com/cctv/...` (NPM proxy host 8 `location /cctv/` → MediaMTX) serves camera playlists and segments with no login (verified with cookieless curl).
-- **Exact next step:** Put the NPM `/cctv/` location behind Flask auth (e.g. nginx `auth_request` to a small Flask `/api/cctv_auth` that checks the session), then test grid, iOS native HLS, and preview still work.
-- **Suggested model for next step:** Opus 5.5 (auth design touching NPM + Flask + iOS native HLS cookies).
+  - SECURITY (carryover): `https://opi.rmdonesa.com/cctv/...` (NPM proxy host 8 `location /cctv/` → MediaMTX) serves camera playlists and segments with no login.
+- **Exact next step:** Put the NPM `/cctv/` location behind Flask auth (nginx `auth_request` to a small Flask `/api/cctv_auth` that checks the session), then test grid, iOS native HLS and preview.
+- **Suggested model for next step:** Opus 5.5 (auth design across NPM + Flask + iOS HLS cookies). For the admin-tab contrast fixes: Sonnet 5.5.
