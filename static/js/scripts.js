@@ -2084,7 +2084,42 @@ function stopAllActiveAudio() {
 // ==========================================
 // SC_CENTRAL SYNCHRONIZATION AND RUNTIME BOOT
 // ==========================================
+let pendingHashTab = (window.location.hash || '').replace('#', '').trim()
+    || (sessionStorage.getItem('pendingHashTab') || '').trim();
+if (pendingHashTab) sessionStorage.removeItem('pendingHashTab');
+
+function getRequestedHashTab(role, allowedMemberTabs) {
+    const raw = (pendingHashTab || (window.location.hash || '').replace('#', '').trim());
+    if (!raw) return '';
+    const el = document.getElementById(raw);
+    if (!el || !el.classList.contains('tab')) return '';
+    if (role !== 'admin') {
+        if (ADMIN_ONLY_TABS.includes(raw)) return '';
+        if (Array.isArray(allowedMemberTabs) && !allowedMemberTabs.includes(raw)) return '';
+    }
+    return raw;
+}
+
 document.addEventListener("DOMContentLoaded", function() {
+    // Global context bindings registered before fast resume so deep-linked tabs (e.g. #cctv-tab) trigger immediately
+    window.tabTriggers = {
+        'james-watt-tab': () => { pollJw(); setTimeout(loadBMSGraph, 60); },
+        'unraid-tab': loadUnraidScripts,
+        'backup-tab': updateBackupStatus,
+        'mikrotik-tab': () => { loadMikroTikScripts(); updateMTInfo(); loadBackups(); },
+        'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
+        'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
+        'wifi-codes-tab': loadDashWifiCodes, 
+        'cctv-tab': () => ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout()),
+        'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
+        'enroll-devices-tab': syncEnrollmentStateFromRouter,
+        'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
+        'relay-control-tab': updateRelayIndicators,
+        'fan-settings': fetchCpuTemp,
+        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); if (window.loadOneDriveBackupCard) loadOneDriveBackupCard(); },
+        'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); }
+    };
+
     // 1. FAST LOCAL RESUME: If device was previously verified, immediately display dashboard
     initRelayGrid();
     setupMenuNudgeCancellation();
@@ -2121,7 +2156,12 @@ document.addEventListener("DOMContentLoaded", function() {
             // expired, or revoked). Offline/network errors are handled in catch().
             localStorage.removeItem('loggedIn');
             localStorage.removeItem('userRole');
-            if (savedLogin) { window.location.replace('/'); return; } // stop polls started by fast resume
+            if (savedLogin) {
+                const keepHash = pendingHashTab || (window.location.hash || '').replace('#', '').trim();
+                if (keepHash) sessionStorage.setItem('pendingHashTab', keepHash);
+                window.location.replace('/' + (keepHash ? '#' + keepHash : ''));
+                return;
+            } // stop polls started by fast resume
             document.getElementById('login-form').style.display = '';
             document.getElementById('control-panel').style.display = 'none';
         }
@@ -2130,26 +2170,6 @@ document.addEventListener("DOMContentLoaded", function() {
         // Network timeout / offline: keep user logged in on device
         console.log("Session handshake check skipped: running in offline/cached device mode.");
     });
-
-    // Global context bindings (allowing showTab to call directly)
-    window.tabTriggers = {
-        'james-watt-tab': () => { pollJw(); setTimeout(loadBMSGraph, 60); },
-        'unraid-tab': loadUnraidScripts,
-        'backup-tab': updateBackupStatus,
-        'mikrotik-tab': () => { loadMikroTikScripts(); updateMTInfo(); loadBackups(); },
-        'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
-        'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
-        'wifi-codes-tab': loadDashWifiCodes, 
-        'cctv-tab': () => ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout()),
-        'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
-        'enroll-devices-tab': syncEnrollmentStateFromRouter,
-        'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
-        'relay-control-tab': updateRelayIndicators,
-        'fan-settings': fetchCpuTemp,
-        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); if (window.loadOneDriveBackupCard) loadOneDriveBackupCard(); },
-        'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); }
-    };
-    const tabTriggers = window.tabTriggers;
 
     // CCTV grid is not rebuilt on resize: CSS reflows it, and a rebuild restarted every stream.
     // showTab() already invokes window.tabTriggers[tabId](), so no duplicate click listeners needed.
@@ -2161,9 +2181,11 @@ function initDashboardUI() {
     
     updateInstructionsButtonState(); // Evaluates active email and styles/disables button
     
-    // 1. INSTANT LOCAL TAB SELECTION (Zero Flash)
+    // 1. INSTANT LOCAL TAB SELECTION (Zero Flash) — preserve URL hash deep link (e.g. #cctv-tab)
     const cachedDefault = localStorage.getItem('cachedDefaultTab') || (role === 'admin' ? 'systemResourcesTab' : 'member-panel-tab');
-    showTab(cachedDefault);
+    const requestedHashTab = getRequestedHashTab(role);
+    const initialTab = requestedHashTab || cachedDefault;
+    showTab(initialTab);
 
     const tuyaGrid = document.getElementById('member-tuya-grid');
     if (tuyaGrid && !tuyaGrid.children.length) {
@@ -2240,9 +2262,13 @@ function initDashboardUI() {
             defaultTab = 'member-panel-tab';
         }
         localStorage.setItem('cachedDefaultTab', defaultTab);
-        
-        // Only switch if different from what was already instantly opened
-        if (defaultTab !== cachedDefault) {
+
+        // Keep requested deep-link hash tab (e.g. #cctv-tab) if permitted; otherwise apply defaultTab
+        const allowedHashTab = getRequestedHashTab(role, settings.member_tabs);
+        pendingHashTab = '';
+        if (allowedHashTab) {
+            if (allowedHashTab !== initialTab) showTab(allowedHashTab);
+        } else if (defaultTab !== initialTab) {
             showTab(defaultTab);
         }
     })
@@ -5806,21 +5832,17 @@ if (typeof showTab === 'function') {
 // URL Hash Tab Router & Refresh Persistence
 // ==========================================
 function initHashTabRouter() {
-    const rawHash = window.location.hash.replace('#', '').trim();
-    if (rawHash) {
-        const targetTab = document.getElementById(rawHash);
-        if (targetTab && typeof showTab === 'function') {
-            showTab(rawHash, false);
-            return;
-        }
+    const cp = document.getElementById('control-panel');
+    if (!cp || window.getComputedStyle(cp).display === 'none') return;
+    const role = localStorage.getItem('userRole') || 'member';
+    const rawHash = getRequestedHashTab(role, currentAppSettings && currentAppSettings.member_tabs);
+    if (rawHash && typeof showTab === 'function') {
+        showTab(rawHash, false);
     }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-    setTimeout(initHashTabRouter, 200);
-});
-
 window.addEventListener('hashchange', () => {
+    pendingHashTab = (window.location.hash || '').replace('#', '').trim();
     initHashTabRouter();
 });
 
