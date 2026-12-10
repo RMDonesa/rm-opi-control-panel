@@ -4273,9 +4273,10 @@ def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam
     if not _is_env_configured(token) or not _is_env_configured(cid):
         return False, "Set TELEGRAM_BOT_TOKEN and CCTV_TELEGRAM_CHAT_ID (or TELEGRAM_CHAT_ID) in .env"
 
-    body = f"\U0001f6a8 {title}\n{message}\n\n{CCTV_LIVE_URL}"
+    target_url = f"https://opi.rmdonesa.com/?cam={cam_id}#cctv-tab" if cam_id else CCTV_LIVE_URL
+    body = f"\U0001f6a8 {title}\n{message}\n\n{target_url}"
     reply_markup = {
-        "inline_keyboard": [[{"text": "\U0001f4f9 Open Live CCTV", "url": CCTV_LIVE_URL}]]
+        "inline_keyboard": [[{"text": "\U0001f4f9 Open Live Camera", "url": target_url}]]
     }
 
     photo_bytes = fetch_cctv_snapshot(cam_id) if cam_id else None

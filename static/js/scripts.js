@@ -2084,12 +2084,21 @@ function stopAllActiveAudio() {
 // ==========================================
 // SC_CENTRAL SYNCHRONIZATION AND RUNTIME BOOT
 // ==========================================
-let pendingHashTab = (window.location.hash || '').replace('#', '').trim()
-    || (sessionStorage.getItem('pendingHashTab') || '').trim();
+function _parseHashAndCam() {
+    const rawHash = (window.location.hash || '').replace('#', '').trim();
+    const parts = rawHash.split('?');
+    const searchCam = new URLSearchParams(window.location.search || '').get('cam') || '';
+    const hashCam = parts[1] ? (new URLSearchParams(parts[1]).get('cam') || '') : '';
+    return { tab: (parts[0] || '').trim(), cam: (searchCam || hashCam).trim() };
+}
+const _bootRoute = _parseHashAndCam();
+let pendingHashTab = _bootRoute.tab || (sessionStorage.getItem('pendingHashTab') || '').trim();
+let pendingFocusCam = _bootRoute.cam || (sessionStorage.getItem('pendingFocusCam') || '').trim();
 if (pendingHashTab) sessionStorage.removeItem('pendingHashTab');
+if (pendingFocusCam) sessionStorage.removeItem('pendingFocusCam');
 
 function getRequestedHashTab(role, allowedMemberTabs) {
-    const raw = (pendingHashTab || (window.location.hash || '').replace('#', '').trim());
+    const raw = (pendingHashTab || _parseHashAndCam().tab);
     if (!raw) return '';
     const el = document.getElementById(raw);
     if (!el || !el.classList.contains('tab')) return '';
@@ -2157,9 +2166,13 @@ document.addEventListener("DOMContentLoaded", function() {
             localStorage.removeItem('loggedIn');
             localStorage.removeItem('userRole');
             if (savedLogin) {
-                const keepHash = pendingHashTab || (window.location.hash || '').replace('#', '').trim();
+                const cur = _parseHashAndCam();
+                const keepHash = pendingHashTab || cur.tab;
+                const keepCam = pendingFocusCam || cur.cam;
                 if (keepHash) sessionStorage.setItem('pendingHashTab', keepHash);
-                window.location.replace('/' + (keepHash ? '#' + keepHash : ''));
+                if (keepCam) sessionStorage.setItem('pendingFocusCam', keepCam);
+                const qs = keepCam ? ('?cam=' + encodeURIComponent(keepCam)) : '';
+                window.location.replace('/' + qs + (keepHash ? '#' + keepHash : ''));
                 return;
             } // stop polls started by fast resume
             document.getElementById('login-form').style.display = '';
@@ -2803,6 +2816,26 @@ function fireCctvOverlayAction(cameraName, actionType) {
     });
 }
 
+function hydrateCctvOverlayButtons() {
+    const maps = window.activeCctvTuyaMaps || {};
+    document.querySelectorAll('#dynamic-cctv-grid .cctv-card[data-cam-id]').forEach(card => {
+        const baseName = card.dataset.camId;
+        const mappedInfo = maps[baseName] || {};
+        const nameEl = card.querySelector('.cctv-cam-label');
+        if (nameEl) {
+            nameEl.textContent = mappedInfo.nickname ? mappedInfo.nickname.toUpperCase() : baseName.replace('cam_', 'CAMERA ');
+        }
+        const actionContainer = card.querySelector(`#cctv-actions-for-${baseName}`);
+        if (actionContainer && mappedInfo.device_id) {
+            actionContainer.innerHTML = `
+                <button onclick="fireCctvOverlayAction('${baseName}', 'trickle')" class="w-36 bg-amber-600 hover:bg-amber-500 text-white font-bold text-lg py-1 rounded-lg border border-amber-500/30 transition-all transform active:scale-90 shadow-md uppercase">Burst</button>
+                <button onclick="fireCctvOverlayAction('${baseName}', 'on')" class="w-36 bg-green-600 hover:bg-green-500 text-white font-bold text-lg py-1 rounded-lg border border-green-500/30 transition-all transform active:scale-90 shadow-md uppercase">ON</button>
+                <button onclick="fireCctvOverlayAction('${baseName}', 'off')" class="w-36 bg-red-600 hover:bg-red-500 text-white font-bold text-lg py-1 rounded-lg border border-red-500/30 transition-all transform active:scale-90 shadow-md uppercase">OFF</button>
+            `;
+        }
+    });
+}
+
 const originalRunDashboardInitialization = runDashboardInitialization;
 runDashboardInitialization = function() {
     originalRunDashboardInitialization();
@@ -2817,6 +2850,7 @@ runDashboardInitialization = function() {
         
         prebuildTuyaDropdownCache(devices, savedMappings, serverCameras);
         window.activeCctvTuyaMaps = savedMappings;
+        hydrateCctvOverlayButtons();
     });
 };
 
@@ -2826,6 +2860,11 @@ renderCctvFrames = function() {
     // Read the toggle checkbox state: if checked it's high (HD), otherwise it's low (SD)
     const currentMode = document.getElementById('cctv-quality-toggle').checked ? 'high' : 'low';
     
+    const prevFullscreenEl = gridContainer.querySelector('.cctv-card.is-fullscreen');
+    const prevFullscreenCam = prevFullscreenEl ? prevFullscreenEl.dataset.camId : '';
+    const desiredCam = pendingFocusCam || prevFullscreenCam;
+    const focusCam = (desiredCam && window.discoveredCctvBases.includes(desiredCam)) ? desiredCam : '';
+
     gridContainer.className = "grid grid-cols-1 landscape:grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-1 flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10";
     gridContainer.querySelectorAll('video').forEach(v => { if (v._hls) { v._hls.destroy(); v._hls = null; } });
     gridContainer.innerHTML = ''; 
@@ -2835,8 +2874,10 @@ renderCctvFrames = function() {
         return;
     }
 
+    let focusedWrapper = null;
     window.discoveredCctvBases.forEach(baseName => {
         const wrapper = document.createElement('div');
+        wrapper.dataset.camId = baseName;
         wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer z-10 overflow-hidden";
         
         const mappedInfo = (window.activeCctvTuyaMaps && window.activeCctvTuyaMaps[baseName]) ? window.activeCctvTuyaMaps[baseName] : {};
@@ -2849,7 +2890,7 @@ renderCctvFrames = function() {
     <div class="absolute top-0 left-0 right-0 h-[calc(100%-3rem)] z-20 click-overlay"></div>
     
     <div class="absolute bottom-0 left-0 right-0 h-12 bg-gray-950/75 border-t border-gray-800/40 flex items-center justify-between px-2 z-30">
-        <span class="text-xs text-teal-400 font-bold tracking-wider uppercase truncate max-w-[20%] select-none">${displayName}</span>
+        <span class="cctv-cam-label text-xs text-teal-400 font-bold tracking-wider uppercase truncate max-w-[20%] select-none">${displayName}</span>
         <div id="cctv-actions-for-${baseName}" class="flex gap-1.5 justify-end items-center w-[80%]">
             <span class="text-[9px] text-gray-600 italic">No device mapped</span>
         </div>
@@ -2863,34 +2904,50 @@ renderCctvFrames = function() {
         const overlay = wrapper.querySelector('.click-overlay');
         const backBtn = wrapper.querySelector('.back-grid-btn');
 
-        overlay.addEventListener('click', () => {
-            if (!wrapper.classList.contains('is-fullscreen')) {
-                Array.from(gridContainer.children).forEach(card => {
-                    if (card !== wrapper) card.classList.add('hidden');
-                });
-                wrapper.classList.remove('h-[30vh]', 'landscape:h-[45vh]', 'sm:h-[45vh]', 'min-h-[200px]', 'sm:min-h-[250px]');
-                wrapper.className = "cctv-card is-fullscreen fixed inset-0 h-full w-full bg-black z-40 flex items-center justify-center overflow-hidden";
-                const iframe = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video') || wrapper.querySelector('iframe');
-                iframe.className = "absolute inset-0 w-full h-full border-none pointer-events-none bg-black";
-                if (window.cctvPlayer && window.cctvPlayer.pauseExcept) window.cctvPlayer.pauseExcept(iframe);
-                backBtn.classList.remove('hidden');
-                overlay.classList.add('hidden');
+        const enterFullscreen = () => {
+            if (wrapper.classList.contains('is-fullscreen')) return;
+            Array.from(gridContainer.children).forEach(card => {
+                if (card !== wrapper) card.classList.add('hidden');
+            });
+            wrapper.classList.remove('h-[30vh]', 'landscape:h-[45vh]', 'sm:h-[45vh]', 'min-h-[200px]', 'sm:min-h-[250px]');
+            wrapper.className = "cctv-card is-fullscreen fixed inset-0 h-full w-full bg-black z-40 flex items-center justify-center overflow-hidden";
+            const vid = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video');
+            if (vid) {
+                vid.className = "cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black";
+                if (!vid._cctv) attachCctvHls(vid);
+                if (window.cctvPlayer && window.cctvPlayer.pauseExcept) window.cctvPlayer.pauseExcept(vid);
             }
-        });
+            backBtn.classList.remove('hidden');
+            overlay.classList.add('hidden');
+        };
+        wrapper._enterFullscreen = enterFullscreen;
+
+        overlay.addEventListener('click', enterFullscreen);
 
         backBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); 
+            e.stopPropagation();
+            pendingFocusCam = '';
+            if (window.location.search.includes('cam=')) {
+                history.replaceState(null, null, '/#cctv-tab');
+            }
             Array.from(gridContainer.children).forEach(card => card.classList.remove('hidden'));
             wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer z-10 overflow-hidden";
-            const iframe = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video') || wrapper.querySelector('iframe');
-            iframe.className = "cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black";
+            const vid = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video');
+            if (vid) vid.className = "cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black";
+            // Attach any cameras that were deferred while deep-linked to a single camera
+            gridContainer.querySelectorAll('video[data-hls-src]').forEach(v => {
+                if (!v._cctv) attachCctvHls(v);
+            });
             if (window.cctvPlayer && window.cctvPlayer.resumeAll) window.cctvPlayer.resumeAll();
             backBtn.classList.add('hidden');
             overlay.classList.remove('hidden');
         });
 
         gridContainer.appendChild(wrapper);
-        attachCctvHls(wrapper.querySelector('video[data-hls-src]'));
+        if (!focusCam || focusCam === baseName) {
+            attachCctvHls(wrapper.querySelector('video[data-hls-src]'));
+        }
+        if (focusCam === baseName) focusedWrapper = wrapper;
         
         // --- PASTE THIS INSTEAD RIGHT BEFORE THE CLOSING ACC_LATCH OF THE FOREACH LOOP ---
 const actionContainer = wrapper.querySelector(`#cctv-actions-for-${baseName}`);
@@ -2902,6 +2959,10 @@ if(actionContainer && mappedInfo.device_id) {
     `;
 }
     });
+    if (focusedWrapper && typeof focusedWrapper._enterFullscreen === 'function') {
+        focusedWrapper._enterFullscreen();
+        pendingFocusCam = '';
+    }
 };
 
 function renderMemberTuyaGrid() {
@@ -4344,7 +4405,7 @@ function renderCctvFrames() {
             <div class="absolute top-0 left-0 right-0 h-[calc(100%-3rem)] z-20 click-overlay"></div>
             
             <div class="absolute bottom-0 left-0 right-0 h-12 bg-gray-900/5 backdrop-blur-[1px] border-t border-gray-800/10 flex items-center justify-between px-2 z-30 shadow-2xl">
-                <span class="text-xs text-teal-400 font-bold tracking-wider uppercase truncate max-w-[20%] select-none">${displayName}</span>
+                <span class="cctv-cam-label text-xs text-teal-400 font-bold tracking-wider uppercase truncate max-w-[20%] select-none">${displayName}</span>
                 <div id="cctv-actions-for-${baseName}" class="flex gap-1.5 justify-end items-center w-[80%]">
                     <span class="text-[9px] text-gray-600 italic">No device mapped</span>
                 </div>
@@ -4492,6 +4553,10 @@ function parkCctvStreams(destroy) {
 }
 
 function closeCctvModal(destroy) {
+    pendingFocusCam = '';
+    if (window.location.search.includes('cam=')) {
+        history.replaceState(null, null, '/#member-panel-tab');
+    }
     parkCctvStreams(destroy === true);
     if (typeof stopCctvAlarmPolling === 'function') stopCctvAlarmPolling();
     const cctvTab = document.getElementById('cctv-tab');
@@ -4505,7 +4570,16 @@ function openCctvConsoleWithTimeout() {
     if (cctvTimeoutTimer) clearTimeout(cctvTimeoutTimer);
 
     // 1. Resume the paused grid if it is still there, else render and map camera streams
-    if (!(window.cctvPlayer && window.cctvPlayer.resumeGrid())) loadAutomatedCctvGrid();
+    const resumed = !!(window.cctvPlayer && window.cctvPlayer.resumeGrid());
+    if (!resumed) {
+        loadAutomatedCctvGrid();
+    } else if (pendingFocusCam) {
+        const card = document.querySelector(`#dynamic-cctv-grid .cctv-card[data-cam-id="${pendingFocusCam}"]`);
+        if (card && typeof card._enterFullscreen === 'function') {
+            card._enterFullscreen();
+            pendingFocusCam = '';
+        }
+    }
     if (typeof startCctvAlarmPolling === 'function') startCctvAlarmPolling();
 
     // 2. Enforce human tolerance safety watch: Auto-close after 30 minutes (1800000ms)
@@ -5864,7 +5938,9 @@ function initHashTabRouter() {
 }
 
 window.addEventListener('hashchange', () => {
-    pendingHashTab = (window.location.hash || '').replace('#', '').trim();
+    const parsed = _parseHashAndCam();
+    pendingHashTab = parsed.tab;
+    if (parsed.cam) pendingFocusCam = parsed.cam;
     initHashTabRouter();
 });
 
