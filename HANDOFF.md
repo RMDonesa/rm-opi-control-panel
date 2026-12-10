@@ -1,16 +1,19 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (at `98e79b1` + this handoff); `origin/main` and Pi (`opi`) are synced at `98e79b1`.
+- **Current branch:** `main` (at `e42572c` + this handoff); `origin/main` and Pi (`opi`) are synced at `e42572c`.
 - **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Restricted CCTV alarm settings (`#ca-drawer-btn` + `#cctv-alarm-drawer`) and mode toggle (`#ca-admin-controls`: Off / Sched / Arm) to admin accounts only; members now see only the read-only alarm status pill and live camera count.
-  - Added `cctv_alarm.status_for_role()` so `/api/cctv_alarm/status` returns only bar-summary fields (`mode`, `armed_now`, `armed_cameras`, `schedule_count`, basic `cameras`, `is_admin: false`) to members, and locked `/api/cctv_alarm/arm` to `admin` (`403` for members).
-  - Fixed the bottom footer (`CPU / Mem / Temp / Swap / Uptime`) staying `--` on member accounts by moving `refreshSystemResources()` + its 15 s interval into universal startup telemetry in `static/js/scripts.js`.
-  - Verified: `python3 -m unittest tests/test_cctv_alarm.py` (17/17 passed), `py_compile`, `node --check`, merged (`9e97e9d`, `98e79b1`), pushed, and deployed live on `opi` (`rm_opi_dashboard Up 6 seconds`, `HTTP / -> 200`, clean logs).
-- **Files modified:** `app.py`, `cctv_alarm.py`, `templates/index.html`, `static/css/custom.css`, `static/js/cctv_alarm.js`, `static/js/scripts.js`, `tests/test_cctv_alarm.py`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
+  - Diagnosed CCTV slowness with 3-hop live measurements on `opi` & `nas`: Docker/OPi Flask is **not** the bottleneck (NPM `proxy-host-8` already routes `/cctv/` directly to NAS MediaMTX `10.0.100.5:8888`, 1–4 ms). Primary bottleneck is **Cloudflare Free routing** (`cf-ray: ...-LAX` + `Unraid-Cloudflared-Tunnel` in `hkg10` QUIC; `opi.rmdonesa.com` not in Pi-hole local DNS), causing 1.0–1.5 s per segment even on home Wi-Fi.
+  - Tried go2rtc WebSocket MSE (`/cctv-ws` added to NPM `proxy-host-8` + SQLite with `^cam_(49|54|79|91)_(low|high)$` whitelist, `403` verified) and `hlsSegmentCount: 6`; benchmarked in real headless Edge and proved MSE was slower (3.5–9.5 s preroll vs **1.48–1.70 s** for MediaMTX HLS with `liveSyncDuration: 3`), so removed `cctv-mse.js` from `index.html`, restored `MediaMTX` `hlsSegmentCount: 25`, and restored brotli `cdn.jsdelivr.net` `hls.min.js` (local `static/js/hls.min.js` kept as fallback).
+  - Kept proven wins: bypassed `/cctv/` and `/cctv-ws` in `static/sw.js` (`opi-static-v2`), tuned `hls.js` (`liveSyncDuration: 3`, `Hls.isSupported()` before native on Android), deferred non-CCTV startup fetches on direct `#cctv-tab` loads, and switched `renderCctvFrames()` to `createElement('video')` + native `<source>` for iOS Safari with silent touch unlock.
+  - Verified: `node --check`, `node --test tests/cctv_mse.test.js` (4/4), headless Edge 4-cam benchmark (`1.48–1.70 s`), and live OPi deploy (`rm_opi_dashboard Up`, `HTTP / -> 200`).
+- **Files modified:** `static/sw.js`, `static/js/cctv-player.js`, `static/js/scripts.js`, `static/js/spotify_hub.js`, `static/js/spotify_player.js`, `templates/index.html`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md` (plus unused `static/js/cctv-mse.js`, `static/js/hls.min.js`, `tests/cctv_mse.test.js`; NAS NPM `proxy-host-8` retains locked-down `location = /cctv-ws` with backups in NPM/MediaMTX dirs).
 - **Not verified / risks:**
-  - Live browser check on a member account: confirm CCTV tab hides **Off / Sched / Arm** + **⚙ Alarm** while keeping the status pill, and footer stats populate immediately.
-  - Carryover: live test Spotify Quick Play + auto-shuffle on `opi.rmdonesa.com`; grant `@homecctvalarm_bot` admin/photo rights in the Telegram supergroup and test CCTV Telegram alerts; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale status & NAS `redtop-billing` backups still unverified.
-- **Current bug / blocker:** None for CCTV alarm UI or footer stats. (Carryover: Telegram supergroup photo permission for `@homecctvalarm_bot` on user's phone.)
-- **Exact next step:** Refresh `opi.rmdonesa.com` on a member account and an admin account to verify CCTV alarm controls are admin-only and footer CPU/Mem/Temp/Swap/Uptime populate immediately.
-- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for live verification or minor UI tweaks.
+  - Member's Android phone not re-tested yet on `e42572c`.
+  - Unused `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, and NPM `location = /cctv-ws` can be cleaned up later if MSE is not revisited.
+  - Carryover: live test Spotify Quick Play + auto-shuffle; grant `@homecctvalarm_bot` photo permission in Telegram supergroup; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale & NAS `redtop-billing` backups unverified.
+- **Current bug / blocker:**
+  - **iPhone Safari (`iOS 18_7` / `Version/27.2`, not Low Power Mode):** Cold refresh directly on `/#cctv-tab` or `/?cam=cam_49#cctv-tab` sits at `CONNECTING 10%` until the screen is tapped once (opening from main tab auto-loads fine). Likely iOS/Safari autoplay policy or WebKit quirk on direct load.
+  - **Home Wi-Fi Cloudflare hairpin:** `opi.rmdonesa.com` still hairpins PH → LAX → HKG → NAS → back (~1–3 s variance on laptop/phones); user previously hit Chrome DNS/20-redirect errors with Pi-hole local DNS override on `opi.rmdonesa.com`.
+- **Exact next step:** Check iPhone Safari's autoplay / direct `#cctv-tab` behavior (compare against `98e79b1` if needed), test the member's Android phone on `e42572c`, and consider a dedicated grey-cloud Cloudflare DNS record (`lan-cctv.rmdonesa.com -> 10.0.100.5` + NPM DNS-01 cert) for 1–4 ms LAN CCTV streaming without touching Pi-hole.
+- **Suggested model for next step:** Opus 5.5 (for iOS Safari autoplay investigation and LAN split-streaming architecture).
