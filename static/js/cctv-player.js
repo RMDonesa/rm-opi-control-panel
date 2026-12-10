@@ -45,25 +45,24 @@
     v.setAttribute('webkit-playsinline', '');
   }
 
-  function showTapToPlay(t) {
-    if (!t.ui || t.live || t.paused) return;
-    t.awaitingTap = true;
-    const ui = t.ui;
-    ui.querySelector('.cctv-load-label').textContent = 'TAP TO PLAY';
-    ui.querySelector('.cctv-load-pct').textContent = '';
-    ui.querySelector('.cctv-load-track').classList.add('hidden');
-    const btn = ui.querySelector('.cctv-retry-btn');
-    btn.textContent = 'Play';
-    btn.classList.remove('hidden');
-    ui.querySelector('.cctv-load-text').style.color = '#5eead4';
-    ui.style.zIndex = '35';
-    ui.classList.remove('hidden');
-    ui.style.opacity = '1';
+  let gestureUnlockBound = false;
+  function armGestureUnlock() {
+    if (gestureUnlockBound) return;
+    gestureUnlockBound = true;
+    const unlock = () => {
+      gestureUnlockBound = false;
+      tiles.forEach((tile) => {
+        if (tile.paused || tile.live || !tile.video.isConnected) return;
+        prepVideo(tile.video);
+        tile.video.play().catch(() => {});
+      });
+    };
+    document.addEventListener('touchstart', unlock, { once: true, passive: true });
+    document.addEventListener('pointerdown', unlock, { once: true, passive: true });
   }
 
   function show(t, label, pct, failed) {
     const ui = t.ui; if (!ui) return;
-    t.awaitingTap = false;
     ui.querySelector('.cctv-load-label').textContent = label;
     const pctEl = ui.querySelector('.cctv-load-pct');
     pctEl.textContent = failed || pct == null ? '' : Math.round(pct) + '%';
@@ -100,7 +99,6 @@
     clearTimeout(t.mseStartTimer);
     t.mseStartTimer = null;
     t.live = false;
-    t.awaitingTap = false;
     t.mode = '';
     t.lastPct = 0;
     if (t.mse) { try { t.mse.destroy(); } catch (e) {} t.mse = null; }
@@ -123,19 +121,22 @@
     t.mode = 'hls';
     // On iPhone Safari (!window.MediaSource), native HLS is hardware-accelerated and avoids
     // ManagedMediaSource stalls that hls.js v1.6 triggers on multi-tile grids.
+    // Wait one animation frame so #cctv-tab has painted layout before WebKit's autoplay check.
     if (!window.MediaSource && useNative(v)) {
       t.mode = 'native-hls';
-      prepVideo(v);
-      v.src = t.url;
-      v.load();
-      const p = v.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch((err) => {
-          if (err && err.name === 'NotAllowedError' && t.gen === gen && !t.paused && !t.live) {
-            showTapToPlay(t);
-          }
-        });
-      }
+      const kick = () => {
+        if (t.gen !== gen || t.paused || !v.isConnected) return;
+        prepVideo(v);
+        v.src = t.url;
+        const p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => {
+            if (err && err.name === 'NotAllowedError') armGestureUnlock();
+          });
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(kick);
+      else kick();
       return;
     }
     const attachNow = () => {
@@ -262,7 +263,6 @@
       if (!t.live) {
         clearTimeout(t.mseStartTimer);
         t.mseStartTimer = null;
-        t.awaitingTap = false;
         t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t);
       }
     });
@@ -273,18 +273,6 @@
     });
     t.ui.querySelector('.cctv-retry-btn').addEventListener('click', (e) => {
       e.stopPropagation();
-      if (t.awaitingTap) {
-        // User gesture unlocks all paused/blocked tiles at once (e.g., iOS Low Power Mode).
-        tiles.forEach((tile) => {
-          if (tile.paused || tile.live || !tile.video.isConnected) return;
-          tile.awaitingTap = false;
-          prepVideo(tile.video);
-          tile.lastProgress = now();
-          show(tile, 'BUFFERING', Math.max(tile.lastPct || 15, 25));
-          tile.video.play().catch(() => start(tile));
-        });
-        return;
-      }
       t.retries = 0;
       t.preferHls = false;
       if (window.cctvMse && window.cctvMse.resetCooldown) window.cctvMse.resetCooldown();
@@ -296,7 +284,7 @@
     const ts = now();
     tiles.forEach((t) => {
       if (!t.video.isConnected) { teardown(t); tiles.delete(t); return; }
-      if (t.paused || t.failed || t.retryTimer || t.awaitingTap) return;
+      if (t.paused || t.failed || t.retryTimer) return;
       if (ts - t.lastProgress > STALL_MS) {
         if (t.mode === 'mse') t.preferHls = true;
         retry(t, t.live ? 'playback stalled' : 'no progress');
