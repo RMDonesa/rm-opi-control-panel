@@ -1,19 +1,21 @@
 # Session Handoff
 - **Date:** 2026-12-10
-- **Current branch:** `main` (at `e42572c` + this handoff); `origin/main` and Pi (`opi`) are synced at `e42572c`.
-- **Last AI used:** Antigravity (Gemini 4 Neon)
+- **Current branch:** `main` (all work merged and pushed; Pi `opi` deployed at the CCTV preview merge)
+- **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - Diagnosed CCTV slowness with 3-hop live measurements on `opi` & `nas`: Docker/OPi Flask is **not** the bottleneck (NPM `proxy-host-8` already routes `/cctv/` directly to NAS MediaMTX `10.0.100.5:8888`, 1–4 ms). Primary bottleneck is **Cloudflare Free routing** (`cf-ray: ...-LAX` + `Unraid-Cloudflared-Tunnel` in `hkg10` QUIC; `opi.rmdonesa.com` not in Pi-hole local DNS), causing 1.0–1.5 s per segment even on home Wi-Fi.
-  - Tried go2rtc WebSocket MSE (`/cctv-ws` added to NPM `proxy-host-8` + SQLite with `^cam_(49|54|79|91)_(low|high)$` whitelist, `403` verified) and `hlsSegmentCount: 6`; benchmarked in real headless Edge and proved MSE was slower (3.5–9.5 s preroll vs **1.48–1.70 s** for MediaMTX HLS with `liveSyncDuration: 3`), so removed `cctv-mse.js` from `index.html`, restored `MediaMTX` `hlsSegmentCount: 25`, and restored brotli `cdn.jsdelivr.net` `hls.min.js` (local `static/js/hls.min.js` kept as fallback).
-  - Kept proven wins: bypassed `/cctv/` and `/cctv-ws` in `static/sw.js` (`opi-static-v2`), tuned `hls.js` (`liveSyncDuration: 3`, `Hls.isSupported()` before native on Android), deferred non-CCTV startup fetches on direct `#cctv-tab` loads, and switched `renderCctvFrames()` to `createElement('video')` + native `<source>` for iOS Safari with silent touch unlock.
-  - Verified: `node --check`, `node --test tests/cctv_mse.test.js` (4/4), headless Edge 4-cam benchmark (`1.48–1.70 s`), and live OPi deploy (`rm_opi_dashboard Up`, `HTTP / -> 200`).
-- **Files modified:** `static/sw.js`, `static/js/cctv-player.js`, `static/js/scripts.js`, `static/js/spotify_hub.js`, `static/js/spotify_player.js`, `templates/index.html`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md` (plus unused `static/js/cctv-mse.js`, `static/js/hls.min.js`, `tests/cctv_mse.test.js`; NAS NPM `proxy-host-8` retains locked-down `location = /cctv-ws` with backups in NPM/MediaMTX dirs).
+  - CCTV startup: hls.js pinned to `@1.7.5` (1-year browser cache), preloaded in `<head>` on `#cctv-tab`/`?cam=` links; grid renders without waiting for hls.js. Live timing: first camera request 1.9 s → 1.17 s (cold), ~0.7 s cached.
+  - iOS: Safari blocks autoplay of the muted HLS stream on direct links (confirmed on the user's iPhone with a bare test page). Player now calls `play()` immediately, shows TAP TO PLAY on `NotAllowedError`, and `cctv-preview.js` shows a ~1 fps JPEG preview from new `/api/cctv_frame/<cam>` (logged-in only; 401 verified) until the first tap. Preview verified on the live site in the laptop browser; user saw TAP TO PLAY → smooth after tap.
+  - Pi-hole LAN DNS: `misc.dnsmasq_lines` = `local=` + `address=` pairs for `opi.rmdonesa.com` and `nas.rmdonesa.com` → `10.0.100.5` (NAS NPM). A/AAAA/HTTPS answers verified (AAAA + HTTPS/ECH empty); headless Edge loaded both via `10.0.100.5`, zero Cloudflare connections. LAN request ~0.03 s vs ~0.45 s via Cloudflare. Outside view unchanged (Cloudflare DoH still returns CF IPs).
+  - `player.rmdonesa.com` local record removed (NPM has no HTTPS host for it); now loads via Cloudflare at home.
+  - Root cause of old Chrome errors: Pi-hole Local DNS Records only override A; Cloudflare AAAA + HTTPS(ECH) leaked through. Documented in `docs/SETUP.md`.
+- **Files modified:** `static/js/cctv-player.js`, `static/js/cctv-preview.js` (new), `static/js/scripts.js`, `templates/index.html`, `app.py` (`api_cctv_frame`), `docs/SETUP.md`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`. Pi: `/etc/pihole/pihole.toml` (backups `pihole.toml.bak-20261210-*`).
 - **Not verified / risks:**
-  - Member's Android phone not re-tested yet on `e42572c`.
-  - Unused `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, and NPM `location = /cctv-ws` can be cleaned up later if MSE is not revisited.
-  - Carryover: live test Spotify Quick Play + auto-shuffle; grant `@homecctvalarm_bot` photo permission in Telegram supergroup; `.claude/launch.json` (modified) and `.playwright-cli/` (untracked) left untouched locally; `opi-redtop` Tailscale & NAS `redtop-billing` backups unverified.
+  - Phones and the user's real Chrome not yet tested on the new LAN DNS (browsers may cache old answers for minutes; quit/reopen).
+  - Real iPhone not re-tested since the preview deploy. Preview badge sits mid-tile (Tailwind `top-2/left-2` likely missing) — cosmetic.
+  - Tailscale devices with subnet routes off would get `10.0.100.5` but can't reach it.
+  - Unused leftovers: `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, NPM `location = /cctv-ws`.
+  - Carryover: Spotify Quick Play live test; Telegram bot photo permission; `.playwright-cli/` untracked (left alone).
 - **Current bug / blocker:**
-  - **iPhone Safari (`iOS 18_7` / `Version/27.2`, not Low Power Mode):** Cold refresh directly on `/#cctv-tab` or `/?cam=cam_49#cctv-tab` sits at `CONNECTING 10%` until the screen is tapped once (opening from main tab auto-loads fine). Likely iOS/Safari autoplay policy or WebKit quirk on direct load.
-  - **Home Wi-Fi Cloudflare hairpin:** `opi.rmdonesa.com` still hairpins PH → LAX → HKG → NAS → back (~1–3 s variance on laptop/phones); user previously hit Chrome DNS/20-redirect errors with Pi-hole local DNS override on `opi.rmdonesa.com`.
-- **Exact next step:** Check iPhone Safari's autoplay / direct `#cctv-tab` behavior (compare against `98e79b1` if needed), test the member's Android phone on `e42572c`, and consider a dedicated grey-cloud Cloudflare DNS record (`lan-cctv.rmdonesa.com -> 10.0.100.5` + NPM DNS-01 cert) for 1–4 ms LAN CCTV streaming without touching Pi-hole.
-- **Suggested model for next step:** Opus 5.5 (for iOS Safari autoplay investigation and LAN split-streaming architecture).
+  - SECURITY: `https://opi.rmdonesa.com/cctv/...` (NPM proxy host 8 `location /cctv/` → MediaMTX) serves camera playlists and segments with no login (verified with cookieless curl).
+- **Exact next step:** Put the NPM `/cctv/` location behind Flask auth (e.g. nginx `auth_request` to a small Flask `/api/cctv_auth` that checks the session), then test grid, iOS native HLS, and preview still work.
+- **Suggested model for next step:** Opus 5.5 (auth design touching NPM + Flask + iOS native HLS cookies).
