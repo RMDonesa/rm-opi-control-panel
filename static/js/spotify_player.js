@@ -4,9 +4,9 @@
   const $ = (id) => document.getElementById(id);
   const POLL_MS = 15000;
   const LABEL = { toggle: 'Play/pause', stop: 'Stop', previous: 'Previous',
-                  next: 'Next', vol_up: 'Volume up', vol_down: 'Volume down', volume: 'Volume' };
+                  next: 'Next', shuffle: 'Shuffle', vol_up: 'Volume up', vol_down: 'Volume down', volume: 'Volume' };
   const KEEP_OPEN_MS = 5 * 60 * 1000;   // stay open this long after a tap, even when paused
-  let dragging = false, volSetAt = 0, touchedAt = 0, last = null;
+  let dragging = false, volSetAt = 0, shuffleSetAt = 0, touchedAt = 0, last = null, cmdsLoaded = false;
 
   const recent = () => Date.now() - touchedAt < KEEP_OPEN_MS;
 
@@ -24,6 +24,19 @@
     if (!t) return;
     t.dataset.state = on ? 'playing' : 'paused';
     t.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+
+  function showShuffle(on, smart, force) {
+    const b = $('sp-shuffle');
+    if (!b) return;
+    if (!force && Date.now() - shuffleSetAt < 4000) return;
+    const mode = smart ? 'smart' : (on ? 'on' : 'off');
+    const label = smart ? 'Smart Shuffle active (tap to turn off)'
+                        : (on ? 'Shuffle on' : 'Shuffle off');
+    b.dataset.shuffle = mode;
+    b.setAttribute('aria-pressed', (on || smart) ? 'true' : 'false');
+    b.setAttribute('aria-label', label);
+    b.title = smart ? 'Smart Shuffle active (tap to turn off)' : (on ? 'Shuffle: On' : 'Shuffle: Off');
   }
 
   function showVolume(v, force) {
@@ -59,6 +72,7 @@
     if (!idle && d.art) { if (art.src !== d.art) art.src = d.art; art.hidden = false; }
     else art.hidden = true;
     showPlaying(!idle && d.playing);
+    showShuffle(!idle && !!d.shuffle, !idle && !!d.smart_shuffle);
     $('sp-vol-range').disabled = idle || d.can_volume === false;
     if (!idle) showVolume(d.volume);
   }
@@ -69,6 +83,7 @@
       const r = await fetch('/api/spotify/now', { signal: AbortSignal.timeout(10000) });
       const d = await r.json();
       if (!(r.ok && d.ok)) { showNow(d, 'error'); return; }
+      if (!cmdsLoaded && window.loadSpotifyCommands) { cmdsLoaded = true; window.loadSpotifyCommands(); }
       last = d;
       showNow(d, d.idle ? 'idle' : 'ok');
     } catch (e) {
@@ -90,6 +105,8 @@
       if (!(r.ok && d.ok)) { status(d.error || `Dashboard error (${r.status}).`, 'error'); return; }
       if (action.startsWith('vol')) { volSetAt = Date.now(); showVolume(d.volume, true);
                                       status(`Volume ${d.volume}%`, 'ok'); return; }
+      if (action === 'shuffle') { shuffleSetAt = Date.now(); showShuffle(!!d.shuffle, !!d.smart_shuffle, true);
+                                  status(d.shuffle ? 'Shuffle on' : 'Shuffle off', 'ok'); refresh(800); return; }
       if (d.state) showPlaying(d.state === 'playing');
       status({ paused: 'Paused', stopped: 'Stopped', playing: 'Playing' }[d.state] || 'Done', 'ok');
       refresh(800);  // pick up the new track / state

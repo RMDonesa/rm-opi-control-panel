@@ -22,8 +22,16 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "config/spotify_hub.json")
 TOKEN_FILE = os.path.join(BASE_DIR, "data/spotify_token.json")
 DEVICES_FILE = os.path.join(BASE_DIR, "tuya/devices.json")
 DEFAULT_SETTINGS = {"tuya_device_id": "", "tuya_dp": 1, "hub_ip": "10.0.100.69",
-                    "hub_name": "", "bt_wait_s": 8, "idle_off_min": 30}
+                    "hub_name": "", "bt_wait_s": 8, "idle_off_min": 30, "quick_commands": []}
 WAKE_MSG = "The Hub is asleep for Spotify. Say 'Hey Google, play Spotify' once, then press play again."
+_SPOTIFY_URL_RE = re.compile(
+    r"^https?://open\.spotify\.com/(?:intl-[a-z]{2}/)?(track|album|playlist|artist|episode|show)/([A-Za-z0-9]+)(?:[/?#].*)?$",
+    re.IGNORECASE,
+)
+_SPOTIFY_URI_RE = re.compile(
+    r"^spotify:(track|album|playlist|artist|episode|show):([A-Za-z0-9]+)$",
+    re.IGNORECASE,
+)
 
 
 class NotConnected(Exception):
@@ -74,6 +82,41 @@ def pick_match(query, results):
     return None
 
 
+def _clean_commands(raw, strict=False):
+    if not isinstance(raw, list):
+        if strict:
+            raise ValueError("quick_commands must be a list")
+        return []
+    cleaned = []
+    for item in raw[:24]:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()[:40]
+        command = str(item.get("command") or "").strip()[:200]
+        if not title and not command:
+            continue
+        if not command:
+            if strict:
+                raise ValueError(f'Command is required for "{title}"')
+            continue
+        cleaned.append({"title": title or command[:40], "command": command})
+    return cleaned
+
+
+def _direct_match(query, title=None):
+    """Match a pasted Spotify link or URI directly without calling /search."""
+    m = _SPOTIFY_URI_RE.match(query) or _SPOTIFY_URL_RE.match(query)
+    if not m:
+        return None
+    kind, sid = m.group(1).lower(), m.group(2)
+    uri = f"spotify:{kind}:{sid}"
+    label = (title or "").strip()[:40] or f"Spotify {kind}"
+    is_single = kind in ("track", "episode")
+    return {"kind": kind, "name": label, "subtitle": kind.capitalize(),
+            "context_uri": None if is_single else uri,
+            "track_uri": uri if is_single else None, "artist_id": None}
+
+
 def load_settings():
     data = {}
     try:
@@ -81,7 +124,9 @@ def load_settings():
             data = json.load(f)
     except (OSError, ValueError):
         pass
-    return {k: data.get(k, v) for k, v in DEFAULT_SETTINGS.items()}
+    s = {k: data.get(k, v) for k, v in DEFAULT_SETTINGS.items()}
+    s["quick_commands"] = _clean_commands(s.get("quick_commands"))
+    return s
 
 
 def save_settings(new):
@@ -100,6 +145,8 @@ def save_settings(new):
         s["idle_off_min"] = max(0, min(int(new["idle_off_min"]), 240))
     if "hub_ip" in new:
         s["hub_ip"] = str(ipaddress.ip_address(str(new["hub_ip"]).strip()))
+    if "quick_commands" in new:
+        s["quick_commands"] = _clean_commands(new["quick_commands"], strict=True)
     os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
     with open(SETTINGS_FILE, "w") as f:
         json.dump(s, f, indent=2)
@@ -190,11 +237,12 @@ def _h(token):
 
 
 def _body(match, token, http):
-    if match["kind"] != "track":
+    if match["kind"] not in ("track", "episode"):
         return {"context_uri": match["context_uri"]}
     # Top-tracks/recommendations are 403 for personal apps: queue more by the artist via search.
     uris, seen = [match["track_uri"]], {normalize(match["name"])}
-    for offset in ((0, 5, 10, 15) if match.get("subtitle") else ()):  # search pages are 5 long
+    queue_artist = match["kind"] == "track" and match.get("artist_id") and match.get("subtitle")
+    for offset in ((0, 5, 10, 15) if queue_artist else ()):  # search pages are 5 long
         if len(uris) > 10:
             break
         r = http.get(f"{API}/search", headers=_h(token), timeout=5, params={
@@ -207,7 +255,7 @@ def _body(match, token, http):
     return {"uris": uris}
 
 
-def play(query, sleep=time.sleep, http=requests):
+def play(query, sleep=time.sleep, http=requests, title=None):
     """Speaker on, wait for Bluetooth, play the best match on the Hub."""
     query = (query or "").strip()
     if not query:
@@ -221,11 +269,13 @@ def play(query, sleep=time.sleep, http=requests):
         notes.append("no speaker switch chosen in Settings")
     try:
         token = access_token()
-        r = http.get(f"{API}/search", headers=_h(token), timeout=5,
-                     params={"q": query[:200], "type": "track,artist,playlist", "limit": TOP_N})
-        if r.status_code != 200:
-            return {"ok": False, "error": f"Spotify search failed ({r.status_code})."}
-        match = pick_match(query, r.json())
+        match = _direct_match(query, title=title)
+        if not match:
+            r = http.get(f"{API}/search", headers=_h(token), timeout=5,
+                         params={"q": query[:200], "type": "track,artist,playlist", "limit": TOP_N})
+            if r.status_code != 200:
+                return {"ok": False, "error": f"Spotify search failed ({r.status_code})."}
+            match = pick_match(query, r.json())
         if not match:
             return {"ok": False, "error": f"No Spotify results for \"{query}\".", "notes": notes}
         if not s["hub_name"]:

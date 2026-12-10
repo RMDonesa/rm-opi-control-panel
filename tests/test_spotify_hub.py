@@ -244,3 +244,38 @@ def test_oauth_state_saved_server_side(monkeypatch, tmp_path):
     assert sh.check_auth_state(state) is True
     assert sh.check_auth_state(state) is False
     assert sh.check_auth_state("") is False
+
+
+def test_quick_commands_save_and_load(monkeypatch, tmp_path):
+    monkeypatch.setattr(sh, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    saved = sh.save_settings({"quick_commands": [
+        {"title": " Morning Jazz ", "command": " acoustic morning "},
+        {"title": "", "command": "lo-fi beats"},
+        {"title": "", "command": ""},
+    ]})
+    assert saved["quick_commands"] == [
+        {"title": "Morning Jazz", "command": "acoustic morning"},
+        {"title": "lo-fi beats", "command": "lo-fi beats"},
+    ]
+    assert sh.load_settings()["quick_commands"] == saved["quick_commands"]
+    with pytest.raises(ValueError):
+        sh.save_settings({"quick_commands": [{"title": "Missing Cmd", "command": ""}]})
+
+
+def test_play_direct_spotify_url_and_uri(env):
+    h = FakeHTTP(R(), [HUB])
+    r = sh.play("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=xyz",
+                sleep=env["sleep_fn"], http=h, title="Top Hits")
+    assert r["ok"] is True
+    assert r["now_playing"] == "Top Hits (Playlist)"
+    assert h.puts[0][1] == {"context_uri": "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"}
+
+    h2 = FakeHTTP(R(), [HUB])
+    r2 = sh.play("spotify:track:abc123", sleep=env["sleep_fn"], http=h2)
+    assert r2["ok"] is True
+    assert h2.puts[0][1] == {"uris": ["spotify:track:abc123"]}
+
+    h3 = FakeHTTP(R(), [HUB])
+    r3 = sh.play("https://open.spotify.com/intl-en/album/alb99", sleep=env["sleep_fn"], http=h3)
+    assert r3["ok"] is True
+    assert h3.puts[0][1] == {"context_uri": "spotify:album:alb99"}

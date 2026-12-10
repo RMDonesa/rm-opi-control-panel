@@ -6,7 +6,7 @@ import spotify_hub
 from spotify_hub import API, NotConnected, _h
 
 VOL_STEP = 10
-ACTIONS = ("toggle", "stop", "previous", "next", "vol_up", "vol_down")
+ACTIONS = ("toggle", "stop", "previous", "next", "shuffle", "vol_up", "vol_down")
 OK = (200, 202, 204)
 
 
@@ -30,6 +30,7 @@ def now_playing(http=requests):
     show = (item.get("show") or {}).get("name")  # podcasts have a show, not artists
     imgs = (item.get("album") or {}).get("images") or item.get("images") or []
     return {"ok": True, "idle": False, "playing": bool(p.get("is_playing")),
+            "shuffle": bool(p.get("shuffle_state")), "smart_shuffle": bool(p.get("smart_shuffle")),
             "title": item.get("name") or "", "artist": ", ".join(names) or show or "",
             "art": (imgs[-1] if imgs else {}).get("url", ""), "device": dev.get("name") or "",
             "volume": dev.get("volume_percent"), "can_volume": dev.get("supports_volume") is not False}
@@ -67,6 +68,12 @@ def control(action, http=requests, value=None):
         elif action in ("previous", "next"):
             r = http.post(f"{API}/me/player/{action}", headers=h, timeout=5)
             out["state"] = "playing"
+        elif action == "shuffle":
+            target = (not bool(p.get("shuffle_state"))) if value is None else bool(value)
+            r = http.put(f"{API}/me/player/shuffle", headers=h,
+                         params={"state": "true" if target else "false"}, timeout=5)
+            out["shuffle"] = target
+            out["smart_shuffle"] = False
         else:
             vol = p["device"].get("volume_percent")
             if vol is None or p["device"].get("supports_volume") is False:
