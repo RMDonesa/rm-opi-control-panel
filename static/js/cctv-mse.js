@@ -27,7 +27,9 @@
   let wsCooldownUntil = 0;
 
   function getMediaSourceCtor() {
-    return root.MediaSource || root.ManagedMediaSource || null;
+    // Only use standard MediaSource (Android Chrome, Desktop). On iPhone Safari,
+    // ManagedMediaSource stalls with multi-tile live fMP4; iOS uses native HLS instead.
+    return root.MediaSource || null;
   }
 
   function extractStreamName(hlsUrl) {
@@ -149,6 +151,9 @@
       } else if (end - video.currentTime > LIVE_DRIFT_MAX_S) {
         try { video.currentTime = end - LIVE_EDGE_OFFSET_S; } catch (e) {}
       }
+      if (video.paused && end > start) {
+        video.play().catch(() => {});
+      }
       if (video.currentTime - start > TRIM_BEHIND_S && !sb.updating) {
         try { sb.remove(start, video.currentTime - TRIM_KEEP_S); } catch (e) {}
       }
@@ -156,6 +161,8 @@
 
     function flush() {
       if (closed || !sb || sb.updating || !ms || ms.readyState !== 'open') return;
+      maintainBuffer();
+      if (sb.updating) return;
       if (queue.length) {
         const buf = mergeQueue();
         try {
@@ -170,9 +177,7 @@
           }
           fail('append-error', false);
         }
-        return;
       }
-      maintainBuffer();
     }
 
     function startWs() {
@@ -255,13 +260,8 @@
       startWs();
     }, { once: true });
 
-    if (root.ManagedMediaSource && MS === root.ManagedMediaSource) {
-      video.disableRemotePlayback = true;
-      video.srcObject = ms;
-    } else {
-      objectUrl = URL.createObjectURL(ms);
-      video.src = objectUrl;
-    }
+    objectUrl = URL.createObjectURL(ms);
+    video.src = objectUrl;
 
     return { destroy };
   }

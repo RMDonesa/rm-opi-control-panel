@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const STALL_MS = 12000;          // no progress this long -> rebuild this tile only
+  const MSE_FIRST_FRAME_MS = 5000; // fast fallback to HLS if MSE doesn't start playing within 5 s
   const MAX_RETRIES = 4;
   const BACKOFF_MS = [1200, 2500, 5000, 9000];
   const RESUME_FRESH_MS = 20000;   // paused longer than this -> reattach at the live edge
@@ -60,6 +61,8 @@
     t.gen = (t.gen || 0) + 1;
     clearTimeout(t.retryTimer);
     t.retryTimer = null;
+    clearTimeout(t.mseStartTimer);
+    t.mseStartTimer = null;
     t.live = false;
     if (t.mse) { try { t.mse.destroy(); } catch (e) {} t.mse = null; }
     if (t.hls) { try { t.hls.destroy(); } catch (e) {} t.hls = null; }
@@ -76,9 +79,16 @@
     const gen = t.gen;
     const v = t.video;
     t.mode = 'hls';
+    // On iPhone Safari (!window.MediaSource), native HLS is hardware-accelerated and avoids
+    // ManagedMediaSource stalls that hls.js v1.6 triggers on multi-tile grids.
+    if (!window.MediaSource && useNative(v)) {
+      v.src = t.url;
+      v.play().catch(() => {});
+      return;
+    }
     const attachNow = () => {
       if (t.gen !== gen || t.paused || !v.isConnected) return;
-      // Prefer hls.js BEFORE native HLS so Android browsers/WebViews never use slow native HLS.
+      // On Android/Desktop (window.MediaSource present), prefer hls.js BEFORE native HLS.
       if (window.Hls && Hls.isSupported()) {
         const hls = new Hls({
           lowLatencyMode: false,
@@ -154,7 +164,16 @@
           retry(t, 'mse:' + reason);
         }
       });
-      if (t.mse) return;
+      if (t.mse) {
+        t.mseStartTimer = setTimeout(() => {
+          t.mseStartTimer = null;
+          if (t.gen !== gen || t.paused || t.live) return;
+          console.info('[CCTV] ' + streamName + ' MSE first-frame timeout -> HLS');
+          t.preferHls = true;
+          start(t, true);
+        }, MSE_FIRST_FRAME_MS);
+        return;
+      }
     }
 
     startHls(t);
@@ -178,11 +197,16 @@
     const v = t.video;
     v.addEventListener('loadedmetadata', () => progress(t, 'BUFFERING', 50));
     v.addEventListener('progress', () => { if (!t.live) progress(t, 'BUFFERING', 80); });
+    v.addEventListener('canplay', () => { if (v.paused && !t.paused) v.play().catch(() => {}); });
     v.addEventListener('timeupdate', () => {
       if (v.readyState < 2 || v.paused || v.currentTime === t.lastTime) return;
       t.lastTime = v.currentTime;
       t.lastProgress = now();
-      if (!t.live) { t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t); }
+      if (!t.live) {
+        clearTimeout(t.mseStartTimer);
+        t.mseStartTimer = null;
+        t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t);
+      }
     });
     v.addEventListener('error', () => {
       if (t.mode === 'hls' && v.getAttribute('src') && !t.hls) retry(t, 'video error');

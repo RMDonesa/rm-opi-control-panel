@@ -2124,13 +2124,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
-        'cctv-tab': () => {
-            if (window.cctvMse && window.cctvMse.isSupported()) {
-                openCctvConsoleWithTimeout();
-            } else {
-                ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout());
-            }
-        },
+        'cctv-tab': openCctvConsoleWithTimeout,
         'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
