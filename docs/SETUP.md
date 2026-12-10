@@ -34,3 +34,12 @@
 ## Still to do
 - Import the website from the NAS into `rmdonesa-website` (same flow: rsync dry run, secret scan, commit).
 - Optional: replace the Pi's old `id_rsa` and the NAS SMB password.
+
+## LAN DNS for opi.rmdonesa.com (Pi-hole, 2026-12-10)
+- Home devices reach the dashboard directly via NAS Nginx Proxy Manager (`10.0.100.5`, proxy host 8, Let's Encrypt cert `npm-6`) instead of hairpinning through Cloudflare (~0.45 s → ~0.03 s per CCTV request).
+- Pi-hole (on the Pi, v6) `misc.dnsmasq_lines`:
+  `local=/opi.rmdonesa.com/` + `address=/opi.rmdonesa.com/10.0.100.5`
+- Why not a Pi-hole "Local DNS Record": it only overrides the A record. Cloudflare's AAAA and HTTPS (ECH) records still pass through, so Chrome/Safari try Cloudflare-only ECH against the NAS and fail. `local=` stops forwarding, so AAAA/HTTPS come back empty.
+- `nas.rmdonesa.com` and `player.rmdonesa.com` are still plain Local DNS Records (same hidden AAAA/ECH leak).
+- Away from home: Tailscale clients use Pi-hole and reach `10.0.100.0/24` via the Pi's subnet route; everyone else uses Cloudflare as before.
+- Rollback: `ssh opi 'pihole-FTL --config misc.dnsmasq_lines "[]" && pihole restartdns'` (backup: `/etc/pihole/pihole.toml.bak-20261210-2251-before-opi-lan`).
