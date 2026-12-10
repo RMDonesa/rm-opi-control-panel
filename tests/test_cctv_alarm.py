@@ -1,6 +1,7 @@
 """Unit tests for CCTV person/motion alarm clients and manager."""
 
 import datetime
+import json
 import os
 import tempfile
 import unittest
@@ -21,10 +22,35 @@ class TestScheduleAndParsers(unittest.TestCase):
         self.assertFalse(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 10, 6, 0)))
         self.assertFalse(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 10, 14, 15)))
 
-    def test_daytime_schedule(self):
-        cfg = {"mode": "schedule", "schedule_start": "08:00", "schedule_end": "17:00"}
-        self.assertTrue(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 9, 12, 0)))
-        self.assertFalse(cctv_alarm.is_armed_now(cfg, datetime.datetime(2026, 12, 9, 18, 0)))
+    def test_per_camera_multiple_windows_and_methods(self):
+        cfg = {
+            "mode": "schedule",
+            "schedules": [
+                {"camera": "cam_49", "start": "08:00", "end": "12:00", "methods": ["telegram"]},
+                {"camera": "cam_49", "start": "13:00", "end": "17:00", "methods": ["pushover", "telegram"]},
+                {"camera": "all", "start": "22:00", "end": "06:00", "methods": ["tts", "telegram"]},
+                {"camera": "cam_91", "start": "23:00", "end": "05:00", "methods": ["pushover"]},
+            ],
+        }
+        # Morning: only cam_49 armed, telegram only
+        t_morning = datetime.datetime(2026, 12, 10, 9, 30)
+        self.assertEqual(cctv_alarm.get_active_methods(cfg, "cam_49", t_morning), ["telegram"])
+        self.assertEqual(cctv_alarm.get_active_methods(cfg, "cam_54", t_morning), [])
+        self.assertTrue(cctv_alarm.is_armed_now(cfg, t_morning, cam_id="cam_49"))
+        self.assertFalse(cctv_alarm.is_armed_now(cfg, t_morning, cam_id="cam_54"))
+
+        # Lunch gap: neither armed
+        t_lunch = datetime.datetime(2026, 12, 10, 12, 30)
+        self.assertEqual(cctv_alarm.get_active_methods(cfg, "cam_49", t_lunch), [])
+
+        # Afternoon: cam_49 second window with pushover + telegram
+        t_afternoon = datetime.datetime(2026, 12, 10, 15, 0)
+        self.assertEqual(cctv_alarm.get_active_methods(cfg, "cam_49", t_afternoon), ["pushover", "telegram"])
+
+        # Late night overlap: cam_91 merges "all" + "cam_91" rows cleanly
+        t_night = datetime.datetime(2026, 12, 10, 1, 0)
+        self.assertEqual(cctv_alarm.get_active_methods(cfg, "cam_49", t_night), ["tts", "telegram"])
+        self.assertEqual(cctv_alarm.get_active_methods(cfg, "cam_91", t_night), ["tts", "pushover", "telegram"])
 
     def test_dvrip_classification(self):
         self.assertEqual(cctv_clients.classify_dvrip_event("HumanPedestrian", {}), "human")
@@ -79,10 +105,12 @@ class TestCctvAlarmManager(unittest.TestCase):
         self.cfg_path = os.path.join(self.tmpdir.name, "cctv_alarm.json")
         self.spoken = []
         self.pushed = []
+        self.telegrams = []
         self.mgr = cctv_alarm.CctvAlarmManager(
             config_path=self.cfg_path,
             say_fn=lambda text, use_tts_volume=False, voice=None: self.spoken.append((text, use_tts_volume, voice)),
-            pushover_fn=lambda title, msg, priority=0: self.pushed.append((title, msg, priority)),
+            pushover_fn=lambda title, msg, priority=0: (self.pushed.append((title, msg, priority)), (True, "Sent"))[1],
+            telegram_fn=lambda title, msg: (self.telegrams.append((title, msg)), (True, "Sent"))[1],
         )
 
     def tearDown(self):
@@ -95,56 +123,112 @@ class TestCctvAlarmManager(unittest.TestCase):
         self.assertEqual(len(self.spoken), 0)
         self.assertEqual(len(self.mgr.get_status()["recent_events"]), 1)
 
-    def test_armed_human_filter_and_cooldown(self):
+    def test_armed_manual_methods_filter_and_cooldown(self):
         self.mgr.update_config({
             "mode": "armed",
+            "manual_methods": ["tts", "pushover", "telegram"],
             "filter_mode": "human",
             "cooldown_sec": 60,
             "tts_voice": "fil-PH-BlessicaNeural",
             "tts_template": "May tao sa {camera}.",
-            "pushover_enabled": True,
             "cameras": {"cam_49": {"name": "Front Gate", "enabled": True}},
         })
-        # Motion should be filtered when filter_mode == human
         self.assertEqual(self.mgr.handle_camera_event("cam_49", "motion", "VideoMotion"), "filtered")
         self.assertEqual(len(self.spoken), 0)
 
-        # Human triggers Pi speaker TTS + Pushover
         self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian"), "alarmed")
         self.assertEqual(self.spoken, [("May tao sa Front Gate.", True, "fil-PH-BlessicaNeural")])
         self.assertEqual(len(self.pushed), 1)
+        self.assertEqual(len(self.telegrams), 1)
 
-        # Immediate repeat suppressed by cooldown
         self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian"), "cooldown")
         self.assertEqual(len(self.spoken), 1)
+
+    def test_per_camera_schedule_dispatches_selected_channel_only(self):
+        self.mgr.update_config({
+            "mode": "schedule",
+            "schedules": [
+                {"camera": "cam_49", "start": "09:00", "end": "11:00", "methods": ["telegram"]},
+                {"camera": "cam_91", "start": "09:00", "end": "11:00", "methods": ["tts"]},
+            ],
+            "cameras": {
+                "cam_49": {"name": "Gate", "enabled": True},
+                "cam_54": {"name": "Garage", "enabled": True},
+                "cam_91": {"name": "Porch", "enabled": True},
+            },
+        })
+        at_10am = datetime.datetime(2026, 12, 10, 10, 0)
+        # cam_49 fires ONLY Telegram
+        self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian", now=at_10am), "alarmed")
+        self.assertEqual(len(self.telegrams), 1)
+        self.assertEqual(len(self.spoken), 0)
+        self.assertEqual(len(self.pushed), 0)
+        # cam_54 has no schedule at 10am -> disarmed
+        self.assertEqual(self.mgr.handle_camera_event("cam_54", "human", "HumanPedestrian", now=at_10am), "disarmed")
+        # cam_91 fires ONLY TTS
+        self.assertEqual(self.mgr.handle_camera_event("cam_91", "human", "IsPeople", now=at_10am), "alarmed")
+        self.assertEqual(len(self.spoken), 1)
+        self.assertEqual(len(self.telegrams), 1)
+
+    def test_legacy_config_migration(self):
+        with open(self.cfg_path, "w", encoding="utf-8") as fh:
+            json.dump({
+                "mode": "schedule",
+                "schedule_start": "23:15",
+                "schedule_end": "05:30",
+                "pushover_enabled": True,
+            }, fh)
+        mgr2 = cctv_alarm.CctvAlarmManager(config_path=self.cfg_path, say_fn=lambda *a, **k: None)
+        st = mgr2.get_status()
+        self.assertEqual(st["schedules"], [{
+            "camera": "all", "start": "23:15", "end": "05:30", "methods": ["tts", "pushover"],
+        }])
+        self.assertEqual(st["manual_methods"], ["tts", "pushover"])
 
     def test_config_persists_across_reload(self):
         self.mgr.update_config({
             "mode": "schedule",
-            "schedule_start": "23:15",
-            "schedule_end": "05:30",
+            "schedules": [
+                {"camera": "cam_91", "start": "08:00", "end": "12:00", "methods": ["telegram"]},
+                {"camera": "cam_91", "start": "22:00", "end": "06:00", "methods": ["tts", "telegram"]},
+            ],
+            "manual_methods": ["tts", "telegram"],
             "tts_voice": "en-US-AndrewMultilingualNeural",
             "cameras": {"cam_91": {"name": "Porch Tapo", "enabled": True}},
         })
-        mgr2 = cctv_alarm.CctvAlarmManager(
-            config_path=self.cfg_path,
-            say_fn=lambda *a, **k: None,
-        )
+        mgr2 = cctv_alarm.CctvAlarmManager(config_path=self.cfg_path, say_fn=lambda *a, **k: None)
         st = mgr2.get_status()
         self.assertEqual(st["mode"], "schedule")
-        self.assertEqual(st["schedule_start"], "23:15")
-        self.assertEqual(st["schedule_end"], "05:30")
+        self.assertEqual(len(st["schedules"]), 2)
+        self.assertEqual(st["schedules"][0]["methods"], ["telegram"])
+        self.assertEqual(st["manual_methods"], ["tts", "telegram"])
         self.assertEqual(st["tts_voice"], "en-US-AndrewMultilingualNeural")
         self.assertEqual(st["cameras"]["cam_91"]["name"], "Porch Tapo")
 
-    def test_manual_speaker_test_uses_override_voice(self):
+    def test_manual_channel_tests(self):
         msg = self.mgr.trigger_test(
             cam_id="cam_91",
+            method="tts",
             voice_override="en-US-EmmaMultilingualNeural",
             template_override="Warning: {event} at {camera}!",
         )
         self.assertEqual(msg, "Warning: Person at Camera 91!")
         self.assertEqual(self.spoken[-1], ("Warning: Person at Camera 91!", True, "en-US-EmmaMultilingualNeural"))
+
+        self.mgr.trigger_test(cam_id="cam_49", method="telegram")
+        self.assertEqual(len(self.telegrams), 1)
+
+        self.mgr.trigger_test(cam_id="cam_49", method="pushover")
+        self.assertEqual(len(self.pushed), 1)
+
+    def test_unconfigured_telegram_test_raises(self):
+        mgr_err = cctv_alarm.CctvAlarmManager(
+            config_path=self.cfg_path,
+            say_fn=lambda *a, **k: None,
+            telegram_fn=lambda t, m: (False, "Missing Telegram keys"),
+        )
+        with self.assertRaises(RuntimeError):
+            mgr_err.trigger_test(cam_id="cam_49", method="telegram")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""CCTV person/motion alarm manager with Arm/Disarm, schedules, and Pi speaker TTS."""
+"""CCTV person/motion alarm manager with per-camera schedules and multi-channel alerts."""
 
 import collections
 import copy
@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 
 VALID_MODES = ("disarmed", "schedule", "armed")
 VALID_FILTERS = ("human", "all")
+VALID_METHODS = ("tts", "pushover", "telegram")
+ALL_CAMERAS = "all"
+MAX_SCHEDULES = 40
 
 DEFAULT_CAMERAS = {
     "cam_49": {"name": "Camera 49", "ip": "10.0.100.49", "type": "icsee", "enabled": True},
@@ -24,16 +27,19 @@ DEFAULT_CAMERAS = {
     "cam_91": {"name": "Camera 91", "ip": "10.0.100.91", "type": "tapo", "enabled": True},
 }
 
+DEFAULT_SCHEDULES = [
+    {"camera": ALL_CAMERAS, "start": "22:00", "end": "06:00", "methods": ["tts"]},
+]
+
 DEFAULT_CONFIG = {
     "mode": "disarmed",
-    "schedule_start": "22:00",
-    "schedule_end": "06:00",
+    "schedules": DEFAULT_SCHEDULES,
+    "manual_methods": ["tts"],
     "cooldown_sec": 30,
     "filter_mode": "human",
     "tts_voice": "",
     "tts_template": "Alert! {event} detected at {camera}.",
     "bypass_mute": True,
-    "pushover_enabled": False,
     "cameras": DEFAULT_CAMERAS,
 }
 
@@ -47,26 +53,132 @@ def _parse_hhmm(value: str, fallback: str) -> datetime.time:
     return datetime.time(22, 0)
 
 
-def is_armed_now(cfg: dict, now: datetime.datetime = None) -> bool:
-    """Return True if the CCTV alarm should trigger at `now`."""
-    mode = (cfg or {}).get("mode", "disarmed")
-    if mode == "armed":
-        return True
-    if mode != "schedule":
-        return False
-    cur = (now or datetime.datetime.now()).time()
-    start_t = _parse_hhmm(cfg.get("schedule_start", "22:00"), "22:00")
-    end_t = _parse_hhmm(cfg.get("schedule_end", "06:00"), "06:00")
+def _valid_hhmm(value, fallback: str) -> str:
+    val = str(value or "").strip()
+    if len(val) == 5:
+        try:
+            datetime.datetime.strptime(val, "%H:%M")
+            return val
+        except ValueError:
+            pass
+    return fallback
+
+
+def _normalize_methods(raw_methods, default=None) -> list:
+    if raw_methods is None:
+        return list(default) if default is not None else []
+    if isinstance(raw_methods, str):
+        raw_methods = [raw_methods]
+    if not isinstance(raw_methods, (list, tuple, set)):
+        return list(default) if default is not None else []
+    picked = {str(m).strip().lower() for m in raw_methods}
+    return [m for m in VALID_METHODS if m in picked]
+
+
+def is_time_in_window(cur: datetime.time, start: str, end: str) -> bool:
+    start_t = _parse_hhmm(start, "22:00")
+    end_t = _parse_hhmm(end, "06:00")
     if start_t == end_t:
         return True
     return (start_t <= cur < end_t) if start_t < end_t else (cur >= start_t or cur < end_t)
 
 
+def _effective_schedules(cfg: dict) -> list:
+    if isinstance(cfg.get("schedules"), list):
+        return cfg["schedules"]
+    if "schedule_start" in cfg or "schedule_end" in cfg:
+        methods = ["tts"] + (["pushover"] if cfg.get("pushover_enabled") else [])
+        return [{
+            "camera": ALL_CAMERAS,
+            "start": _valid_hhmm(cfg.get("schedule_start"), "22:00"),
+            "end": _valid_hhmm(cfg.get("schedule_end"), "06:00"),
+            "methods": methods,
+        }]
+    return []
+
+
+def get_active_methods(cfg: dict, cam_id: str, now: datetime.datetime = None) -> list:
+    """Return ordered alarm methods currently active for `cam_id` at `now`."""
+    if not isinstance(cfg, dict):
+        return []
+    mode = cfg.get("mode", "disarmed")
+    if mode == "disarmed":
+        return []
+    if mode == "armed":
+        if "manual_methods" in cfg:
+            return _normalize_methods(cfg.get("manual_methods"))
+        return ["tts"] + (["pushover"] if cfg.get("pushover_enabled") else [])
+    if mode != "schedule":
+        return []
+    cur = (now or datetime.datetime.now()).time()
+    matched = set()
+    for row in _effective_schedules(cfg):
+        if not isinstance(row, dict):
+            continue
+        target = row.get("camera", ALL_CAMERAS)
+        if target not in (ALL_CAMERAS, cam_id):
+            continue
+        if is_time_in_window(cur, row.get("start", "22:00"), row.get("end", "06:00")):
+            matched.update(_normalize_methods(row.get("methods")))
+    return [m for m in VALID_METHODS if m in matched]
+
+
+def is_armed_now(cfg: dict, now: datetime.datetime = None, cam_id: str = None) -> bool:
+    """Return True if `cam_id` (or any enabled camera when None) is armed at `now`."""
+    if not isinstance(cfg, dict):
+        return False
+    if cam_id is not None:
+        return bool(get_active_methods(cfg, cam_id, now=now))
+    mode = cfg.get("mode", "disarmed")
+    if mode == "disarmed":
+        return False
+    cams = cfg.get("cameras")
+    if isinstance(cams, dict) and cams:
+        enabled_ids = [cid for cid, c in cams.items() if isinstance(c, dict) and c.get("enabled", True)]
+        return any(get_active_methods(cfg, cid, now=now) for cid in enabled_ids)
+    if mode == "armed":
+        return bool(get_active_methods(cfg, ALL_CAMERAS, now=now))
+    cur = (now or datetime.datetime.now()).time()
+    return any(
+        bool(_normalize_methods(row.get("methods")))
+        and is_time_in_window(cur, row.get("start", "22:00"), row.get("end", "06:00"))
+        for row in _effective_schedules(cfg)
+        if isinstance(row, dict)
+    )
+
+
 def format_announcement(template: str, cam_name: str, kind: str) -> str:
-    """Render the TTS announcement text safely."""
+    """Render the alert announcement text safely."""
     event_word = "Person" if kind == "human" else "Motion"
     tpl = (template or DEFAULT_CONFIG["tts_template"]).strip() or DEFAULT_CONFIG["tts_template"]
     return tpl.replace("{camera}", cam_name).replace("{event}", event_word)
+
+
+def _normalize_schedules(raw: dict) -> list:
+    if isinstance(raw.get("schedules"), list):
+        rows = []
+        valid_cams = {ALL_CAMERAS, *DEFAULT_CAMERAS.keys()}
+        for item in raw["schedules"][:MAX_SCHEDULES]:
+            if not isinstance(item, dict):
+                continue
+            cam = str(item.get("camera") or ALL_CAMERAS).strip()
+            if cam not in valid_cams:
+                continue
+            rows.append({
+                "camera": cam,
+                "start": _valid_hhmm(item.get("start"), "22:00"),
+                "end": _valid_hhmm(item.get("end"), "06:00"),
+                "methods": _normalize_methods(item.get("methods")),
+            })
+        return rows
+    # Legacy single-window config migration
+    legacy_methods = ["tts"] + (["pushover"] if raw.get("pushover_enabled") else [])
+    return [{
+        "camera": ALL_CAMERAS,
+        "start": _valid_hhmm(raw.get("schedule_start"), "22:00"),
+        "end": _valid_hhmm(raw.get("schedule_end"), "06:00"),
+        "methods": legacy_methods,
+    }]
 
 
 def _normalize_config(raw: dict) -> dict:
@@ -75,14 +187,11 @@ def _normalize_config(raw: dict) -> dict:
         return cfg
     if raw.get("mode") in VALID_MODES:
         cfg["mode"] = raw["mode"]
-    for key in ("schedule_start", "schedule_end"):
-        val = str(raw.get(key) or "").strip()
-        if len(val) == 5:
-            try:
-                datetime.datetime.strptime(val, "%H:%M")
-                cfg[key] = val
-            except ValueError:
-                pass
+    cfg["schedules"] = _normalize_schedules(raw)
+    if "manual_methods" in raw:
+        cfg["manual_methods"] = _normalize_methods(raw.get("manual_methods"))
+    else:
+        cfg["manual_methods"] = ["tts"] + (["pushover"] if raw.get("pushover_enabled") else [])
     try:
         cfg["cooldown_sec"] = max(5, min(600, int(raw.get("cooldown_sec", cfg["cooldown_sec"]))))
     except (TypeError, ValueError):
@@ -95,7 +204,6 @@ def _normalize_config(raw: dict) -> dict:
     if tpl:
         cfg["tts_template"] = tpl[:180]
     cfg["bypass_mute"] = bool(raw.get("bypass_mute", True))
-    cfg["pushover_enabled"] = bool(raw.get("pushover_enabled", False))
 
     raw_cams = raw.get("cameras") if isinstance(raw.get("cameras"), dict) else {}
     for cid, base in cfg["cameras"].items():
@@ -107,11 +215,14 @@ def _normalize_config(raw: dict) -> dict:
 
 
 class CctvAlarmManager:
-    """Coordinates per-camera alarm listener threads and Pi speaker announcements."""
+    """Coordinates per-camera alarm listener threads and multi-channel alerts."""
 
-    def __init__(self, config_path: str, say_fn, pushover_fn=None):
+    def __init__(self, config_path: str, say_fn, pushover_fn=None, telegram_fn=None, channels_status_fn=None):
         self.config_path = config_path
-        self._say_fn, self._pushover_fn = say_fn, pushover_fn
+        self._say_fn = say_fn
+        self._pushover_fn = pushover_fn
+        self._telegram_fn = telegram_fn
+        self._channels_status_fn = channels_status_fn
         self._lock = threading.RLock()
         self._config = self._load_config()
         self._cam_status, self._last_fire_ts, self._workers = {}, {}, {}
@@ -206,7 +317,8 @@ class CctvAlarmManager:
                 return "disabled"
             cam_name = cam["name"]
             self._cam_status.setdefault(cam_id, {}).update({"last_event_ts": ts, "last_event_kind": kind})
-            if not is_armed_now(cfg, now=now):
+            methods = get_active_methods(cfg, cam_id, now=now)
+            if not methods:
                 action = "disarmed"
             elif cfg["filter_mode"] == "human" and kind != "human":
                 action = "filtered"
@@ -217,24 +329,31 @@ class CctvAlarmManager:
                 action = "alarmed"
             self._recent_events.appendleft({
                 "ts": ts, "time_str": (now or datetime.datetime.now()).strftime("%H:%M:%S"),
-                "cam_id": cam_id, "cam_name": cam_name, "kind": kind, "raw_event": raw_event, "action": action,
+                "cam_id": cam_id, "cam_name": cam_name, "kind": kind, "raw_event": raw_event,
+                "action": action, "methods": methods if action == "alarmed" else [],
             })
         if action == "alarmed":
-            self._fire_alarm(cfg, cam_name, kind)
+            self._fire_alarm(cfg, cam_name, kind, methods)
         return action
 
-    def _fire_alarm(self, cfg: dict, cam_name: str, kind: str):
+    def _fire_alarm(self, cfg: dict, cam_name: str, kind: str, methods: list):
         text = format_announcement(cfg["tts_template"], cam_name, kind)
-        logger.warning("[CCTV-ALARM] Triggered (%s / %s): %s", cam_name, kind, text)
-        try:
-            self._say_fn(text, use_tts_volume=bool(cfg.get("bypass_mute", True)), voice=cfg.get("tts_voice") or None)
-        except Exception as exc:
-            logger.error("[CCTV-ALARM] TTS trigger failed: %s", exc)
-        if cfg.get("pushover_enabled") and self._pushover_fn:
+        logger.warning("[CCTV-ALARM] Triggered (%s / %s -> %s): %s", cam_name, kind, ",".join(methods), text)
+        if "tts" in methods:
+            try:
+                self._say_fn(text, use_tts_volume=bool(cfg.get("bypass_mute", True)), voice=cfg.get("tts_voice") or None)
+            except Exception as exc:
+                logger.error("[CCTV-ALARM] TTS trigger failed: %s", exc)
+        if "pushover" in methods and self._pushover_fn:
             try:
                 self._pushover_fn("CCTV Alert", text, priority=1)
             except Exception as exc:
                 logger.error("[CCTV-ALARM] Pushover trigger failed: %s", exc)
+        if "telegram" in methods and self._telegram_fn:
+            try:
+                self._telegram_fn("CCTV Alert", text)
+            except Exception as exc:
+                logger.error("[CCTV-ALARM] Telegram trigger failed: %s", exc)
 
     def set_mode(self, mode: str) -> dict:
         if mode not in VALID_MODES:
@@ -247,8 +366,8 @@ class CctvAlarmManager:
     def update_config(self, patch: dict) -> dict:
         with self._lock:
             merged = copy.deepcopy(self._config)
-            for k in ("mode", "schedule_start", "schedule_end", "cooldown_sec",
-                      "filter_mode", "tts_voice", "tts_template", "bypass_mute", "pushover_enabled"):
+            for k in ("mode", "schedules", "manual_methods", "cooldown_sec",
+                      "filter_mode", "tts_voice", "tts_template", "bypass_mute"):
                 if k in patch:
                     merged[k] = patch[k]
             if isinstance(patch.get("cameras"), dict):
@@ -260,7 +379,11 @@ class CctvAlarmManager:
             self._sync_workers_locked()
         return self.get_status()
 
-    def trigger_test(self, cam_id: str = None, voice_override: str = None, template_override: str = None) -> str:
+    def trigger_test(self, cam_id: str = None, method: str = "tts",
+                     voice_override: str = None, template_override: str = None) -> str:
+        method = str(method or "tts").strip().lower()
+        if method not in VALID_METHODS:
+            raise ValueError("Invalid alarm method")
         with self._lock:
             cfg = copy.deepcopy(self._config)
         cid = cam_id if cam_id in cfg["cameras"] else "cam_49"
@@ -271,26 +394,58 @@ class CctvAlarmManager:
         if template_override:
             cfg["tts_template"] = str(template_override).strip()[:180]
         text = format_announcement(cfg["tts_template"], cam_name, "human")
-        self._say_fn(text, use_tts_volume=True, voice=cfg["tts_voice"] or None)
+
+        if method == "tts":
+            self._say_fn(text, use_tts_volume=True, voice=cfg["tts_voice"] or None)
+        elif method == "pushover":
+            if not self._pushover_fn:
+                raise RuntimeError("Pushover is not configured")
+            res = self._pushover_fn("CCTV Alert (Test)", text, priority=1)
+            if isinstance(res, tuple) and not res[0]:
+                raise RuntimeError(res[1] or "Pushover delivery failed")
+        elif method == "telegram":
+            if not self._telegram_fn:
+                raise RuntimeError("Telegram is not configured")
+            res = self._telegram_fn("CCTV Alert (Test)", text)
+            if isinstance(res, tuple) and not res[0]:
+                raise RuntimeError(res[1] or "Telegram delivery failed")
+
         with self._lock:
             self._recent_events.appendleft({
                 "ts": time.time(), "time_str": datetime.datetime.now().strftime("%H:%M:%S"),
-                "cam_id": cid, "cam_name": cam_name, "kind": "human", "raw_event": "ManualTest", "action": "test",
+                "cam_id": cid, "cam_name": cam_name, "kind": "human", "raw_event": f"ManualTest:{method}",
+                "action": "test", "methods": [method],
             })
         return text
 
     def get_status(self) -> dict:
+        now = datetime.datetime.now()
         with self._lock:
             cfg = copy.deepcopy(self._config)
-            cams = {
-                cid: {**cam, "id": cid, **self._cam_status.get(cid, {"state": "connecting", "message": ""})}
-                for cid, cam in cfg["cameras"].items()
-            }
+            cams = {}
+            armed_cameras = []
+            for cid, cam in cfg["cameras"].items():
+                active = get_active_methods(cfg, cid, now=now) if cam.get("enabled") else []
+                if active:
+                    armed_cameras.append(cid)
+                cams[cid] = {
+                    **cam, "id": cid,
+                    **self._cam_status.get(cid, {"state": "connecting", "message": ""}),
+                    "active_methods": active,
+                    "armed_now": bool(active),
+                }
+            channels = (
+                self._channels_status_fn()
+                if self._channels_status_fn
+                else {"tts": True, "pushover": bool(self._pushover_fn), "telegram": bool(self._telegram_fn)}
+            )
             return {
                 **cfg,
-                "armed_now": is_armed_now(cfg),
+                "armed_now": bool(armed_cameras),
+                "armed_cameras": armed_cameras,
                 "cameras": cams,
+                "channels": channels,
                 "voices": tts_engine.TTS_VOICES,
                 "recent_events": list(self._recent_events),
-                "server_time": datetime.datetime.now().strftime("%H:%M:%S"),
+                "server_time": now.strftime("%H:%M:%S"),
             }
