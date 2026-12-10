@@ -97,35 +97,58 @@
     if (t.hls) { try { t.hls.destroy(); } catch (e) {} t.hls = null; }
     t.video._hls = null;
     try {
-      if (t.video.getAttribute('src') || t.video.srcObject) {
+      const hasSource = !!t.video.getAttribute('src') || !!t.video.srcObject || !!t.video.querySelector('source');
+      if (hasSource) {
         t.video.pause();
         t.video.srcObject = null;
         t.video.removeAttribute('src');
+        t.video.querySelectorAll('source').forEach((s) => s.remove());
         t.video.load();
       }
     } catch (e) {}
   }
 
-  function start(t) {
+  function start(t, adoptPrebound) {
     if (!t.video.isConnected) { teardown(t); tiles.delete(t); return; }
+    const v = t.video;
+    if (adoptPrebound && v.dataset && v.dataset.nativePrebound === '1') {
+      delete v.dataset.nativePrebound;
+      t.failed = false;
+      t.paused = false;
+      t.mediaRecovered = false;
+      t.lastTime = -1;
+      t.mode = 'native-hls';
+      prepVideo(v);
+      progress(t, 'CONNECTING', 10);
+      // Let iOS Safari's native HTML <source> autoplay start without a premature play() call;
+      // loadedmetadata/canplay listeners will kick play() if needed.
+      armGestureUnlock();
+      if (v.readyState >= 1 && v.paused) {
+        const p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
+        }
+      }
+      return;
+    }
+
     teardown(t);
     t.failed = false;
     t.paused = false;
     t.mediaRecovered = false;
     t.lastTime = -1;
     const gen = t.gen;
-    const v = t.video;
     prepVideo(v);
     progress(t, 'CONNECTING', 10);
 
-    // 1. iPhone Safari (!window.MediaSource): attach synchronously to keep tap gesture.
+    // 1. iPhone Safari (!window.MediaSource): attach native <source> + load() and play on metadata.
     if (!window.MediaSource && useNative(v)) {
       t.mode = 'native-hls';
-      v.src = t.url;
-      const p = v.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
-      }
+      const srcEl = document.createElement('source');
+      srcEl.src = t.url;
+      srcEl.type = 'application/vnd.apple.mpegurl';
+      v.appendChild(srcEl);
+      v.load();
       return;
     }
 
@@ -196,10 +219,22 @@
     const v = t.video;
     v.addEventListener('loadedmetadata', () => {
       progress(t, 'BUFFERING', 50);
-      if (v.paused && !t.paused) v.play().catch(() => {});
+      if (v.paused && !t.paused) {
+        const p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
+        }
+      }
     });
     v.addEventListener('progress', () => { if (!t.live) progress(t, 'BUFFERING', 80); });
-    v.addEventListener('canplay', () => { if (v.paused && !t.paused) v.play().catch(() => {}); });
+    v.addEventListener('canplay', () => {
+      if (v.paused && !t.paused) {
+        const p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => { if (err && err.name === 'NotAllowedError') armGestureUnlock(); });
+        }
+      }
+    });
     v.addEventListener('timeupdate', () => {
       if (v.readyState < 2 || v.paused || v.currentTime === t.lastTime) return;
       t.lastTime = v.currentTime;
@@ -207,7 +242,7 @@
       if (!t.live) { t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t); }
     });
     v.addEventListener('error', () => {
-      if (t.mode === 'native-hls' && v.getAttribute('src')) retry(t, 'video error');
+      if (t.mode === 'native-hls' && (v.getAttribute('src') || v.querySelector('source'))) retry(t, 'video error');
     });
     t.ui.querySelector('.cctv-retry-btn').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -240,7 +275,7 @@
     video._cctv = t;
     tiles.add(t);
     bindVideo(t);
-    start(t);
+    start(t, true);
     if (!watchdog) watchdog = setInterval(tick, 2000);
   };
 
