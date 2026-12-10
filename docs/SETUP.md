@@ -40,6 +40,6 @@
 - Pi-hole (on the Pi, v6) `misc.dnsmasq_lines`, one `local=` + `address=` pair per name:
   `local=/opi.rmdonesa.com/` + `address=/opi.rmdonesa.com/10.0.100.5`, same for `nas.rmdonesa.com`
 - Why not a Pi-hole "Local DNS Record": it only overrides the A record. Cloudflare's AAAA and HTTPS (ECH) records still pass through, so Chrome/Safari try Cloudflare-only ECH against the NAS and fail. `local=` stops forwarding, so AAAA/HTTPS come back empty.
-- `player.rmdonesa.com` is still a plain Local DNS Record (`dns.hosts`) pointing at the NAS, but NPM has no HTTPS host/cert for it, so `https://player…` fails at home (works via Cloudflare). Fix: remove the local record or add an NPM host.
+- `player.rmdonesa.com` has no local record (removed 2026-12-10): NPM has no HTTPS host/cert for it, so it goes through Cloudflare even at home. To make it local, add an NPM proxy host + cert first, then a `local=`/`address=` pair.
 - Away from home: Tailscale clients use Pi-hole and reach `10.0.100.0/24` via the Pi's subnet route; everyone else uses Cloudflare as before.
 - Rollback: `ssh opi 'pihole-FTL --config misc.dnsmasq_lines "[]" && pihole restartdns'` (backups: `/etc/pihole/pihole.toml.bak-20261210-*`).
