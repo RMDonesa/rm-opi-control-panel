@@ -37,9 +37,9 @@
 
 ## LAN DNS for opi.rmdonesa.com (Pi-hole, 2026-12-10)
 - Home devices reach the dashboard directly via NAS Nginx Proxy Manager (`10.0.100.5`, proxy host 8, Let's Encrypt cert `npm-6`) instead of hairpinning through Cloudflare (~0.45 s → ~0.03 s per CCTV request).
-- Pi-hole (on the Pi, v6) `misc.dnsmasq_lines`:
-  `local=/opi.rmdonesa.com/` + `address=/opi.rmdonesa.com/10.0.100.5`
+- Pi-hole (on the Pi, v6) `misc.dnsmasq_lines`, one `local=` + `address=` pair per name:
+  `local=/opi.rmdonesa.com/` + `address=/opi.rmdonesa.com/10.0.100.5`, same for `nas.rmdonesa.com`
 - Why not a Pi-hole "Local DNS Record": it only overrides the A record. Cloudflare's AAAA and HTTPS (ECH) records still pass through, so Chrome/Safari try Cloudflare-only ECH against the NAS and fail. `local=` stops forwarding, so AAAA/HTTPS come back empty.
-- `nas.rmdonesa.com` and `player.rmdonesa.com` are still plain Local DNS Records (same hidden AAAA/ECH leak).
+- `player.rmdonesa.com` is still a plain Local DNS Record (`dns.hosts`) pointing at the NAS, but NPM has no HTTPS host/cert for it, so `https://player…` fails at home (works via Cloudflare). Fix: remove the local record or add an NPM host.
 - Away from home: Tailscale clients use Pi-hole and reach `10.0.100.0/24` via the Pi's subnet route; everyone else uses Cloudflare as before.
-- Rollback: `ssh opi 'pihole-FTL --config misc.dnsmasq_lines "[]" && pihole restartdns'` (backup: `/etc/pihole/pihole.toml.bak-20261210-2251-before-opi-lan`).
+- Rollback: `ssh opi 'pihole-FTL --config misc.dnsmasq_lines "[]" && pihole restartdns'` (backups: `/etc/pihole/pihole.toml.bak-20261210-*`).
