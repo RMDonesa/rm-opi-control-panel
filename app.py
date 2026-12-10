@@ -4266,10 +4266,18 @@ def fetch_cctv_snapshot(cam_id):
     logger.warning("[CCTV-SNAP] Snapshot failed for %s (%s)", cam_id, ", ".join(reasons))
     return None
 
+_MIGRATED_TELEGRAM_CHAT_IDS = {}
+
+def _tg_extract_migrated_id(data):
+    params = data.get("parameters") if isinstance(data, dict) else None
+    new_id = params.get("migrate_to_chat_id") if isinstance(params, dict) else None
+    return str(new_id).strip() if new_id is not None else ""
+
 def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None):
     token, cid = get_cctv_telegram_config()
     token = (bot_token or token or "").strip()
-    cid = (chat_id or cid or "").strip()
+    orig_cid = (chat_id or cid or "").strip()
+    cid = _MIGRATED_TELEGRAM_CHAT_IDS.get(orig_cid, orig_cid)
     if not _is_env_configured(token) or not _is_env_configured(cid):
         return False, "Set TELEGRAM_BOT_TOKEN and CCTV_TELEGRAM_CHAT_ID (or TELEGRAM_CHAT_ID) in .env"
 
@@ -4281,46 +4289,61 @@ def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam
 
     photo_bytes = fetch_cctv_snapshot(cam_id) if cam_id else None
     if photo_bytes:
+        for _ in range(2):
+            try:
+                resp = requests.post(
+                    f"https://api.telegram.org/bot{token}/sendPhoto",
+                    data={
+                        "chat_id": cid,
+                        "caption": body[:1024],
+                        "disable_notification": False,
+                        "reply_markup": json.dumps(reply_markup),
+                    },
+                    files={"photo": (f"{cam_id}.jpg", photo_bytes, "image/jpeg")},
+                    timeout=12,
+                )
+                data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+                if resp.ok and data.get("ok"):
+                    return True, "Sent with snapshot"
+                migrated = _tg_extract_migrated_id(data)
+                if migrated and migrated != cid:
+                    logger.warning("[TELEGRAM] Group upgraded to supergroup; auto-switching chat_id to %s", migrated)
+                    _MIGRATED_TELEGRAM_CHAT_IDS[orig_cid] = migrated
+                    cid = migrated
+                    continue
+                desc = data.get("description") or f"HTTP {resp.status_code}"
+                logger.warning("[TELEGRAM] sendPhoto failed (%s), falling back to text", desc)
+            except Exception as e:
+                logger.warning("[TELEGRAM] sendPhoto failed (%s), falling back to text", type(e).__name__)
+            break
+
+    for _ in range(2):
         try:
             resp = requests.post(
-                f"https://api.telegram.org/bot{token}/sendPhoto",
-                data={
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={
                     "chat_id": cid,
-                    "caption": body[:1024],
+                    "text": body,
                     "disable_notification": False,
-                    "reply_markup": json.dumps(reply_markup),
+                    "reply_markup": reply_markup,
                 },
-                files={"photo": (f"{cam_id}.jpg", photo_bytes, "image/jpeg")},
-                timeout=12,
+                timeout=6,
             )
             data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
             if resp.ok and data.get("ok"):
-                return True, "Sent with snapshot"
+                return True, "Sent"
+            migrated = _tg_extract_migrated_id(data)
+            if migrated and migrated != cid:
+                logger.warning("[TELEGRAM] Group upgraded to supergroup; auto-switching chat_id to %s", migrated)
+                _MIGRATED_TELEGRAM_CHAT_IDS[orig_cid] = migrated
+                cid = migrated
+                continue
             desc = data.get("description") or f"HTTP {resp.status_code}"
-            logger.warning("[TELEGRAM] sendPhoto failed (%s), falling back to text", desc)
+            logger.error("[TELEGRAM] Failed to dispatch alert: %s", desc)
+            return False, f"Telegram API error: {desc}"
         except Exception as e:
-            logger.warning("[TELEGRAM] sendPhoto failed (%s), falling back to text", type(e).__name__)
-
-    try:
-        resp = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={
-                "chat_id": cid,
-                "text": body,
-                "disable_notification": False,
-                "reply_markup": reply_markup,
-            },
-            timeout=6,
-        )
-        data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
-        if resp.ok and data.get("ok"):
-            return True, "Sent"
-        desc = data.get("description") or f"HTTP {resp.status_code}"
-        logger.error("[TELEGRAM] Failed to dispatch alert: %s", desc)
-        return False, f"Telegram API error: {desc}"
-    except Exception as e:
-        logger.error("[TELEGRAM] Failed to dispatch alert: %s", type(e).__name__)
-        return False, f"Telegram request failed: {type(e).__name__}"
+            logger.error("[TELEGRAM] Failed to dispatch alert: %s", type(e).__name__)
+            return False, f"Telegram request failed: {type(e).__name__}"
 
 # --- VOICE ALERTS LOGIC ---
 ALERTS_FILE = os.path.join(BASE_DIR, 'config/alert_settings.json')
