@@ -2862,6 +2862,9 @@ def api_cctv_alarm_test():
         return jsonify({'status': 'success', 'method': method, 'message': text})
     except (ValueError, RuntimeError) as exc:
         return jsonify({'status': 'error', 'message': str(exc)}), 400
+    except Exception as exc:
+        logger.exception("[CCTV-ALARM] Test trigger error")
+        return jsonify({'status': 'error', 'message': f'{type(exc).__name__}: {exc}'}), 500
 
 @app.route('/api/speak', methods=['POST'])
 def manual_speak():
@@ -4188,7 +4191,7 @@ def fetch_cctv_snapshot(cam_id):
     """Fetch a JPEG snapshot for `cam_id` from NAS go2rtc, with MediaMTX HLS fallback."""
     if not cam_id:
         return None
-    streams_url = getattr(cctv_clients, "GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
+    streams_url = os.environ.get("GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
     base_url = streams_url.rsplit("/api/", 1)[0] if "/api/" in streams_url else "http://10.0.100.5:1984"
     for src in (f"{cam_id}_high", f"{cam_id}_low", cam_id):
         try:
