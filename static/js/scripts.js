@@ -252,7 +252,7 @@ async function logout() {
     function ensureHlsJs() {
         return window.Hls
             ? Promise.resolve()
-            : loadScriptOnce('/static/js/hls.min.js').catch(() => loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'));
+            : loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js').catch(() => loadScriptOnce('/static/js/hls.min.js'));
     }
     window.ensureHlsJs = ensureHlsJs;
 
