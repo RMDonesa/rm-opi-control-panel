@@ -2809,6 +2809,7 @@ def get_cctv_alarm_manager():
             pushover_fn=send_cctv_pushover,
             telegram_fn=send_telegram_notification,
             channels_status_fn=get_cctv_channel_status,
+            async_dispatch=True,
         )
     return _cctv_alarm_mgr
 
@@ -4181,19 +4182,83 @@ def get_cctv_channel_status():
         "telegram": _is_env_configured(tg_token) and _is_env_configured(tg_chat),
     }
 
-def send_telegram_notification(title, message, bot_token=None, chat_id=None):
+CCTV_LIVE_URL = "https://opi.rmdonesa.com/#cctv-tab"
+
+def fetch_cctv_snapshot(cam_id):
+    """Fetch a JPEG snapshot for `cam_id` from NAS go2rtc, with MediaMTX HLS fallback."""
+    if not cam_id:
+        return None
+    streams_url = getattr(cctv_clients, "GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
+    base_url = streams_url.rsplit("/api/", 1)[0] if "/api/" in streams_url else "http://10.0.100.5:1984"
+    for src in (f"{cam_id}_high", f"{cam_id}_low", cam_id):
+        try:
+            resp = requests.get(f"{base_url}/api/frame.jpeg", params={"src": src}, timeout=4)
+            if resp.ok and resp.content.startswith(b"\xff\xd8") and len(resp.content) > 1000:
+                return resp.content
+        except Exception as exc:
+            logger.debug("[CCTV-SNAP] go2rtc %s failed: %s", src, type(exc).__name__)
+    # Fallback: grab 1 frame from MediaMTX HLS stream via OpenCV
+    for src in (f"{cam_id}_low", f"{cam_id}_high"):
+        cap = None
+        try:
+            cap = cv2.VideoCapture(f"http://10.0.100.5:8888/{src}/index.m3u8", cv2.CAP_FFMPEG)
+            ok, frame = cap.read()
+            if ok and frame is not None:
+                enc_ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+                if enc_ok:
+                    return buf.tobytes()
+        except Exception as exc:
+            logger.debug("[CCTV-SNAP] HLS %s failed: %s", src, type(exc).__name__)
+        finally:
+            if cap is not None:
+                try:
+                    cap.release()
+                except Exception:
+                    pass
+    return None
+
+def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None):
     token, cid = get_cctv_telegram_config()
     token = (bot_token or token or "").strip()
     cid = (chat_id or cid or "").strip()
     if not _is_env_configured(token) or not _is_env_configured(cid):
         return False, "Set TELEGRAM_BOT_TOKEN and CCTV_TELEGRAM_CHAT_ID (or TELEGRAM_CHAT_ID) in .env"
+
+    body = f"\U0001f6a8 {title}\n{message}\n\n{CCTV_LIVE_URL}"
+    reply_markup = {
+        "inline_keyboard": [[{"text": "\U0001f4f9 Open Live CCTV", "url": CCTV_LIVE_URL}]]
+    }
+
+    photo_bytes = fetch_cctv_snapshot(cam_id) if cam_id else None
+    if photo_bytes:
+        try:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{token}/sendPhoto",
+                data={
+                    "chat_id": cid,
+                    "caption": body[:1024],
+                    "disable_notification": False,
+                    "reply_markup": json.dumps(reply_markup),
+                },
+                files={"photo": (f"{cam_id}.jpg", photo_bytes, "image/jpeg")},
+                timeout=12,
+            )
+            data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+            if resp.ok and data.get("ok"):
+                return True, "Sent with snapshot"
+            desc = data.get("description") or f"HTTP {resp.status_code}"
+            logger.warning("[TELEGRAM] sendPhoto failed (%s), falling back to text", desc)
+        except Exception as e:
+            logger.warning("[TELEGRAM] sendPhoto failed (%s), falling back to text", type(e).__name__)
+
     try:
         resp = requests.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
             json={
                 "chat_id": cid,
-                "text": f"\U0001f6a8 {title}\n{message}",
+                "text": body,
                 "disable_notification": False,
+                "reply_markup": reply_markup,
             },
             timeout=6,
         )
