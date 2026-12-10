@@ -117,7 +117,7 @@
 .station[data-station="grid"] .station__dot { border-color: var(--ink-3); }
 .station[data-station="grid"][data-active="true"] .station__dot { background: var(--ink-2); border-color: var(--ink-2); }
 .station__name { font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: .02em; }
-.station__val { font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.station__val { white-space: nowrap; font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .station__val small { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-left: 2px; }
 .station__sub { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .station__est { display: grid; gap: 1px; margin-top: 4px; font-size: 12px; color: var(--line-power); font-weight: 700; }
@@ -139,6 +139,13 @@
 }
 .isp__state { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ink-3); }
 .isp__state.is-up { color: var(--ok); }
+/* Phones: three pills don't fit "name + state" on one line (S2S was clipped at 375px).
+   Stack the state under the name instead of shrinking type. */
+@media (max-width: 420px) {
+  .isps { gap: 6px; }
+  .isps li { flex-wrap: wrap; align-content: center; gap: 0 6px; padding: 6px 10px; min-width: 0; }
+  .isps li .isp__state { flex-basis: 100%; margin-left: 16px; font-size: 11px; line-height: 1.2; }
+}
 .net-details { margin: 2px 0 10px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .net-details > summary {
   display: flex; align-items: center; gap: 6px;
@@ -195,12 +202,17 @@
   flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; text-transform: uppercase;
   font: 800 20px/1 var(--font-sans); letter-spacing: .18em; font-variant-numeric: tabular-nums;
 }
-.qc__row input::placeholder { opacity: .42; font-weight: 500; letter-spacing: .12em; }
+.qc__row input::placeholder { color: var(--ink-3); opacity: 1; font-weight: 500; letter-spacing: .12em; }
 #btn-user-instructions {
   border-radius: var(--r-sm) !important; text-transform: none !important;
   letter-spacing: 0 !important; font-size: 14px !important; font-weight: 600 !important;
   min-height: 44px; margin-top: 12px; width: 100%;
+  /* Was hard-coded white border + white text (invisible in light theme) */
+  background: var(--ground) !important; border: 1px solid var(--rule-strong) !important;
+  color: var(--ink) !important; box-shadow: none !important;
 }
+#btn-user-instructions:hover { background: var(--panel-2) !important; }
+#btn-user-instructions:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
 .qc__status { margin-top: 8px; text-align: left !important; }
 
 /* ---------- Solar tab ---------- */
@@ -234,6 +246,8 @@
 }
 #btn-restart-flask:hover, #btn-restart-opi:hover, #btn-logout:hover { background: var(--panel-2); color: var(--ink); }
 #btn-restart-opi { color: #ff9a8a; }
+/* Keep the admin buttons off the screen edge on phones (same inset as the cards) */
+div:has(> #btn-restart-flask) { padding-inline: 16px; }
 
 /* ---------- Spotify play box ---------- */
 .sp__row { display: flex; gap: 8px; }

@@ -18,12 +18,12 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.7" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
-  <link rel="stylesheet" href="/static/css/home.css?v=11" />
-  <link rel="stylesheet" href="/static/css/nav.css?v=1" />
+  <link rel="stylesheet" href="/static/css/home.css?v=12" />
+  <link rel="stylesheet" href="/static/css/nav.css?v=2" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
   <script src="/static/js/cctv_alarm.js?v=7" defer></script>
@@ -2244,100 +2244,14 @@
 
 
 <!-- Translucent Floating Edge Navigation Buttons -->
-<button id="nav-arrow-left" onclick="if(window.navigateTabs) window.navigateTabs('prev')" aria-label="Previous Tab" class="edge-nav-btn edge-nav-left idle-breathe">
+<button id="nav-arrow-left" onclick="if(window.navigateTabs) window.navigateTabs('prev')" aria-label="Previous Tab" class="edge-nav-btn edge-nav-left">
     <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
 </button>
 
-<button id="nav-arrow-right" onclick="if(window.navigateTabs) window.navigateTabs('next')" aria-label="Next Tab" class="edge-nav-btn edge-nav-right idle-breathe">
+<button id="nav-arrow-right" onclick="if(window.navigateTabs) window.navigateTabs('next')" aria-label="Next Tab" class="edge-nav-btn edge-nav-right">
     <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
 </button>
 
-<style>
-/* Sleek Edge Navigation Rectangle Bars */
-.edge-nav-btn {
-    position: fixed !important;
-    top: 50% !important;
-    transform: translateY(-50%) !important;
-    z-index: 99999 !important;
-    width: 22px !important;
-    height: 76px !important;
-    padding: 0 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    background: rgba(17, 24, 39, 0.35) !important;
-    backdrop-filter: blur(8px) !important;
-    -webkit-backdrop-filter: blur(8px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    color: rgba(229, 231, 235, 0.75) !important;
-    cursor: pointer !important;
-    pointer-events: auto !important;
-    touch-action: manipulation !important;
-    user-select: none !important;
-    outline: none !important;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
-    transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.2s ease !important;
-}
-
-.edge-nav-left {
-    left: 0 !important;
-    border-left: none !important;
-    border-radius: 0 10px 10px 0 !important;
-}
-
-.edge-nav-right {
-    right: 0 !important;
-    border-right: none !important;
-    border-radius: 10px 0 0 10px !important;
-}
-
-.edge-nav-btn svg {
-    width: 16px !important;
-    height: 16px !important;
-}
-
-/* Subtle Idle Breathing Effect */
-@keyframes edgeBreathe {
-    0%, 100% {
-        opacity: 0.35;
-    }
-    50% {
-        opacity: 0.75;
-    }
-}
-
-.idle-breathe {
-    animation: edgeBreathe 4s ease-in-out infinite !important;
-}
-
-.edge-nav-btn:hover, .edge-nav-btn:active {
-    animation: none !important;
-    opacity: 0.95 !important;
-    background: rgba(31, 41, 55, 0.75) !important;
-    border-color: rgba(255, 255, 255, 0.35) !important;
-    color: #ffffff !important;
-}
-
-/* Directional tab sliding transitions */
-.tab.slide-in-right {
-    animation: tabSlideRight 0.22s cubic-bezier(0.2, 0, 0.2, 1) forwards;
-}
-.tab.slide-in-left {
-    animation: tabSlideLeft 0.22s cubic-bezier(0.2, 0, 0.2, 1) forwards;
-}
-@keyframes tabSlideRight {
-    from { opacity: 0; transform: translateX(28px); }
-    to { opacity: 1; transform: translateX(0); }
-}
-@keyframes tabSlideLeft {
-    from { opacity: 0; transform: translateX(-28px); }
-    to { opacity: 1; transform: translateX(0); }
-}
-
-body, .tab {
-    touch-action: pan-y pinch-zoom;
-}
-</style>
 
 
 <script>

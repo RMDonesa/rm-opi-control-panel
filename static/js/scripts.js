@@ -268,7 +268,7 @@ async function logout() {
                     const r = data.data;
                     const cpuStr = r.cpu_usage + '%';
                     const memStr = r.memory_usage + '%';
-                    const tempStr = r.cpu_temp !== null ? r.cpu_temp + '°C' : 'N/A';
+                    const tempStr = (r.cpu_temp !== null && isFinite(+r.cpu_temp)) ? (+r.cpu_temp).toFixed(1) + '°C' : 'N/A';
                     const swapStr = r.swap_usage + '%';
                     const upStr = r.uptime;
 
@@ -390,9 +390,26 @@ function fetchCpuTemp() {
     }).catch(() => {});
 }
 
+// One shared /load_devices request (~57 KB). Five features read the Tuya device
+// list at startup; without this the page fetched it up to 6 times in a few seconds.
+// Each caller gets its own copy, so in-place edits can't leak between features.
+let _tuyaDevicesCache = null;
+function getTuyaDevices(force) {
+    const now = Date.now();
+    if (force || !_tuyaDevicesCache || now - _tuyaDevicesCache.t > 30000) {
+        const p = fetch('/load_devices').then(r => {
+            if (!r.ok) throw new Error('load_devices HTTP ' + r.status);
+            return r.json();
+        });
+        _tuyaDevicesCache = { t: now, p };
+        p.catch(() => { if (_tuyaDevicesCache && _tuyaDevicesCache.p === p) _tuyaDevicesCache = null; });
+    }
+    return _tuyaDevicesCache.p.then(d => (typeof structuredClone === 'function' ? structuredClone(d) : JSON.parse(JSON.stringify(d))));
+}
+
 function loadInvFanSettings() {
     // 1. Populate Tuya dropdown list first
-    fetch('/load_devices').then(r => r.json()).then(devices => {
+    getTuyaDevices().then(devices => {
         const select = document.getElementById('inv-fan-device-select');
         if (!select) return;
         select.innerHTML = '<option value="">-- Choose Tuya Switch --</option>';
@@ -465,18 +482,17 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
         .then(r => r.json())
         .then(response => {
             alert(response.message || "Wizard complete");
-            loadDevices();
+            loadDevices(true);
         })
         .finally(() => loader.classList.add('hidden'));
 }
 
-function loadDevices() {
+function loadDevices(force) {
     const loader = document.getElementById('device-loading');
     loader.classList.remove('hidden');
     loader.innerText = 'Loading devices...';
     
-    fetch('/load_devices')
-        .then(r => r.json())
+    getTuyaDevices(force)
         .then(devices => {
             const container = document.getElementById('tuya-devices-container');
             container.innerHTML = '';
@@ -2630,8 +2646,7 @@ function loadNetworkSettings() {
 // --- NEW AUTOMATED MEMBER TUYA LOGIC ---
 
 function populateTuyaSelector() {
-    fetch('/load_devices')
-    .then(r => r.json())
+    getTuyaDevices()
     .then(devices => {
         const container = document.getElementById('cfg-tuya-selector');
         container.innerHTML = '';
@@ -2875,7 +2890,7 @@ runDashboardInitialization = function() {
         fetchCctvMappings().then(dataPayload => {
             const { savedMappings, serverCameras } = hydrateCctvOnly(dataPayload);
             setTimeout(() => {
-                fetch('/load_devices').then(r => r.json()).then(devices => {
+                getTuyaDevices().then(devices => {
                     prebuildTuyaDropdownCache(devices, savedMappings, serverCameras);
                 }).catch(() => {});
             }, 6000);
@@ -2884,7 +2899,7 @@ runDashboardInitialization = function() {
     }
 
     Promise.all([
-        fetch('/load_devices').then(r => r.json()),
+        getTuyaDevices(),
         fetchCctvMappings()
     ])
     .then(([devices, dataPayload]) => {
@@ -4053,12 +4068,14 @@ function applySolarPayloadToUI(data) {
     setTxt('solar-live-gridv', data.grid_v);
     setTxt('solar-live-gen', data.daily_gen);
 
-    // 2. Primary Live Cards (Member Tab)
-    setTxt('mem-solar-live-pv', data.pv);
-    setTxt('mem-solar-live-load', data.load);
-    setTxt('mem-solar-live-grid', data.grid);
+    // 2. Primary Live Cards (Member Tab). Whole watts: decimals add noise and
+    // make the narrow phone stations wrap ("1462.2" pushed the unit to a new line).
+    const wholeW = v => (v === '' || v === null || v === undefined || !isFinite(+v)) ? v : Math.round(+v);
+    setTxt('mem-solar-live-pv', wholeW(data.pv));
+    setTxt('mem-solar-live-load', wholeW(data.load));
+    setTxt('mem-solar-live-grid', wholeW(data.grid));
     setTxt('mem-solar-live-soc', data.soc);
-    setTxt('mem-solar-live-battw', data.battery_w);
+    setTxt('mem-solar-live-battw', wholeW(data.battery_w));
     setTxt('mem-solar-live-gridv', data.grid_v);
     setTxt('mem-solar-live-gen', data.daily_gen);
 
@@ -6038,7 +6055,7 @@ function initJwDischargeUI() {
     if (!sel) return;
 
     Promise.all([
-        fetch('/load_devices').then(r => r.json()).catch(() => []),
+        getTuyaDevices().catch(() => []),
         fetch('/jw/settings').then(r => r.json()).catch(() => ({}))
     ]).then(([devices, settings]) => {
         sel.innerHTML = '<option value="">-- Choose Tuya Smart Switch --</option>';
