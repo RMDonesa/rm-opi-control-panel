@@ -154,6 +154,27 @@ def format_announcement(template: str, cam_name: str, kind: str) -> str:
     return tpl.replace("{camera}", cam_name).replace("{event}", event_word)
 
 
+def build_cache_phrases(cfg: dict) -> list:
+    """Return deduplicated TTS phrases to pre-cache for all enabled cameras."""
+    if not isinstance(cfg, dict):
+        return []
+    tpl = cfg.get("tts_template") or DEFAULT_CONFIG["tts_template"]
+    kinds = ("human", "motion") if cfg.get("filter_mode") == "all" else ("human",)
+    phrases, seen = [], set()
+    for cam in (cfg.get("cameras") or {}).values():
+        if not isinstance(cam, dict) or not cam.get("enabled", True):
+            continue
+        name = cam.get("name") or ""
+        if not name:
+            continue
+        for kind in kinds:
+            text = format_announcement(tpl, name, kind)
+            if text not in seen:
+                seen.add(text)
+                phrases.append(text)
+    return phrases
+
+
 def _normalize_schedules(raw: dict) -> list:
     if isinstance(raw.get("schedules"), list):
         rows = []
@@ -218,13 +239,14 @@ class CctvAlarmManager:
     """Coordinates per-camera alarm listener threads and multi-channel alerts."""
 
     def __init__(self, config_path: str, say_fn, pushover_fn=None, telegram_fn=None,
-                 channels_status_fn=None, async_dispatch: bool = False):
+                 channels_status_fn=None, async_dispatch: bool = False, prewarm_fn=None):
         self.config_path = config_path
         self._say_fn = say_fn
         self._pushover_fn = pushover_fn
         self._telegram_fn = telegram_fn
         self._channels_status_fn = channels_status_fn
         self._async_dispatch = async_dispatch
+        self._prewarm_fn = prewarm_fn
         self._lock = threading.RLock()
         self._config = self._load_config()
         self._cam_status, self._last_fire_ts, self._workers = {}, {}, {}
@@ -253,11 +275,28 @@ class CctvAlarmManager:
             json.dump(self._config, fh, indent=2)
         os.replace(tmp, self.config_path)
 
+    def prewarm_voice_cache(self):
+        """Pre-warm TTS disk cache for enabled cameras in the configured voice."""
+        if not self._prewarm_fn:
+            return
+        with self._lock:
+            cfg = copy.deepcopy(self._config)
+        phrases = build_cache_phrases(cfg)
+        if phrases:
+            try:
+                self._prewarm_fn(phrases, cfg.get("tts_voice") or None)
+            except Exception as exc:
+                logger.warning("[CCTV-ALARM] Voice cache prewarm skipped: %s", exc)
+
     def start(self):
+        should_prewarm = False
         with self._lock:
             if not self._started:
                 self._started = True
                 self._sync_workers_locked()
+                should_prewarm = True
+        if should_prewarm:
+            self.prewarm_voice_cache()
 
     def stop(self):
         with self._lock:
@@ -377,7 +416,14 @@ class CctvAlarmManager:
         return self.get_status()
 
     def update_config(self, patch: dict) -> dict:
+        need_prewarm = False
         with self._lock:
+            prev_key = (
+                self._config.get("tts_voice"),
+                self._config.get("tts_template"),
+                self._config.get("filter_mode"),
+                tuple((cid, c.get("name"), c.get("enabled")) for cid, c in sorted(self._config.get("cameras", {}).items())),
+            )
             merged = copy.deepcopy(self._config)
             for k in ("mode", "schedules", "manual_methods", "cooldown_sec",
                       "filter_mode", "tts_voice", "tts_template", "bypass_mute"):
@@ -390,6 +436,15 @@ class CctvAlarmManager:
             self._config = _normalize_config(merged)
             self._save_config_locked()
             self._sync_workers_locked()
+            new_key = (
+                self._config.get("tts_voice"),
+                self._config.get("tts_template"),
+                self._config.get("filter_mode"),
+                tuple((cid, c.get("name"), c.get("enabled")) for cid, c in sorted(self._config.get("cameras", {}).items())),
+            )
+            need_prewarm = (new_key != prev_key)
+        if need_prewarm:
+            self.prewarm_voice_cache()
         return self.get_status()
 
     def trigger_test(self, cam_id: str = None, method: str = "tts",

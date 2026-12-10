@@ -268,6 +268,28 @@ class TestCctvAlarmManager(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             mgr_err.trigger_test(cam_id="cam_49", method="telegram")
 
+    def test_voice_cache_prewarms_on_rename_or_voice_change(self):
+        prewarmed = []
+        mgr = cctv_alarm.CctvAlarmManager(
+            config_path=self.cfg_path,
+            say_fn=lambda *a, **k: None,
+            prewarm_fn=lambda phrases, voice: prewarmed.append((list(phrases), voice)),
+        )
+        # Updating cooldown only should NOT trigger unnecessary voice prewarm
+        mgr.update_config({"cooldown_sec": 45})
+        self.assertEqual(len(prewarmed), 0)
+
+        # Renaming a camera triggers prewarm with the new camera name
+        mgr.update_config({"cameras": {"cam_91": {"name": "Front Porch", "enabled": True}}})
+        self.assertEqual(len(prewarmed), 1)
+        self.assertIn("Alert! Person detected at Front Porch.", prewarmed[-1][0])
+
+        # Changing voice or template triggers prewarm with new voice
+        mgr.update_config({"tts_voice": "fil-PH-BlessicaNeural", "tts_template": "May tao sa {camera}."})
+        self.assertEqual(len(prewarmed), 2)
+        self.assertEqual(prewarmed[-1][1], "fil-PH-BlessicaNeural")
+        self.assertIn("May tao sa Front Porch.", prewarmed[-1][0])
+
 
 if __name__ == "__main__":
     unittest.main()

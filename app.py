@@ -2825,6 +2825,13 @@ CCTV_ALARM_CONFIG_FILE = os.path.join(BASE_DIR, 'config/cctv_alarm.json')
 _cctv_alarm_mgr = None
 
 
+def prewarm_cctv_tts_phrases(phrases, voice=None):
+    settings = load_alert_settings()
+    selected_voice = tts_engine.resolve_voice(voice or settings.get("tts_voice"))
+    selected_rate = tts_engine.resolve_rate(settings.get("tts_rate"))
+    tts_engine.prewarm_phrases_async(phrases, selected_voice, TTS_CACHE_DIR, rate=selected_rate)
+
+
 def get_cctv_alarm_manager():
     global _cctv_alarm_mgr
     if _cctv_alarm_mgr is None:
@@ -2835,6 +2842,7 @@ def get_cctv_alarm_manager():
             telegram_fn=send_telegram_notification,
             channels_status_fn=get_cctv_channel_status,
             async_dispatch=True,
+            prewarm_fn=prewarm_cctv_tts_phrases,
         )
     return _cctv_alarm_mgr
 
@@ -4349,6 +4357,7 @@ def handle_alerts():
         new_rate = alert_config.get("tts_rate")
         if (new_voice and new_voice != prev_voice) or (new_rate != prev_rate):
             tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR, rate=new_rate)
+            get_cctv_alarm_manager().prewarm_voice_cache()
         return jsonify({"status": "success", "tts_voice": new_voice, "tts_rate": new_rate})
     return jsonify(alert_config)
 

@@ -314,3 +314,45 @@ def prewarm_common_alerts(voice, cache_dir, rate="+0%"):
             _prewarm_lock.release()
 
     threading.Thread(target=_worker, daemon=True).start()
+
+
+_custom_prewarm_lock = threading.Lock()
+
+
+def prewarm_phrases_async(phrases, voice, cache_dir, rate="+0%"):
+    """Pre-warm a custom list of phrases (using split_segments) into disk cache in the background."""
+    if not cache_dir or not phrases:
+        return
+    selected_voice = resolve_voice(voice)
+    selected_rate = resolve_rate(rate)
+    segments = []
+    seen = set()
+    for phrase in phrases:
+        for seg in split_segments(phrase):
+            if seg and seg not in seen:
+                seen.add(seg)
+                segments.append(seg)
+    if not segments:
+        return
+
+    def _worker():
+        with _custom_prewarm_lock:
+            os.makedirs(cache_dir, exist_ok=True)
+            synthesized = 0
+            for seg in segments:
+                target = _cache_path(cache_dir, selected_voice, selected_rate, seg)
+                if os.path.exists(target) and os.path.getsize(target) > 0:
+                    continue
+                try:
+                    audio = _run_edge_tts(seg, selected_voice, rate=selected_rate, timeout=12)
+                    if audio:
+                        _write_atomic(target, audio)
+                        synthesized += 1
+                except Exception as exc:
+                    logger.warning("[TTS] Custom prewarm failed for %r: %s", seg, exc)
+                    break
+            if synthesized:
+                _prune_cache(cache_dir)
+                logger.info("[TTS] Pre-cached %d CCTV phrase segment(s) (%s, %s)", synthesized, selected_voice, selected_rate)
+
+    threading.Thread(target=_worker, name="TtsPrewarmCustom", daemon=True).start()
