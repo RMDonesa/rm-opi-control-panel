@@ -1,20 +1,21 @@
-/* CCTV tile player (loaded after scripts.js, replaces its attachCctvHls).
- * Real load stages (the old fake timer parked at 90%); per-tile watchdog that rebuilds only a
- * stuck tile, with capped retries + backoff, then an error state with a Retry button.
- * Leaving the tab / hiding the page pauses downloads but keeps the grid. After the dashboard
- * loads, playlists are pinged so the NAS HLS muxers are warm (a few KB, no video). */
+/* CCTV tile player (loaded after scripts.js & cctv-mse.js, replaces attachCctvHls).
+ * Primary transport: go2rtc WebSocket MSE (/cctv-ws?src=<stream>) for sub-second startup
+ * over both Wi-Fi and mobile data. Automatically falls back to tuned local hls.js
+ * (preferring hls.js before native HLS so Android never hits slow native HLS), or native
+ * HLS on iOS Safari without MSE. Leaving the tab / hiding the page closes streams cleanly. */
 (function () {
   'use strict';
   const STALL_MS = 12000;          // no progress this long -> rebuild this tile only
   const MAX_RETRIES = 4;
-  const BACKOFF_MS = [1500, 3000, 6000, 10000];
+  const BACKOFF_MS = [1200, 2500, 5000, 9000];
   const RESUME_FRESH_MS = 20000;   // paused longer than this -> reattach at the live edge
-  const WARM_EVERY_MS = 45000;     // NAS muxers close after ~60 s without requests
-  const WARM_IDLE_LIMIT_MS = 10 * 60 * 1000;
-  const FALLBACK_BASES = ['cam_49', 'cam_54', 'cam_79', 'cam_91']; // same as loadAutomatedCctvGrid
   const tiles = new Set();
   let watchdog = null;
-  const now = () => Date.now(), cctvOpen = () => { const t = document.getElementById('cctv-tab'); return !!t && !t.classList.contains('hidden'); };
+  const now = () => Date.now();
+  const cctvOpen = () => {
+    const t = document.getElementById('cctv-tab');
+    return !!t && !t.classList.contains('hidden');
+  };
   const useNative = (v) => !!v.canPlayType('application/vnd.apple.mpegurl');
 
   function buildOverlay(card) {
@@ -39,8 +40,7 @@
     ui.querySelector('.cctv-load-track').classList.toggle('hidden', !!failed);
     ui.querySelector('.cctv-retry-btn').classList.toggle('hidden', !failed);
     ui.querySelector('.cctv-load-text').style.color = failed ? '#fca5a5' : '';
-    // Above the card's click overlay (z-20) only when the Retry button must be clickable.
-    ui.style.zIndex = failed ? '35' : ''; // prebuilt Tailwind has no z-30 class
+    ui.style.zIndex = failed ? '35' : '';
     ui.classList.remove('hidden');
     ui.style.opacity = '1';
   }
@@ -57,15 +57,74 @@
   }
 
   function teardown(t) {
+    t.gen = (t.gen || 0) + 1;
     clearTimeout(t.retryTimer);
     t.retryTimer = null;
     t.live = false;
+    if (t.mse) { try { t.mse.destroy(); } catch (e) {} t.mse = null; }
     if (t.hls) { try { t.hls.destroy(); } catch (e) {} t.hls = null; }
     t.video._hls = null;
-    try { t.video.pause(); t.video.removeAttribute('src'); t.video.load(); } catch (e) {}
+    try {
+      t.video.pause();
+      t.video.srcObject = null;
+      t.video.removeAttribute('src');
+      t.video.load();
+    } catch (e) {}
   }
 
-  function start(t) {
+  function startHls(t) {
+    const gen = t.gen;
+    const v = t.video;
+    t.mode = 'hls';
+    const attachNow = () => {
+      if (t.gen !== gen || t.paused || !v.isConnected) return;
+      // Prefer hls.js BEFORE native HLS so Android browsers/WebViews never use slow native HLS.
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({
+          lowLatencyMode: false,
+          enableWorker: true,
+          liveSyncDurationCount: 1,
+          liveMaxLatencyDurationCount: 4,
+          maxLiveSyncPlaybackRate: 1.2,
+          maxBufferLength: 4,
+          maxMaxBufferLength: 8,
+          backBufferLength: 6,
+          xhrSetup: (xhr) => { xhr.withCredentials = true; }
+        });
+        hls.on(Hls.Events.MANIFEST_PARSED, () => { progress(t, 'BUFFERING', 40); v.play().catch(() => {}); });
+        hls.on(Hls.Events.LEVEL_LOADED, () => progress(t, 'BUFFERING', 55));
+        hls.on(Hls.Events.FRAG_LOADED, () => progress(t, 'BUFFERING', 80));
+        hls.on(Hls.Events.ERROR, (ev, data) => {
+          if (!data.fatal || t.hls !== hls) return;
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !t.mediaRecovered) {
+            t.mediaRecovered = true;
+            try { hls.recoverMediaError(); return; } catch (e) {}
+          }
+          retry(t, data.details || data.type);
+        });
+        hls.loadSource(t.url);
+        hls.attachMedia(v);
+        t.hls = hls;
+        v._hls = hls;
+        v.play().catch(() => {});
+      } else if (useNative(v)) {
+        v.src = t.url;
+        v.play().catch(() => {});
+      } else {
+        show(t, 'STREAM NOT SUPPORTED', null, true);
+        t.failed = true;
+      }
+    };
+
+    if (!window.Hls && typeof window.ensureHlsJs === 'function') {
+      progress(t, 'LOADING PLAYER', 20);
+      window.ensureHlsJs().catch(() => {}).then(attachNow);
+    } else {
+      attachNow();
+    }
+  }
+
+  function start(t, forceHls) {
     if (!t.video.isConnected) { teardown(t); tiles.delete(t); return; }
     teardown(t);
     t.failed = false;
@@ -73,42 +132,32 @@
     t.mediaRecovered = false;
     t.lastTime = -1;
     progress(t, 'CONNECTING', 10);
-    const v = t.video;
-    if (useNative(v)) {
-      v.src = t.url;
-    } else if (window.Hls && Hls.isSupported()) {
-      const hls = new Hls({
-        lowLatencyMode: true,
-        enableWorker: true,
-        liveSyncDurationCount: 2,
-        liveMaxLatencyDurationCount: 5,
-        maxLiveSyncPlaybackRate: 1.15,
-        maxBufferLength: 6,
-        maxMaxBufferLength: 10,
-        backBufferLength: 8,
-        xhrSetup: (xhr) => { xhr.withCredentials = true; }
-      });
-      hls.on(Hls.Events.MANIFEST_PARSED, () => { progress(t, 'BUFFERING', 40); v.play().catch(() => {}); });
-      hls.on(Hls.Events.LEVEL_LOADED, () => progress(t, 'BUFFERING', 55));
-      hls.on(Hls.Events.FRAG_LOADED, () => progress(t, 'BUFFERING', 80));
-      hls.on(Hls.Events.ERROR, (ev, data) => {
-        if (!data.fatal || t.hls !== hls) return;
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !t.mediaRecovered) {
-          t.mediaRecovered = true;
-          try { hls.recoverMediaError(); return; } catch (e) {}
+
+    const gen = t.gen;
+    const streamName = window.cctvMse ? window.cctvMse.extractStreamName(t.url) : '';
+    const tryMse = !forceHls && !t.preferHls && streamName && window.cctvMse && window.cctvMse.isSupported();
+    if (tryMse) {
+      t.mode = 'mse';
+      t.mse = window.cctvMse.attach(t.video, streamName, {
+        onProgress: (label, pct) => { if (t.gen === gen) progress(t, label, pct); },
+        onFallback: (reason) => {
+          if (t.gen !== gen || t.paused) return;
+          console.info('[CCTV] ' + streamName + ' MSE fallback -> HLS (' + reason + ')');
+          t.mse = null;
+          t.preferHls = true;
+          start(t, true);
+        },
+        onError: (reason) => {
+          if (t.gen !== gen || t.paused) return;
+          // After 2 MSE drops, switch this tile to HLS on retry.
+          if (t.retries >= 1) t.preferHls = true;
+          retry(t, 'mse:' + reason);
         }
-        retry(t, data.details || data.type);
       });
-      hls.loadSource(t.url);
-      hls.attachMedia(v);
-      t.hls = hls;
-      v._hls = hls; // scripts.js destroys v._hls when it rebuilds or clears the grid
-    } else {
-      show(t, 'HLS NOT SUPPORTED', null, true);
-      t.failed = true;
-      return;
+      if (t.mse) return;
     }
-    v.play().catch(() => {});
+
+    startHls(t);
   }
 
   function retry(t, reason) {
@@ -135,10 +184,14 @@
       t.lastProgress = now();
       if (!t.live) { t.live = true; t.retries = 0; show(t, 'LIVE', 100); hide(t); }
     });
-    v.addEventListener('error', () => { if (v.getAttribute('src') && !t.hls) retry(t, 'video error'); });
+    v.addEventListener('error', () => {
+      if (t.mode === 'hls' && v.getAttribute('src') && !t.hls) retry(t, 'video error');
+    });
     t.ui.querySelector('.cctv-retry-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       t.retries = 0;
+      t.preferHls = false;
+      if (window.cctvMse && window.cctvMse.resetCooldown) window.cctvMse.resetCooldown();
       start(t);
     });
   }
@@ -148,7 +201,10 @@
     tiles.forEach((t) => {
       if (!t.video.isConnected) { teardown(t); tiles.delete(t); return; }
       if (t.paused || t.failed || t.retryTimer) return;
-      if (ts - t.lastProgress > STALL_MS) retry(t, t.live ? 'playback stalled' : 'no progress');
+      if (ts - t.lastProgress > STALL_MS) {
+        if (t.mode === 'mse') t.preferHls = true;
+        retry(t, t.live ? 'playback stalled' : 'no progress');
+      }
     });
     if (!tiles.size) { clearInterval(watchdog); watchdog = null; }
   }
@@ -159,8 +215,11 @@
     if (!url) return;
     if (video._cctv) { teardown(video._cctv); tiles.delete(video._cctv); }
     const card = video.closest('.cctv-card') || video.parentElement;
-    const t = { video, url, ui: buildOverlay(card), hls: null, retries: 0, live: false, paused: false,
-      failed: false, retryTimer: null, lastProgress: now(), pausedAt: 0, lastTime: -1 };
+    const t = {
+      video, url, ui: buildOverlay(card), hls: null, mse: null, mode: '',
+      preferHls: false, gen: 0, retries: 0, live: false, paused: false,
+      failed: false, retryTimer: null, lastProgress: now(), pausedAt: 0, lastTime: -1
+    };
     video._cctv = t;
     tiles.add(t);
     bindVideo(t);
@@ -168,13 +227,22 @@
     if (!watchdog) watchdog = setInterval(tick, 2000);
   };
 
+  function destroyTile(video) {
+    if (!video || !video._cctv) return;
+    const t = video._cctv;
+    teardown(t);
+    tiles.delete(t);
+    video._cctv = null;
+  }
+
   function pauseTile(t) {
     if (t.paused) return;
     t.paused = true;
     t.pausedAt = now();
-    t.needsFresh = !!t.retryTimer || !t.live;
+    t.needsFresh = !!t.retryTimer || !t.live || t.mode === 'mse';
     clearTimeout(t.retryTimer);
     t.retryTimer = null;
+    if (t.mse) { try { t.mse.destroy(); } catch (e) {} t.mse = null; }
     if (t.hls) { try { t.hls.stopLoad(); } catch (e) {} }
     try { t.video.pause(); } catch (e) {}
   }
@@ -190,8 +258,11 @@
   function resumeAll() {
     tiles.forEach((t) => {
       if (!t.paused) return;
-      // Native HLS would resume from the old position, so it always reattaches at the live edge.
-      if (t.failed || t.needsFresh || !t.hls || now() - t.pausedAt > RESUME_FRESH_MS) { t.retries = 0; start(t); return; }
+      if (t.failed || t.needsFresh || !t.hls || now() - t.pausedAt > RESUME_FRESH_MS) {
+        t.retries = 0;
+        start(t);
+        return;
+      }
       t.paused = false;
       t.lastProgress = now();
       if (t.hls) { try { t.hls.startLoad(-1); } catch (e) {} }
@@ -212,51 +283,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pauseAll();
     else if (cctvOpen()) resumeAll();
-    else scheduleWarm(0);
   });
 
-  // ---- Background warm-up (server side only; see header comment) ----
-  let lastInput = now(), lastWarm = 0, warmTimer = null, warmOn = false;
-  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => {
-    lastInput = now();
-    if (warmOn && !warmTimer) scheduleWarm(0); // restart after an idle stop
-  }, { passive: true }));
-  function warmAllowed() {
-    const c = navigator.connection;
-    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return false;
-    return localStorage.getItem('loggedIn') === 'true';
-  }
-
-  function warm() {
-    if (document.hidden || cctvOpen() || !warmAllowed() || now() - lastInput > WARM_IDLE_LIMIT_MS) { warmTimer = null; return; }
-    if (now() - lastWarm < 10000) { scheduleWarm(WARM_EVERY_MS); return; } // several triggers at once
-    lastWarm = now();
-    const toggle = document.getElementById('cctv-quality-toggle');
-    const mode = toggle && toggle.checked ? 'high' : 'low';
-    const bases = (window.discoveredCctvBases && window.discoveredCctvBases.length) ? window.discoveredCctvBases : FALLBACK_BASES;
-    bases.forEach((b) => { // abort after 5 s: a hung camera must not hold one of the browser's 6 connections
-      const ac = window.AbortController ? new AbortController() : null;
-      if (ac) setTimeout(() => ac.abort(), 5000);
-      fetch('/cctv/' + b + '_' + mode + '/index.m3u8', { credentials: 'include', cache: 'no-store', signal: ac && ac.signal }).catch(() => {});
-    });
-    scheduleWarm(WARM_EVERY_MS);
-  }
-
-  function scheduleWarm(delay) {
-    if (!warmOn) return;
-    clearTimeout(warmTimer);
-    warmTimer = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 3000 }) : warm()), delay);
-  }
-
-  // Background pre-warming is disabled on non-CCTV tabs to keep idle Home
-  // traffic and NAS go2rtc load at zero; warm-up only runs once CCTV is opened.
-  if (typeof window.attachCctvHls === 'function') {
-    const _origAttach = window.attachCctvHls;
-    window.attachCctvHls = function () {
-      warmOn = true;
-      return _origAttach.apply(this, arguments);
-    };
-  }
-
-  window.cctvPlayer = { pauseAll, pauseExcept, resumeAll, resumeGrid, STALL_MS, MAX_RETRIES };
+  window.cctvPlayer = { pauseAll, pauseExcept, resumeAll, resumeGrid, destroyTile, STALL_MS, MAX_RETRIES };
 })();

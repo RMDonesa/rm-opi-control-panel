@@ -249,7 +249,12 @@ async function logout() {
     }
     function ensureChartJs() { return window.Chart ? Promise.resolve() : loadScriptOnce('/static/js/chart.min.js'); }
     function ensureQrCodeJs() { return window.QRCode ? Promise.resolve() : loadScriptOnce('/static/js/qrcode.min.js'); }
-    function ensureHlsJs() { return window.Hls ? Promise.resolve() : loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'); }
+    function ensureHlsJs() {
+        return window.Hls
+            ? Promise.resolve()
+            : loadScriptOnce('/static/js/hls.min.js').catch(() => loadScriptOnce('https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'));
+    }
+    window.ensureHlsJs = ensureHlsJs;
 
     function refreshSystemResources() {
         if (!isPanelActive() || isTabVisible('cctv-tab')) return;
@@ -2119,7 +2124,13 @@ document.addEventListener("DOMContentLoaded", function() {
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
-        'cctv-tab': () => ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout()),
+        'cctv-tab': () => {
+            if (window.cctvMse && window.cctvMse.isSupported()) {
+                openCctvConsoleWithTimeout();
+            } else {
+                ensureHlsJs().catch(() => {}).then(() => openCctvConsoleWithTimeout());
+            }
+        },
         'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
@@ -2863,7 +2874,14 @@ renderCctvFrames = function() {
     const focusCam = (desiredCam && window.discoveredCctvBases.includes(desiredCam)) ? desiredCam : '';
 
     gridContainer.className = "grid grid-cols-1 landscape:grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-1 flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10";
-    gridContainer.querySelectorAll('video').forEach(v => { if (v._hls) { v._hls.destroy(); v._hls = null; } });
+    gridContainer.querySelectorAll('video').forEach(v => {
+        if (window.cctvPlayer && window.cctvPlayer.destroyTile) {
+            window.cctvPlayer.destroyTile(v);
+        } else if (v._hls) {
+            v._hls.destroy();
+            v._hls = null;
+        }
+    });
     gridContainer.innerHTML = ''; 
 
     if (window.discoveredCctvBases.length === 0) {
@@ -2942,7 +2960,14 @@ renderCctvFrames = function() {
 
         gridContainer.appendChild(wrapper);
         if (!focusCam || focusCam === baseName) {
-            attachCctvHls(wrapper.querySelector('video[data-hls-src]'));
+            const vidEl = wrapper.querySelector('video[data-hls-src]');
+            // On narrow phones, let the top 2 visible cameras grab bandwidth first, then attach the rest.
+            const idx = window.discoveredCctvBases.indexOf(baseName);
+            if (!focusCam && window.innerWidth < 640 && idx >= 2) {
+                setTimeout(() => { if (vidEl.isConnected && !vidEl._cctv) attachCctvHls(vidEl); }, 350 * (idx - 1));
+            } else {
+                attachCctvHls(vidEl);
+            }
         }
         if (focusCam === baseName) focusedWrapper = wrapper;
         
@@ -4528,6 +4553,10 @@ function destroyAllCctvStreams() {
     if (gridContainer) {
         gridContainer.querySelectorAll('video').forEach(v => {
             try {
+                if (window.cctvPlayer && window.cctvPlayer.destroyTile) {
+                    window.cctvPlayer.destroyTile(v);
+                    return;
+                }
                 if (v._hls) {
                     v._hls.destroy();
                     v._hls = null;
