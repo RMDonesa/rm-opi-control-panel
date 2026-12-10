@@ -2867,14 +2867,13 @@ def api_cctv_alarm_status():
 
 @app.route('/api/cctv_alarm/arm', methods=['POST'])
 def api_cctv_alarm_arm():
-    if session.get('user_role') not in ['admin', 'member']:
-        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+    if session.get('user_role') != 'admin':
+        return jsonify({'status': 'error', 'message': 'Admin authorization required'}), 403
     payload = request.get_json(silent=True) or {}
     mode = str(payload.get('mode') or '').strip().lower()
     if mode not in cctv_alarm.VALID_MODES:
         return jsonify({'status': 'error', 'message': 'Invalid mode'}), 400
-    is_admin = (session.get('user_role') == 'admin')
-    status = cctv_alarm.status_for_role(get_cctv_alarm_manager().set_mode(mode), is_admin)
+    status = cctv_alarm.status_for_role(get_cctv_alarm_manager().set_mode(mode), True)
     return jsonify({'status': 'success', 'data': status})
 
 

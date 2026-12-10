@@ -107,6 +107,7 @@ video::-webkit-media-controls-enclosure {
   color: var(--ink);
 }
 .ca-bar-left, .ca-bar-right { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; min-width: 0; }
+.ca-bar-right.hidden, .ca-bar-right[hidden] { display: none; }
 .ca-pill {
   display: inline-flex; align-items: center; gap: .38rem;
   padding: .2rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 700;
