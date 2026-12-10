@@ -4,8 +4,38 @@
     {
       "name": "ui-static-preview",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "/private/tmp/claude-501/-Users-rmdon--claude-spares-spare-3Nxxso/d5feeef3-81ff-4893-a13a-ba7867777bb1/scratchpad/site"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--directory",
+        "/private/tmp/claude-501/-Users-rmdon--claude-spares-spare-3Nxxso/d5feeef3-81ff-4893-a13a-ba7867777bb1/scratchpad/site"
+      ],
       "port": 8765
+    },
+    {
+      "name": "odcard-mock",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--directory",
+        "/private/tmp/claude-501/s/803535130784/scratchpad/odcard"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "cctv-mock",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767",
+        "--directory",
+        "/private/tmp/claude-501/s/133799593057/scratchpad/cctv"
+      ],
+      "port": 8767
     }
   ]
 }
