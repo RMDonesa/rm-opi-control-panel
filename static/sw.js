@@ -2,8 +2,8 @@
 // Auth routes, HTML navigations, APIs and non-GET requests are strictly
 // network-only so a signed-in page or auth response can never be replayed
 // after logout. Only public static assets under /static/ are cached.
-const STATIC_CACHE = 'opi-static-v1';
-const AUTH_OR_API = /^\/(login|logout|api\/)/;
+const STATIC_CACHE = 'opi-static-v2';
+const AUTH_OR_API = /^\/(login|logout|api\/|cctv\/|cctv-ws(?:\/|$))/;
 
 self.addEventListener('install', () => {
     self.skipWaiting();
