@@ -2825,6 +2825,13 @@ CCTV_ALARM_CONFIG_FILE = os.path.join(BASE_DIR, 'config/cctv_alarm.json')
 _cctv_alarm_mgr = None
 
 
+def prewarm_cctv_tts_phrases(phrases, voice=None):
+    settings = load_alert_settings()
+    selected_voice = tts_engine.resolve_voice(voice or settings.get("tts_voice"))
+    selected_rate = tts_engine.resolve_rate(settings.get("tts_rate"))
+    tts_engine.prewarm_phrases_async(phrases, selected_voice, TTS_CACHE_DIR, rate=selected_rate)
+
+
 def get_cctv_alarm_manager():
     global _cctv_alarm_mgr
     if _cctv_alarm_mgr is None:
@@ -2835,6 +2842,7 @@ def get_cctv_alarm_manager():
             telegram_fn=send_telegram_notification,
             channels_status_fn=get_cctv_channel_status,
             async_dispatch=True,
+            prewarm_fn=prewarm_cctv_tts_phrases,
         )
     return _cctv_alarm_mgr
 
@@ -4218,13 +4226,24 @@ def fetch_cctv_snapshot(cam_id):
         return None
     streams_url = os.environ.get("GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
     base_url = streams_url.rsplit("/api/", 1)[0] if "/api/" in streams_url else "http://10.0.100.5:1984"
-    for src in (f"{cam_id}_high", f"{cam_id}_low", cam_id):
-        try:
-            resp = requests.get(f"{base_url}/api/frame.jpeg", params={"src": src}, timeout=4)
-            if resp.ok and resp.content.startswith(b"\xff\xd8") and len(resp.content) > 1000:
-                return resp.content
-        except Exception as exc:
-            logger.debug("[CCTV-SNAP] go2rtc %s failed: %s", src, type(exc).__name__)
+    reasons = []
+    # Allow enough time for go2rtc to cold-start an idle RTSP stream and decode the first keyframe
+    attempts = (
+        (f"{cam_id}_high", 10, True),
+        (f"{cam_id}_low", 8, False),
+        (cam_id, 6, False),
+    )
+    for src, t_sec, retry_once in attempts:
+        for attempt in range(2 if retry_once else 1):
+            try:
+                resp = requests.get(f"{base_url}/api/frame.jpeg", params={"src": src}, timeout=t_sec)
+                if resp.ok and resp.content.startswith(b"\xff\xd8") and len(resp.content) > 1000:
+                    return resp.content
+                reasons.append(f"{src}:HTTP{resp.status_code}")
+            except Exception as exc:
+                reasons.append(f"{src}:{type(exc).__name__}")
+            if retry_once and attempt == 0:
+                time.sleep(0.5)
     # Fallback: grab 1 frame from MediaMTX HLS stream via OpenCV
     for src in (f"{cam_id}_low", f"{cam_id}_high"):
         cap = None
@@ -4235,14 +4254,16 @@ def fetch_cctv_snapshot(cam_id):
                 enc_ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
                 if enc_ok:
                     return buf.tobytes()
+            reasons.append(f"hls_{src}:empty")
         except Exception as exc:
-            logger.debug("[CCTV-SNAP] HLS %s failed: %s", src, type(exc).__name__)
+            reasons.append(f"hls_{src}:{type(exc).__name__}")
         finally:
             if cap is not None:
                 try:
                     cap.release()
                 except Exception:
                     pass
+    logger.warning("[CCTV-SNAP] Snapshot failed for %s (%s)", cam_id, ", ".join(reasons))
     return None
 
 def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None):
@@ -4349,6 +4370,7 @@ def handle_alerts():
         new_rate = alert_config.get("tts_rate")
         if (new_voice and new_voice != prev_voice) or (new_rate != prev_rate):
             tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR, rate=new_rate)
+            get_cctv_alarm_manager().prewarm_voice_cache()
         return jsonify({"status": "success", "tts_voice": new_voice, "tts_rate": new_rate})
     return jsonify(alert_config)
 
