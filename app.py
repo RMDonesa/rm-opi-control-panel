@@ -127,6 +127,8 @@ app = Flask(
     static_folder=os.path.join(BASE_DIR, 'static')
 )
 
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
+
 _GZIP_TYPES = ('text/html', 'text/css', 'application/javascript', 'text/javascript', 'application/json', 'image/svg+xml')
 
 
@@ -138,6 +140,7 @@ def add_cors_headers(response):
     if (
         response.status_code == 200
         and not response.direct_passthrough
+        and not request.path.startswith('/cctv/')
         and 'Content-Encoding' not in response.headers
         and 'gzip' in request.headers.get('Accept-Encoding', '').lower()
         and any(response.mimetype.startswith(t) for t in _GZIP_TYPES)
@@ -2736,25 +2739,47 @@ def execute_trickle_pulse(device_id, dp):
     except Exception as e: logger.error(f"[CCTV-TUYA] Trickle pulse exception: {e}")
 
 
+_CCTV_PROXY_SESSION = requests.Session()
+_cctv_adapter = requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=32)
+_CCTV_PROXY_SESSION.mount("http://", _cctv_adapter)
+_CCTV_PROXY_SESSION.mount("https://", _cctv_adapter)
+
+
 @app.route('/cctv/<path:subpath>', methods=['GET', 'HEAD', 'OPTIONS'])
 def proxy_cctv_mediamtx(subpath):
-    import requests
-    from flask import Response
     target_url = f"http://10.0.100.5:8888/{subpath}"
     try:
-        upstream = requests.request(
+        upstream = _CCTV_PROXY_SESSION.request(
             method=request.method,
             url=target_url,
             params=request.args,
-            headers={k: v for k, v in request.headers if k.lower() not in ('host', 'connection')},
+            headers={k: v for k, v in request.headers if k.lower() not in ('host', 'connection', 'accept-encoding')},
             cookies=request.cookies,
             stream=True,
             allow_redirects=False,
-            timeout=10
+            timeout=(4, 12),
         )
-        excluded = {'content-encoding', 'content-length', 'transfer-encoding', 'connection'}
-        headers = [(k, ('/cctv' + v if k.lower() == 'location' and v.startswith('/') and not v.startswith('/cctv/') else v)) for k, v in upstream.raw.headers.items() if k.lower() not in excluded]
-        return Response(upstream.iter_content(chunk_size=8192), status=upstream.status_code, headers=headers)
+        excluded = {'content-encoding', 'transfer-encoding', 'connection', 'keep-alive'}
+        headers = [
+            (k, ('/cctv' + v if k.lower() == 'location' and v.startswith('/') and not v.startswith('/cctv/') else v))
+            for k, v in upstream.headers.items()
+            if k.lower() not in excluded
+        ]
+        if not any(k.lower() == 'cache-control' for k, _ in headers):
+            if subpath.endswith('.m3u8'):
+                headers.append(('Cache-Control', 'no-store'))
+            elif subpath.endswith(('.ts', '.m4s', '.mp4', '.aac')):
+                headers.append(('Cache-Control', 'public, max-age=15'))
+
+        def generate():
+            try:
+                for chunk in upstream.iter_content(chunk_size=65536):
+                    if chunk:
+                        yield chunk
+            finally:
+                upstream.close()
+
+        return Response(generate(), status=upstream.status_code, headers=headers, direct_passthrough=True)
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 502
 
@@ -6226,4 +6251,4 @@ if __name__ == '__main__':
             threading.Thread(target=monitor_fan, name='CpuFanThread', daemon=True).start()
     except Exception:
         pass
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=5000, debug=False, threaded=True)

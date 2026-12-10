@@ -1,6 +1,6 @@
 /* CCTV Alarm Guard bar + per-camera schedule table + multi-channel alerts. */
 (function () {
-  const POLL_MS = 8000, STALE_MS = 30000;
+  const POLL_MS = 12000, STALE_MS = 45000;
   const METHODS = [
     { id: 'tts', label: 'OPi TTS' },
     { id: 'pushover', label: 'Pushover' },
@@ -254,6 +254,7 @@
   }
 
   async function fetchStatus() {
+    if (document.hidden) return;
     if (!lastData) setStatusPill('loading', 'LOADING...');
     try {
       const data = await apiJson('/api/cctv_alarm/status');
