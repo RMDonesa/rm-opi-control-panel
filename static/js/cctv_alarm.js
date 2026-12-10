@@ -246,7 +246,9 @@
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     };
     const resp = await fetch(url, opts);
-    const json = await resp.json();
+    const text = await resp.text();
+    let json = {};
+    try { json = JSON.parse(text); } catch (e) { throw new Error('HTTP ' + resp.status + ' (non-JSON response)'); }
     if (!resp.ok || json.status === 'error') throw new Error(json.message || 'HTTP ' + resp.status);
     return json;
   }
