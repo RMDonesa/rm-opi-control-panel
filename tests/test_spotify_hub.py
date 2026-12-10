@@ -72,8 +72,9 @@ class Resp:
 
 
 class FakeHTTP:
-    def __init__(self, results, devices=(), top=()):
-        self.results, self.devices, self.top, self.puts = results, list(devices), list(top), []
+    def __init__(self, results, devices=(), top=(), player=None):
+        self.results, self.devices, self.top, self.player = results, list(devices), list(top), player
+        self.puts, self.put_params = [], []
 
     def get(self, url, **kw):
         if url.endswith("/search"):
@@ -82,6 +83,8 @@ class FakeHTTP:
                 off = kw["params"].get("offset", 0)
                 return Resp({"tracks": {"items": self.top[off:off + 5]}})
             return Resp(self.results)
+        if url.endswith("/me/player"):
+            return Resp(self.player) if self.player is not None else Resp(status=204)
         if url.endswith("/me/player/devices"):
             return Resp({"devices": self.devices})
         if "/top-tracks" in url:
@@ -90,6 +93,7 @@ class FakeHTTP:
 
     def put(self, url, **kw):
         self.puts.append((url, kw.get("json")))
+        self.put_params.append((url, kw.get("params")))
         return Resp(status=204)
 
 
@@ -279,3 +283,31 @@ def test_play_direct_spotify_url_and_uri(env):
     r3 = sh.play("https://open.spotify.com/intl-en/album/alb99", sleep=env["sleep_fn"], http=h3)
     assert r3["ok"] is True
     assert h3.puts[0][1] == {"context_uri": "spotify:album:alb99"}
+
+
+def test_auto_shuffle_on_playlist_and_quick_button(env):
+    # Playlist auto-enables shuffle even without explicit auto_shuffle flag
+    h = FakeHTTP(R(), [HUB])
+    r = sh.play("https://open.spotify.com/playlist/3WHpE1nMBfhrZYUKXnZdFi?si=fa1de8ba92954356",
+                sleep=env["sleep_fn"], http=h, title="Chill")
+    assert r["ok"] is True and r.get("shuffle") is True and r.get("smart_shuffle") is False
+    assert h.put_params[1] == (f"{sh.API}/me/player/shuffle", {"state": "true", "device_id": "hub1"})
+
+    # Quick-command button (auto_shuffle=True) enables shuffle on non-playlist too
+    h2 = FakeHTTP(R([T], [A], []), [HUB])
+    r2 = sh.play("beyonce", sleep=env["sleep_fn"], http=h2, auto_shuffle=True)
+    assert r2["ok"] is True and r2.get("shuffle") is True
+    assert len(h2.put_params) == 2 and h2.put_params[1][0].endswith("/me/player/shuffle")
+
+    # Plain single-track search does NOT auto-shuffle
+    h3 = FakeHTTP(R([T], [A], [P]), [HUB])
+    r3 = sh.play("Halo", sleep=env["sleep_fn"], http=h3)
+    assert r3["ok"] is True and "shuffle" not in r3
+    assert len(h3.put_params) == 1
+
+    # Existing Smart Shuffle is preserved without calling PUT /shuffle
+    h4 = FakeHTTP(R(), [HUB], player={"shuffle_state": True, "smart_shuffle": True})
+    r4 = sh.play("https://open.spotify.com/playlist/3WHpE1nMBfhrZYUKXnZdFi",
+                 sleep=env["sleep_fn"], http=h4, auto_shuffle=True)
+    assert r4["ok"] is True and r4.get("shuffle") is True and r4.get("smart_shuffle") is True
+    assert len(h4.put_params) == 1
