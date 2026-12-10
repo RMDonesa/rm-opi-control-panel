@@ -110,7 +110,7 @@ class TestCctvAlarmManager(unittest.TestCase):
             config_path=self.cfg_path,
             say_fn=lambda text, use_tts_volume=False, voice=None: self.spoken.append((text, use_tts_volume, voice)),
             pushover_fn=lambda title, msg, priority=0: (self.pushed.append((title, msg, priority)), (True, "Sent"))[1],
-            telegram_fn=lambda title, msg: (self.telegrams.append((title, msg)), (True, "Sent"))[1],
+            telegram_fn=lambda title, msg, cam_id=None: (self.telegrams.append((title, msg, cam_id)), (True, "Sent"))[1],
         )
 
     def tearDown(self):
@@ -158,9 +158,10 @@ class TestCctvAlarmManager(unittest.TestCase):
             },
         })
         at_10am = datetime.datetime(2026, 12, 10, 10, 0)
-        # cam_49 fires ONLY Telegram
+        # cam_49 fires ONLY Telegram (with cam_id for snapshot)
         self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "HumanPedestrian", now=at_10am), "alarmed")
         self.assertEqual(len(self.telegrams), 1)
+        self.assertEqual(self.telegrams[0][2], "cam_49")
         self.assertEqual(len(self.spoken), 0)
         self.assertEqual(len(self.pushed), 0)
         # cam_54 has no schedule at 10am -> disarmed
@@ -217,6 +218,7 @@ class TestCctvAlarmManager(unittest.TestCase):
 
         self.mgr.trigger_test(cam_id="cam_49", method="telegram")
         self.assertEqual(len(self.telegrams), 1)
+        self.assertEqual(self.telegrams[0][2], "cam_49")
 
         self.mgr.trigger_test(cam_id="cam_49", method="pushover")
         self.assertEqual(len(self.pushed), 1)
@@ -225,7 +227,7 @@ class TestCctvAlarmManager(unittest.TestCase):
         mgr_err = cctv_alarm.CctvAlarmManager(
             config_path=self.cfg_path,
             say_fn=lambda *a, **k: None,
-            telegram_fn=lambda t, m: (False, "Missing Telegram keys"),
+            telegram_fn=lambda t, m, cam_id=None: (False, "Missing Telegram keys"),
         )
         with self.assertRaises(RuntimeError):
             mgr_err.trigger_test(cam_id="cam_49", method="telegram")

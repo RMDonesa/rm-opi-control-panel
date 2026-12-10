@@ -217,12 +217,14 @@ def _normalize_config(raw: dict) -> dict:
 class CctvAlarmManager:
     """Coordinates per-camera alarm listener threads and multi-channel alerts."""
 
-    def __init__(self, config_path: str, say_fn, pushover_fn=None, telegram_fn=None, channels_status_fn=None):
+    def __init__(self, config_path: str, say_fn, pushover_fn=None, telegram_fn=None,
+                 channels_status_fn=None, async_dispatch: bool = False):
         self.config_path = config_path
         self._say_fn = say_fn
         self._pushover_fn = pushover_fn
         self._telegram_fn = telegram_fn
         self._channels_status_fn = channels_status_fn
+        self._async_dispatch = async_dispatch
         self._lock = threading.RLock()
         self._config = self._load_config()
         self._cam_status, self._last_fire_ts, self._workers = {}, {}, {}
@@ -333,17 +335,10 @@ class CctvAlarmManager:
                 "action": action, "methods": methods if action == "alarmed" else [],
             })
         if action == "alarmed":
-            self._fire_alarm(cfg, cam_name, kind, methods)
+            self._fire_alarm(cfg, cam_id, cam_name, kind, methods)
         return action
 
-    def _fire_alarm(self, cfg: dict, cam_name: str, kind: str, methods: list):
-        text = format_announcement(cfg["tts_template"], cam_name, kind)
-        logger.warning("[CCTV-ALARM] Triggered (%s / %s -> %s): %s", cam_name, kind, ",".join(methods), text)
-        if "tts" in methods:
-            try:
-                self._say_fn(text, use_tts_volume=bool(cfg.get("bypass_mute", True)), voice=cfg.get("tts_voice") or None)
-            except Exception as exc:
-                logger.error("[CCTV-ALARM] TTS trigger failed: %s", exc)
+    def _dispatch_remote(self, cam_id: str, text: str, methods: list):
         if "pushover" in methods and self._pushover_fn:
             try:
                 self._pushover_fn("CCTV Alert", text, priority=1)
@@ -351,9 +346,27 @@ class CctvAlarmManager:
                 logger.error("[CCTV-ALARM] Pushover trigger failed: %s", exc)
         if "telegram" in methods and self._telegram_fn:
             try:
-                self._telegram_fn("CCTV Alert", text)
+                self._telegram_fn("CCTV Alert", text, cam_id=cam_id)
             except Exception as exc:
                 logger.error("[CCTV-ALARM] Telegram trigger failed: %s", exc)
+
+    def _fire_alarm(self, cfg: dict, cam_id: str, cam_name: str, kind: str, methods: list):
+        text = format_announcement(cfg["tts_template"], cam_name, kind)
+        logger.warning("[CCTV-ALARM] Triggered (%s / %s -> %s): %s", cam_name, kind, ",".join(methods), text)
+        if "tts" in methods:
+            try:
+                self._say_fn(text, use_tts_volume=bool(cfg.get("bypass_mute", True)), voice=cfg.get("tts_voice") or None)
+            except Exception as exc:
+                logger.error("[CCTV-ALARM] TTS trigger failed: %s", exc)
+        remote = [m for m in methods if m in ("pushover", "telegram")]
+        if remote:
+            if self._async_dispatch:
+                threading.Thread(
+                    target=self._dispatch_remote, args=(cam_id, text, remote),
+                    name=f"CctvNotify-{cam_id}", daemon=True,
+                ).start()
+            else:
+                self._dispatch_remote(cam_id, text, remote)
 
     def set_mode(self, mode: str) -> dict:
         if mode not in VALID_MODES:
@@ -406,7 +419,7 @@ class CctvAlarmManager:
         elif method == "telegram":
             if not self._telegram_fn:
                 raise RuntimeError("Telegram is not configured")
-            res = self._telegram_fn("CCTV Alert (Test)", text)
+            res = self._telegram_fn("CCTV Alert (Test)", text, cam_id=cid)
             if isinstance(res, tuple) and not res[0]:
                 raise RuntimeError(res[1] or "Telegram delivery failed")
 
