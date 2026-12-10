@@ -2806,7 +2806,9 @@ def get_cctv_alarm_manager():
         _cctv_alarm_mgr = cctv_alarm.CctvAlarmManager(
             config_path=CCTV_ALARM_CONFIG_FILE,
             say_fn=say,
-            pushover_fn=send_pushover_notification,
+            pushover_fn=send_cctv_pushover,
+            telegram_fn=send_telegram_notification,
+            channels_status_fn=get_cctv_channel_status,
         )
     return _cctv_alarm_mgr
 
@@ -2848,12 +2850,17 @@ def api_cctv_alarm_test():
     if session.get('user_role') != 'admin':
         return jsonify({'status': 'error', 'message': 'Admin authorization required'}), 403
     payload = request.get_json(silent=True) or {}
-    text = get_cctv_alarm_manager().trigger_test(
-        cam_id=payload.get('cam_id'),
-        voice_override=payload.get('tts_voice'),
-        template_override=payload.get('tts_template'),
-    )
-    return jsonify({'status': 'success', 'message': text})
+    method = str(payload.get('method') or 'tts').strip().lower()
+    try:
+        text = get_cctv_alarm_manager().trigger_test(
+            cam_id=payload.get('cam_id'),
+            method=method,
+            voice_override=payload.get('tts_voice'),
+            template_override=payload.get('tts_template'),
+        )
+        return jsonify({'status': 'success', 'method': method, 'message': text})
+    except (ValueError, RuntimeError) as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 400
 
 @app.route('/api/speak', methods=['POST'])
 def manual_speak():
@@ -4133,9 +4140,13 @@ def proxy_wifi_codes():
 PUSHOVER_USER_KEY = os.environ.get("PUSHOVER_USER_KEY", "")
 PUSHOVER_API_TOKEN = os.environ.get("PUSHOVER_API_TOKEN", "")
 
+def _is_env_configured(value):
+    val = str(value or "").strip()
+    return bool(val) and not val.startswith("YOUR_") and val not in ("changeme", "change_me")
+
 def send_pushover_notification(title, message, priority=0, sound="pushover"):
-    if not PUSHOVER_USER_KEY or "YOUR_" in PUSHOVER_USER_KEY:
-        return
+    if not _is_env_configured(PUSHOVER_USER_KEY) or not _is_env_configured(PUSHOVER_API_TOKEN):
+        return False, "Set PUSHOVER_USER_KEY and PUSHOVER_API_TOKEN in .env"
     try:
         payload = {
             "token": PUSHOVER_API_TOKEN,
@@ -4145,9 +4156,56 @@ def send_pushover_notification(title, message, priority=0, sound="pushover"):
             "priority": priority,
             "sound": sound
         }
-        requests.post("https://api.pushover.net/1/messages.json", data=payload, timeout=5)
+        resp = requests.post("https://api.pushover.net/1/messages.json", data=payload, timeout=5)
+        if resp.ok:
+            return True, "Sent"
+        logger.error(f"[PUSHOVER] HTTP {resp.status_code}")
+        return False, f"Pushover HTTP {resp.status_code}"
     except Exception as e:
         logger.error(f"[PUSHOVER] Failed to dispatch alert: {e}")
+        return False, f"Pushover error: {type(e).__name__}"
+
+def send_cctv_pushover(title, message, priority=1):
+    return send_pushover_notification(title, message, priority=priority, sound="siren")
+
+def get_cctv_telegram_config():
+    token = (os.environ.get("CCTV_TELEGRAM_BOT_TOKEN") or os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
+    chat_id = (os.environ.get("CCTV_TELEGRAM_CHAT_ID") or os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
+    return token, chat_id
+
+def get_cctv_channel_status():
+    tg_token, tg_chat = get_cctv_telegram_config()
+    return {
+        "tts": True,
+        "pushover": _is_env_configured(PUSHOVER_USER_KEY) and _is_env_configured(PUSHOVER_API_TOKEN),
+        "telegram": _is_env_configured(tg_token) and _is_env_configured(tg_chat),
+    }
+
+def send_telegram_notification(title, message, bot_token=None, chat_id=None):
+    token, cid = get_cctv_telegram_config()
+    token = (bot_token or token or "").strip()
+    cid = (chat_id or cid or "").strip()
+    if not _is_env_configured(token) or not _is_env_configured(cid):
+        return False, "Set TELEGRAM_BOT_TOKEN and CCTV_TELEGRAM_CHAT_ID (or TELEGRAM_CHAT_ID) in .env"
+    try:
+        resp = requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={
+                "chat_id": cid,
+                "text": f"\U0001f6a8 {title}\n{message}",
+                "disable_notification": False,
+            },
+            timeout=6,
+        )
+        data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+        if resp.ok and data.get("ok"):
+            return True, "Sent"
+        desc = data.get("description") or f"HTTP {resp.status_code}"
+        logger.error("[TELEGRAM] Failed to dispatch alert: %s", desc)
+        return False, f"Telegram API error: {desc}"
+    except Exception as e:
+        logger.error("[TELEGRAM] Failed to dispatch alert: %s", type(e).__name__)
+        return False, f"Telegram request failed: {type(e).__name__}"
 
 # --- VOICE ALERTS LOGIC ---
 ALERTS_FILE = os.path.join(BASE_DIR, 'config/alert_settings.json')
