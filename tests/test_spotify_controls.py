@@ -86,10 +86,30 @@ def test_set_exact_volume(monkeypatch):
 
 def test_now_playing(monkeypatch):
     monkeypatch.setattr(spotify_controls.spotify_hub, "access_token", lambda: "t")
-    p = dict(P, item={"name": "Halo", "artists": [{"name": "Beyoncé"}],
-                      "album": {"images": [{"url": "big"}, {"url": "small"}]}},
+    p = dict(P, shuffle_state=True, smart_shuffle=True,
+             item={"name": "Halo", "artists": [{"name": "Beyoncé"}],
+                   "album": {"images": [{"url": "big"}, {"url": "small"}]}},
              device=dict(P["device"], name="Living Room"))
     out = spotify_controls.now_playing(http=FakeHttp(p))
     assert out["title"] == "Halo" and out["artist"] == "Beyoncé" and out["art"] == "small"
     assert out["playing"] and out["volume"] == 95 and out["device"] == "Living Room"
+    assert out["shuffle"] is True and out["smart_shuffle"] is True
     assert spotify_controls.now_playing(http=FakeHttp(None)) == {"ok": True, "idle": True}
+
+
+def test_shuffle_toggle(monkeypatch):
+    out, calls = run("shuffle", dict(P, shuffle_state=False), monkeypatch)
+    assert out["ok"] and out["shuffle"] is True and out["smart_shuffle"] is False
+    assert calls == [("PUT", "shuffle", {"state": "true"})]
+
+    out, calls = run("shuffle", dict(P, shuffle_state=True, smart_shuffle=True), monkeypatch)
+    assert out["ok"] and out["shuffle"] is False and out["smart_shuffle"] is False
+    assert calls == [("PUT", "shuffle", {"state": "false"})]
+
+
+def test_shuffle_explicit_value(monkeypatch):
+    monkeypatch.setattr(spotify_controls.spotify_hub, "access_token", lambda: "t")
+    http = FakeHttp(dict(P, shuffle_state=True))
+    out = spotify_controls.control("shuffle", http=http, value=True)
+    assert out["ok"] and out["shuffle"] is True
+    assert http.calls == [("PUT", "shuffle", {"state": "true"})]

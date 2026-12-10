@@ -266,6 +266,23 @@
 .sp .btn--line { background: #7644c2; }
 .sp .btn--line:hover { background: #6436ab; }
 
+/* One-click quick commands row under search box */
+.sp__cmds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sp__cmds[hidden] { display: none; }
+.sp__cmd {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  min-height: 36px; padding: 6px 12px 6px 10px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--rule-strong); color: var(--ink);
+  font: 600 13px/1.2 var(--font-sans); cursor: pointer;
+  transition: border-color .15s, background-color .15s, transform .1s;
+}
+.sp__cmd svg { width: 12px; height: 12px; flex: none; fill: var(--line-media); }
+.sp__cmd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp__cmd:hover { border-color: var(--line-media); background: color-mix(in oklab, var(--line-media) 14%, var(--panel-2)); }
+.sp__cmd:active { transform: scale(.97); }
+.sp__cmd:focus-visible { outline: 2px solid var(--line-media); outline-offset: 1px; }
+.sp__cmd:disabled { opacity: .5; cursor: progress; }
+
 /* Transport deck: one flat strip on the Music line. */
 .sp__deck {
   display: flex; align-items: center; gap: 4px; margin-top: 10px; padding: 4px;
@@ -289,6 +306,22 @@
 .sp__btn--main svg { width: 22px; height: 22px; }
 .sp__btn--main .i-pause, .sp__btn--main[data-state="playing"] .i-play { display: none; }
 .sp__btn--main[data-state="playing"] .i-pause { display: block; }
+.sp__btn--shuffle { position: relative; }
+.sp__btn--shuffle[data-shuffle="on"],
+.sp__btn--shuffle[data-shuffle="smart"] {
+  color: var(--line-media);
+  background: color-mix(in oklab, var(--line-media) 14%, transparent);
+}
+.sp__btn--shuffle[data-shuffle="on"]::after,
+.sp__btn--shuffle[data-shuffle="smart"]::after {
+  content: ""; position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px;
+  border-radius: 50%; background: currentColor; transform: translateX(-50%);
+}
+.sp__sparkle {
+  display: none; position: absolute; top: 4px; right: 4px;
+  font-size: 10px; line-height: 1; color: var(--line-media); pointer-events: none;
+}
+.sp__btn--shuffle[data-shuffle="smart"] .sp__sparkle { display: block; }
 
 .sp__level { flex: 0 1 240px; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 4px; }
 .sp__range {
@@ -349,3 +382,20 @@
 .sp__player[data-open="true"] { grid-template-rows: 1fr; opacity: 1; transform: none; }
 .sp__player-in { min-height: 0; overflow: hidden; padding: 0 2px 2px; margin: 0 -2px; }
 @media (prefers-reduced-motion: reduce) { .sp__player { transition: opacity .15s; transform: none; } }
+
+/* Settings: Spotify quick commands dynamic table */
+.sp-cfg-cmds-head {
+  display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 36px; gap: 8px;
+  margin-bottom: 4px; padding: 0 2px; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; color: var(--ink-3);
+}
+.sp-cfg-cmds-head[hidden] { display: none; }
+.sp-cfg-cmd-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 8px; align-items: center;
+}
+.sp-cfg-cmd-row input[data-field="command"] { grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .sp-cfg-cmds-head:not([hidden]) { display: grid; }
+  .sp-cfg-cmd-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 36px; }
+  .sp-cfg-cmd-row input[data-field="command"] { grid-column: auto; }
+}

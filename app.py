@@ -1034,10 +1034,12 @@ spotify_idle.start()  # speaker auto-on when the Hub starts playing, auto-off af
 def spotify_play():
     if session.get('user_role') not in ['admin', 'member']:
         return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
-    query = ((request.get_json(silent=True) or {}).get('query') or '').strip()
+    body = request.get_json(silent=True) or {}
+    query = (body.get('query') or '').strip()
+    title = (body.get('title') or '').strip()[:40]
     if not query:
         return jsonify({'ok': False, 'error': 'Type a song, artist or playlist first.'}), 400
-    result = spotify_hub.play(query)
+    result = spotify_hub.play(query, title=title or None)
     logger.info(f"Spotify play by {session.get('user_role')}: ok={result.get('ok')}")
     if not result.get('ok'):
         logger.info(f"Spotify play failed: {result.get('error')}")
@@ -1045,6 +1047,12 @@ def spotify_play():
         spotify_idle.arm()
     # Always 200: Cloudflare/nginx replace 5xx bodies, which hid the real message.
     return jsonify(result), 200
+
+@app.route('/api/spotify/commands', methods=['GET'])
+def spotify_commands():
+    if session.get('user_role') not in ['admin', 'member']:
+        return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
+    return jsonify({'ok': True, 'commands': spotify_hub.load_settings().get('quick_commands', [])}), 200
 
 @app.route('/api/spotify/control', methods=['POST'])
 def spotify_control():

@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.5" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
-  <link rel="stylesheet" href="/static/css/home.css?v=10" />
+  <link rel="stylesheet" href="/static/css/home.css?v=11" />
   <link rel="stylesheet" href="/static/css/nav.css?v=1" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
@@ -19,9 +19,9 @@
   <script src="/static/js/nav.js?v=1" defer></script>
   <script src="/static/js/motion.js?v=1" defer></script>
   <script src="/static/js/christmas.js?v=2" defer></script>
-  <script src="/static/js/spotify_hub.js?v=5" defer></script>
+  <script src="/static/js/spotify_hub.js?v=6" defer></script>
   <script src="/static/js/nas_backup.js?v=1" defer></script>
-  <script src="/static/js/spotify_player.js?v=2" defer></script>
+  <script src="/static/js/spotify_player.js?v=3" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- PWA Settings -->
@@ -234,6 +234,7 @@
         </div>
         <button id="sp-play" class="btn btn--line sp__play" type="submit" aria-label="Play on the Hub">Play</button>
       </form>
+      <div id="sp-cmds" class="sp__cmds" role="group" aria-label="Quick play commands" hidden></div>
       <div id="sp-player" class="sp__player" data-open="false" inert><div class="sp__player-in">
       <div id="sp-now" class="sp__now" data-state="loading" aria-live="polite">
         <img id="sp-art" class="sp__art" alt="" width="44" height="44" hidden>
@@ -245,6 +246,9 @@
       </div>
       <div class="sp__deck" role="group" aria-label="Spotify controls">
         <div class="sp__transport">
+          <button type="button" id="sp-shuffle" class="sp__btn sp__btn--shuffle" data-sp="shuffle" data-shuffle="off" aria-pressed="false" aria-label="Shuffle off" title="Shuffle: Off">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            <span class="sp__sparkle" aria-hidden="true">✦</span></button>
           <button type="button" class="sp__btn" data-sp="previous" aria-label="Previous track">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12"/><path d="M18 6.5v11a.6.6 0 0 1-.9.5L9.4 12.5a.6.6 0 0 1 0-1l7.7-5.5a.6.6 0 0 1 .9.5z" class="f"/></svg></button>
           <button type="button" id="sp-toggle" class="sp__btn sp__btn--main" data-sp="toggle" data-state="paused" aria-label="Play">
@@ -1799,6 +1803,22 @@
                     <input id="sp-cfg-ip" type="text" inputmode="decimal" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></label>
                 <label class="text-xs text-gray-400 uppercase">Hub name in Spotify
                     <input id="sp-cfg-name" type="text" placeholder="e.g. Living Room display" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></label>
+            </div>
+            <div class="border-t border-gray-700 mt-4 pt-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div>
+                        <h4 class="text-white font-bold text-sm">Quick play commands</h4>
+                        <p class="text-xs text-gray-400">One-click buttons shown under the Home music box. Supports a song, artist, playlist search, or Spotify link/URI.</p>
+                    </div>
+                    <button type="button" onclick="addSpotifyCommandRow(null, true)" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold px-3 py-1.5 rounded">+ Add Command</button>
+                </div>
+                <div id="sp-cfg-cmds-head" class="sp-cfg-cmds-head" hidden>
+                    <span>Button Title</span>
+                    <span>Command / Query or Spotify Link</span>
+                    <span></span>
+                </div>
+                <div id="sp-cfg-cmds" class="space-y-2"></div>
+                <p id="sp-cfg-cmds-empty" class="text-xs text-gray-500 italic">No quick commands yet. Tap + Add Command to create one.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3 mt-3">
                 <button type="button" onclick="saveSpotifySettings()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2 rounded">Save</button>
