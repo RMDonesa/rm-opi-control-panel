@@ -1,27 +1,21 @@
 # Session Handoff
-- **Date:** 2026-12-07
-- **Current branch:** `main` (at `dd69658` + this handoff). All feature branches are merged; the Pi runs `main`.
-- **Last AI used:** Claude Code (Opus 5.5)
+- **Date:** 2026-12-10
+- **Current branch:** `main` (at `505ee7b` + this handoff). Branches `feat/cctv-person-alarm` and `fix/icsee-go2rtc-path-creds` are merged; the Pi runs `main`.
+- **Last AI used:** Antigravity (Gemini 4 Neon)
 - **Completed & verified:**
-  - Script guard (`dd69658`, deployed + restarted): while `/mnt/risk_backup` is not a mount, `/unraid/scripts` hides and `/unraid/run_script` refuses any NAS User Script mentioning `risk_backup`, `bisync` or the old `1_Sync_*` scripts (26 of them, checked live and cached 60 s). It fails closed when the NAS can't be checked.
-  - NAS edits (user approved): a guard line (`mountpoint -q /mnt/risk_backup || exit 1`) was added under the shebang of 20 old User Scripts, with `.bak-20261207` copies kept. `Master_Cloud_Sync` was set to Schedule Disabled by the user. redtop-billing `daily_backup.sh` and `app_snapshot.sh` now write to `/mnt/main_data/backups/redtop-billing/{db_backups,app_snapshots}` (`.bak-20261207` copies kept).
-  - First real OneDrive upload ran on 2026-12-07 at 21:57: state ok, 28 new files, 0 errors. The upload script has no `--dry-run`; the earlier dry run was a one-off manual test. The Pi key is already in Unraid's persistent `authorized_keys`.
-  - OPi backups now go to NAS `root@10.0.100.5:/mnt/main_data/backups/opi/<category>/` (`flask`, `redtop`) via `rsync -a --delete`. 4 are kept locally in `/home/orangepi/backups/<category>/`. The dead `/mnt/risk_backup/RM_OneDrive/backup/flask` target is gone. The Pi never ran rclone itself.
-  - New `system` category: `make_system_backup.sh` (cron Sat 02:45) writes `system_backup_<ts>.tar.gz` (mode 600, about 0.8 MB). It holds the Pi-hole v6 teleporter zip, `mysqldump --all-databases`, `/var/lib/homebridge` (no node_modules or log), `/etc/hb-service`, `/opt/obico-{cc2,u1}/config`, `~/.octoeverywhere-elegoo` (no logs), `/etc/lirc`, `/etc/nginx`, `/etc/systemd/system/*.service`, `go2rtc.yaml`, `~/.secrets`, `/root/.ssh` and a README_RESTORE. Ran it by hand and it was pushed to NAS `opi/system/`. The flask snapshot now skips `.agents` (back to about 12 MB).
-  - All paths are in `backup_paths.conf` (bash-sourced, read by Python through `backup_config.py`).
-  - Push status file `data/opi_backup_status.json` holds `{last_run, state ok|error, message, last_success}`. Exit codes: 2 = NAS unreachable, 3 = push failed. Local copies are never deleted when a push fails.
-  - Ran `make_backup.py` and `backup_to_nas.sh` by hand on the Pi: exit 0, and the archives are listed on the NAS. Tested the NAS-unreachable path against a fake host: exit 2, error status written, local files kept.
-  - `SHOW_LEGACY_CLOUD_SYNC = False` (app.py, RCLONE section): the Backups tab and its menu button are not rendered, `/rclone_status` returns 404 (checked live), and `_legacy_sync_blocked` hides and refuses `Sync_*`/`Resync_*`/`1_Sync_*`/`OneDrive_weekly_bisync` in `/unraid/scripts` and `/unraid/run_script`.
-  - NAS tab card "OneDrive Backup Upload" (`nas_backup_status.py`, `static/js/nas_backup.js`, `.od-*` in custom.css): `/nas/onedrive_backup/status|log|run`. Status is cached 60 s, sizes 10 min. Checked the module output inside the container against the real NAS. Checked the layout with mock data at 375px.
-  - NAS status file format: `{"last_run", "state": running|ok|error, "message", "exit_code", "last_success"}`, at `/mnt/cache_drive/appdata/rclone/logs/backups_to_onedrive.status.json`.
-  - Container recreated (3 new bind mounts). Live cron: push `30 1 * * 0` (moved from Sun 03:00 so it doesn't collide with the NAS upload); flask snapshot `30 2 * * 6`. Old crontab saved at `/root/crontab.before-backups-to-nas.txt` on the Pi.
-- **Files modified:** app.py, backup_to_nas.sh, py/make_backup.py, templates/index.html, static/js/scripts.js, static/css/custom.css, docker/docker-compose.yml, backup/host_configs/root_crontab.txt, docs/CODEMAP*.md; new: backup_paths.conf, backup_config.py, nas_backup_status.py, static/js/nas_backup.js
+  - Inspected Unraid NAS specs (`10.0.100.5`): Intel N100 (4 cores, UHD iGPU), 15 GiB RAM (9.5 GiB used). Chose lightweight camera-native event listeners on the OPi instead of Frigate so the NAS has zero added load.
+  - Built & deployed CCTV Person/Motion Alarm Guard (`d31b032`, `505ee7b`, container rebuilt with new mounts + restarted):
+    - `cctv_clients.py`: pure-Python iCSee DVRIP (`34567`) alarm guard client (`GUARD_REQ` `1500` → `ALARM_REQ` `1504` + `KeepAlive` + 5m backoff on `Ret=205`) and Tapo ONVIF (`2020`) PullPoint client (`IsPeople`, `IsIntrusion`, `IsLineCross`, `IsMotion`). Reads `.env` overrides (`TAPO_USER`/`TAPO_PASS`, `ICSEE_CAM_*`) with in-memory fallback to `GO2RTC_STREAMS_URL` (parsing iCSee RTSP `user=..._password=...` path).
+    - `cctv_alarm.py`: `CctvAlarmManager` with modes (`disarmed` / `schedule` supporting overnight windows like `22:00–06:00` / `armed`), `human` vs `all` filter, per-camera names/toggles/cooldown, Pi speaker TTS via `say()` (selectable voice from `tts_engine.TTS_VOICES`, custom `{camera}`/`{event}` template, night-mute bypass, optional Pushover), and last-25 event ring buffer. Config stored in `config/cctv_alarm.json`.
+    - Flask routes in `app.py` §8: `/api/cctv_alarm/{status,arm,config,test}` (auth verified: 401 unauthenticated).
+    - Mobile-first CCTV Alarm Guard bar + collapsible `⚙ Alarm` drawer in `templates/index.html`, `static/js/cctv_alarm.js`, `static/css/custom.css`, hooked into `static/js/scripts.js`.
+  - Verified live on `opi`: `rm_opi_dashboard` Up, `HTTP /` 200; all 3 iCSee cameras (`10.0.100.{49,54,79}:34567`) `ESTAB` with `Detect.HumanDetection` enabled (`PedRules=4`) and `GUARD_REQ` `Ret=100`; Tapo (`10.0.100.91:2020/1024`) ONVIF PullPoint active.
+  - Unit tests: `python3 -m unittest tests/test_cctv_alarm.py` (11/11 pass) and `node --test tests/christmas.test.js` (3/3 pass); `docs/CODEMAP*.md` updated.
+- **Files modified:** `app.py`, `docker/docker-compose.yml`, `.env.example`, `templates/index.html`, `static/js/scripts.js`, `static/css/custom.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`; new: `cctv_clients.py`, `cctv_alarm.py`, `static/js/cctv_alarm.js`, `tests/test_cctv_alarm.py`
 - **Not verified / risks:**
-  - The card and the Unraid tab's hidden-scripts note haven't been checked in a logged-in browser.
-  - The redtop OPi (`opi-redtop`) has been offline in Tailscale for 15 days and needs an on-site power-cycle. Its newest archive is from Nov 12.
-  - The redtop-billing scripts haven't run with their new paths yet (DB daily at 03:30, app snapshot monthly).
-  - `Manual_Folder_Caching` (array start) and `The Weekly Junk Purge Script` (Sun 03:00) still run; harmless.
-  - The system archive contains keys and passwords, and it reaches OneDrive through the NAS upload (the flask snapshot already holds `.env` and `.ssh`). Toistypuds only exists as old data in NAS `onedrive-Backup/toistypuds`.
+  - Live walk-by event trigger in front of an iCSee camera and Tapo `cam_91` has not been tested by the user yet; if an iCSee camera emits an unexpected `Event` string for human detection, add it to `_HUMAN_KW` in `cctv_clients.py`.
+  - New CCTV Alarm Guard bar/drawer and the previous session's OneDrive Backup card haven't been visually checked in a logged-in browser at 375px / desktop.
+  - Carryover from prior handoff: `opi-redtop` still offline in Tailscale; verify `/mnt/main_data/backups/redtop-billing/db_backups/` has fresh backups.
 - **Current bug / blocker:** None.
-- **Exact next step:** After 03:30, check that `/mnt/main_data/backups/redtop-billing/db_backups/` has a new `redtop_*.db`. Open the NAS tab while logged in and check the card.
-- **Suggested model for next step:** Sonnet 5.5
+- **Exact next step:** Open the CCTV tab while logged in, tap `⚙ Alarm` → **Test Pi Speaker**, walk past one iCSee camera and Tapo `cam_91`, and check **Recent Camera Events** to confirm raw event names classify as `human` before switching to `Sched`/`Arm`.
+- **Suggested model for next step:** Sonnet 5.5 (or fast Gemini) for event-keyword tweaks or UI polish.
