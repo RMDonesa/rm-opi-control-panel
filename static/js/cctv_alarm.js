@@ -126,8 +126,13 @@
   }
 
   function syncAdminVisibility(isAdmin) {
+    const controls = $('ca-admin-controls');
     const btn = $('ca-drawer-btn');
     const drawer = $('cctv-alarm-drawer');
+    if (controls) {
+      controls.classList.toggle('hidden', !isAdmin);
+      controls.hidden = !isAdmin;
+    }
     if (btn) {
       btn.classList.toggle('hidden', !isAdmin);
       btn.hidden = !isAdmin;
@@ -302,6 +307,7 @@
   }
 
   async function setCctvAlarmMode(mode) {
+    if (!isAdminUser()) return;
     setFeedback('Updating mode...', false);
     try {
       const res = await apiJson('/api/cctv_alarm/arm', { mode });

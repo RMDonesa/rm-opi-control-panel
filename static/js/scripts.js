@@ -2328,7 +2328,6 @@ function runDashboardInitialization() {
                 .catch(() => console.log("Could not load BMS parameters."));
 
             if (role === 'admin') {
-                refreshSystemResources();
                 loadFanSettings();
                 loadInvFanSettings();
                 initJwDischargeUI();
@@ -2352,15 +2351,16 @@ function runDashboardInitialization() {
 
     // --- UNIVERSAL BACKGROUND TELEMETRY ---
     updateDashboardGlance();                         // Immediate run on startup
+    refreshSystemResources();                        // Immediate footer stats for all roles
     loadHotspotProfileStatus();
     setInterval(updateDashboardGlance, 4000);        // 1 single combined request every 4s
+    setInterval(refreshSystemResources, 15000);      // Footer CPU/Mem/Temp/Swap/Uptime for all roles
     setInterval(loadHotspotProfileStatus, 15000);
     setInterval(loadSolarGraph, 60000);
     setInterval(pollEmergencyStatus, 3000);
 
     // --- CONDITIONAL LOOP REFRESH ENGINE ---
     if (role === 'admin') {
-        setInterval(refreshSystemResources, 15000);
         setInterval(fetchCpuTemp, 5000);
         setInterval(updateRelayIndicators, 3000);
         setInterval(updateNasStatus, 5000);
@@ -2390,9 +2390,6 @@ function runDashboardInitialization() {
             if (allowed.includes('james-watt-tab') || allowed.includes('member-panel-tab')) { 
                 setInterval(pollJw, 4000); 
                 pollJw(); 
-            }
-            if (allowed.includes('systemResourcesTab')) {
-                setInterval(refreshSystemResources, 15000);
             }
         })
         .catch(err => console.error("Handshake loop context desync mapping errors:", err));
