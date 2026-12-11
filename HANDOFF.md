@@ -1,21 +1,19 @@
 # Session Handoff
-- **Date:** 2026-12-10
-- **Current branch:** `main` (branch `polish/dashboard-ui-perf` merged, pushed; Pi `opi` deployed at merge `efa4b38`, container restarted)
+- **Date:** 2026-12-11
+- **Current branch:** `main` (2 docs commits ahead of origin, not pushed; Pi `opi` deployed at `efa4b38`, dashboard polish/perf)
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - Static gzip in Flask (`_gzip_static_file`, app.py): `send_file` responses were never compressed. Live curl: scripts.js 273→62 KB, chart.min.js 205→70 KB, tailwind 59→10 KB; weak ETag, `If-None-Match` → 304 verified live. Range requests and non-gzip clients untouched (Flask test client, Flask 3.1.0 / Werkzeug 3.1.3).
-  - `getTuyaDevices(force)` in scripts.js: one shared `/load_devices` (57 KB) request, 30 s reuse; wizard forces refresh. Live: 6 → 1 request per page load.
-  - Edge arrows: inline `<style>` in index.html forced `display:flex !important`, overriding theme.css phone hide. Moved to `nav.css` with tokens (light theme OK), focus ring, no infinite breathe animation, z-index 45 (below modals). Slide-in tab animations moved too and now respect reduced motion.
-  - Home (375px): ISP pills stack Up/Down under the name at ≤420px (S2S was clipped); power stations show whole watts, `nowrap`; footer CPU temp 1 decimal; admin buttons inset 16px; App Setup button + Quick Connect placeholder use tokens.
-  - Checked live in the built-in browser at 375px, 1280px and light theme; no console errors after reload.
-- **Files modified:** `app.py`, `static/js/scripts.js`, `static/css/home.css`, `static/css/nav.css`, `templates/index.html` (asset versions bumped), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`.
+  - Dashboard polish + perf (2026-12-10, deployed): static JS/CSS gzip in Flask (`_gzip_static_file`, weak ETag, 304 verified live), `getTuyaDevices()` shared `/load_devices` (6 → 1 per load), edge arrows moved to `nav.css` and hidden on phones again, ISP row / power values / footer temp / admin buttons fixed at 375px. Checked live at 375px, 1280px, light theme.
+  - Pi-hole `misc.dnsmasq_lines` (`local=` + `address=` → `10.0.100.5` NAS NPM) now covers `opi nas photos media dns movies redtop spool n8n` .rmdonesa.com. Before each: `curl --resolve <name>:443:10.0.100.5` → valid cert + 200/30x. After: `dig @10.0.100.40` A = 10.0.100.5, AAAA + TYPE65 empty; Mac loads them from 10.0.100.5 in ~0.05–0.09 s (was 0.4–1.2 s). Backups `/etc/pihole/pihole.toml.bak-20261211-*`.
+  - Public Cloudflare DNS unchanged (all proxied CNAMEs to tunnel `OrangePi-Web`), checked with `cf dns records list`.
+  - `player.rmdonesa.com` identified as a leftover: tunnel route + name on cert `npm-2`, no NPM proxy host (shows NPM "Default Site"), unused in repo.
+- **Files modified:** `docs/SETUP.md` (LAN DNS section), `HANDOFF.md`. Pi: `/etc/pihole/pihole.toml`.
 - **Not verified / risks:**
-  - Not tested on a real iPhone/Android, or on the CCTV tab after the arrow/animation move.
-  - First request per changed static file compresses at level 9 on the Pi (one-time CPU spike, small).
-  - Design detector flagged pre-existing low contrast in admin tabs (white text on light grey/green buttons around index.html lines 325, 483, 488). Not fixed.
-  - Google sign-in script still loads for signed-in users (non-blocking; left alone to avoid touching login).
-  - Carryover: Spotify Quick Play live test; Telegram bot photo permission; unused `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, NPM `location = /cctv-ws`; `.playwright-cli/` untracked (left alone).
+  - `dns.rmdonesa.com` still went via Cloudflare on this Mac at last check (macOS cache; flush was not completed). Pi-hole answer is correct.
+  - Tailscale clients away from home now resolve these names to 10.0.100.5: need subnet routes on; they skip Cloudflare Access login for nas/movies/redtop/dns (home IPs already bypass).
+  - Kept on Cloudflare on purpose: `ai` (Access login even at home, NPM 502 locally), `printer` (NPM cert `npm-9` lacks the name), apex `rmdonesa.com` (`local=` would capture all subdomains), `momocute.fyi`.
+  - Not tested on phones; Pi-hole carryover: Spotify Quick Play test, Telegram bot photo permission, unused `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, NPM `location = /cctv-ws`; admin-tab low-contrast buttons (index.html ~325, 483, 488); `.playwright-cli/` untracked (left alone).
 - **Current bug / blocker:**
-  - SECURITY (carryover): `https://opi.rmdonesa.com/cctv/...` (NPM proxy host 8 `location /cctv/` → MediaMTX) serves camera playlists and segments with no login.
+  - SECURITY (carryover): `https://opi.rmdonesa.com/cctv/...` (NPM proxy host 8 `location /cctv/` → MediaMTX) serves camera playlists and segments with no login. Now also reachable directly on the LAN via 10.0.100.5.
 - **Exact next step:** Put the NPM `/cctv/` location behind Flask auth (nginx `auth_request` to a small Flask `/api/cctv_auth` that checks the session), then test grid, iOS native HLS and preview.
-- **Suggested model for next step:** Opus 5.5 (auth design across NPM + Flask + iOS HLS cookies). For the admin-tab contrast fixes: Sonnet 5.5.
+- **Suggested model for next step:** Opus 5.5 (auth across NPM + Flask + iOS HLS cookies). Optional small jobs: delete `player` tunnel route + DNS record, or add `printer` to an NPM cert then Pi-hole: Sonnet 5.5.
