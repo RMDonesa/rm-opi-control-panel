@@ -1,19 +1,19 @@
 # Session Handoff
 - **Date:** 2026-12-11
-- **Current branch:** `main` (2 docs commits ahead of origin, not pushed; Pi `opi` deployed at `efa4b38`, dashboard polish/perf)
+- **Current branch:** `main` (pushed through `d14c741`; Pi `opi` deployed at `d14c741`)
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - Dashboard polish + perf (2026-12-10, deployed): static JS/CSS gzip in Flask (`_gzip_static_file`, weak ETag, 304 verified live), `getTuyaDevices()` shared `/load_devices` (6 → 1 per load), edge arrows moved to `nav.css` and hidden on phones again, ISP row / power values / footer temp / admin buttons fixed at 375px. Checked live at 375px, 1280px, light theme.
-  - Pi-hole `misc.dnsmasq_lines` (`local=` + `address=` → `10.0.100.5` NAS NPM) now covers `opi nas photos media dns movies redtop spool n8n` .rmdonesa.com. Before each: `curl --resolve <name>:443:10.0.100.5` → valid cert + 200/30x. After: `dig @10.0.100.40` A = 10.0.100.5, AAAA + TYPE65 empty; Mac loads them from 10.0.100.5 in ~0.05–0.09 s (was 0.4–1.2 s). Backups `/etc/pihole/pihole.toml.bak-20261211-*`.
-  - Public Cloudflare DNS unchanged (all proxied CNAMEs to tunnel `OrangePi-Web`), checked with `cf dns records list`.
-  - `player.rmdonesa.com` identified as a leftover: tunnel route + name on cert `npm-2`, no NPM proxy host (shows NPM "Default Site"), unused in repo.
-- **Files modified:** `docs/SETUP.md` (LAN DNS section), `HANDOFF.md`. Pi: `/etc/pihole/pihole.toml`.
+  - CCTV streams now need dashboard sign-in. Flask `/api/cctv_auth` (204 signed in / 401 not, no-store) + session check on Flask's own `/cctv/` proxy (`app.py` §8, `_cctv_signed_in`).
+  - NPM host 8 (NAS) Advanced config pasted by user from `docs/npm/opi-host8-advanced.conf`: internal `location = /_cctv_auth` → Pi :5000, `auth_request` on `/cctv/`, `/cctv-ws`, `/onvif-api/`. `nginx -t` ok; NPM reloaded on save (no restart).
+  - Signed out (curl): `/cctv/`, playlist `cam_49_low/index.m3u8`, `/cctv-ws`, `/onvif-api/` → 401 both via LAN NPM (10.0.100.5) and public Cloudflare (`--resolve` to 104.21.27.245). `/static/` still 200.
+  - Signed in (in-app browser, desktop): `/api/cctv_auth` 204, all 4 cameras playing (readyState 4, time advancing).
+- **Files modified:** `app.py`, `docs/npm/opi-host8-advanced.conf` (new), `docs/SETUP.md` (camera auth section), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`. NAS: NPM proxy host 8 Advanced config (via UI).
 - **Not verified / risks:**
-  - `dns.rmdonesa.com` still went via Cloudflare on this Mac at last check (macOS cache; flush was not completed). Pi-hole answer is correct.
-  - Tailscale clients away from home now resolve these names to 10.0.100.5: need subnet routes on; they skip Cloudflare Access login for nas/movies/redtop/dns (home IPs already bypass).
-  - Kept on Cloudflare on purpose: `ai` (Access login even at home, NPM 502 locally), `printer` (NPM cert `npm-9` lacks the name), apex `rmdonesa.com` (`local=` would capture all subdomains), `momocute.fyi`.
-  - Not tested on phones; Pi-hole carryover: Spotify Quick Play test, Telegram bot photo permission, unused `static/js/cctv-mse.js`, `tests/cctv_mse.test.js`, NPM `location = /cctv-ws`; admin-tab low-contrast buttons (index.html ~325, 483, 488); `.playwright-cli/` untracked (left alone).
+  - iPhone native HLS + `cctv-preview.js` not tested signed in (cookie is same-origin Lax, should be sent).
+  - Each HLS request now makes one NPM → Flask subrequest; fine on desktop, watch Pi load with many viewers.
+  - Not tested: Tailscale clients away from home; the PWA standalone app on phones.
+  - Carryover: `dns.rmdonesa.com` macOS cache; Tailscale subnet routes for Pi-hole local names; `ai`/`printer`/apex kept on Cloudflare; unused `static/js/cctv-mse.js` + `tests/cctv_mse.test.js`; admin-tab low-contrast buttons (index.html ~325, 483, 488); `.playwright-cli/` untracked (left alone); `player` tunnel route leftover.
 - **Current bug / blocker:**
-  - SECURITY (carryover): `https://opi.rmdonesa.com/cctv/...` (NPM proxy host 8 `location /cctv/` → MediaMTX) serves camera playlists and segments with no login. Now also reachable directly on the LAN via 10.0.100.5.
-- **Exact next step:** Put the NPM `/cctv/` location behind Flask auth (nginx `auth_request` to a small Flask `/api/cctv_auth` that checks the session), then test grid, iOS native HLS and preview.
-- **Suggested model for next step:** Opus 5.5 (auth across NPM + Flask + iOS HLS cookies). Optional small jobs: delete `player` tunnel route + DNS record, or add `printer` to an NPM cert then Pi-hole: Sonnet 5.5.
+  - SECURITY: MediaMTX `10.0.100.5:8888` and go2rtc `10.0.100.5:1984` still serve streams with no login to anyone on the LAN/Tailscale (bypasses NPM). Never change go2rtc ports.
+- **Exact next step:** Test CCTV tab on an iPhone (Safari + PWA) signed in; then plan LAN lockdown of MediaMTX/go2rtc (MediaMTX `authInternalUsers`/`authHTTPAddress` or NAS firewall allowing only NPM + Pi), asking before touching NAS services.
+- **Suggested model for next step:** Opus 5.5 (auth/firewall across NAS services). iPhone check alone: Sonnet 5.5.
