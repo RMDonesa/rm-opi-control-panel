@@ -1,19 +1,24 @@
 # Session Handoff
 - **Date:** 2026-12-11
-- **Current branch:** `main` (pushed through `d14c741`; Pi `opi` deployed at `d14c741`)
+- **Current branch:** `main` (pushed through `3387e87`; Pi `opi` deployed at `3387e87`)
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - CCTV streams now need dashboard sign-in. Flask `/api/cctv_auth` (204 signed in / 401 not, no-store) + session check on Flask's own `/cctv/` proxy (`app.py` §8, `_cctv_signed_in`).
-  - NPM host 8 (NAS) Advanced config pasted by user from `docs/npm/opi-host8-advanced.conf`: internal `location = /_cctv_auth` → Pi :5000, `auth_request` on `/cctv/`, `/cctv-ws`, `/onvif-api/`. `nginx -t` ok; NPM reloaded on save (no restart).
-  - Signed out (curl): `/cctv/`, playlist `cam_49_low/index.m3u8`, `/cctv-ws`, `/onvif-api/` → 401 both via LAN NPM (10.0.100.5) and public Cloudflare (`--resolve` to 104.21.27.245). `/static/` still 200.
-  - Signed in (in-app browser, desktop): `/api/cctv_auth` 204, all 4 cameras playing (readyState 4, time advancing).
-- **Files modified:** `app.py`, `docs/npm/opi-host8-advanced.conf` (new), `docs/SETUP.md` (camera auth section), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`. NAS: NPM proxy host 8 Advanced config (via UI).
+  - CCTV Telegram alerts arrived without the snapshot. Cause: Pi → Telegram upload is ~20 KB/s; the
+    300–550 KB `_high` frame hit the 12 s `sendPhoto` timeout (`ConnectionError` in `logs/error.logs`),
+    so it fell back to text. Not caused by the cctv-auth change.
+  - Fix in `app.py`: new `_shrink_snapshot_for_telegram` (≤1280px, JPEG q75/q60, aim ≤200 KB) and
+    `sendPhoto` timeout `(5, 25)`; added `import numpy as np`.
+  - Verified in container on live frames: cam_49 530→119 KB, cam_54 315→112 KB, cam_79 339→235 KB,
+    cam_91 18 KB unchanged; dummy upload to Telegram `getMe` took 1.9 s (was ~30 s for full frame).
+  - `tests/test_cctv_alarm.py` 17/17 pass. Merged `fix/cctv-telegram-snapshot` → main, pushed, Pi
+    pulled + `docker restart rm_opi_dashboard`; container up, HTTP 200.
+- **Files modified:** `app.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
 - **Not verified / risks:**
-  - iPhone native HLS + `cctv-preview.js` not tested signed in (cookie is same-origin Lax, should be sent).
-  - Each HLS request now makes one NPM → Flask subrequest; fine on desktop, watch Pi load with many viewers.
-  - Not tested: Tailscale clients away from home; the PWA standalone app on phones.
-  - Carryover: `dns.rmdonesa.com` macOS cache; Tailscale subnet routes for Pi-hole local names; `ai`/`printer`/apex kept on Cloudflare; unused `static/js/cctv-mse.js` + `tests/cctv_mse.test.js`; admin-tab low-contrast buttons (index.html ~325, 483, 488); `.playwright-cli/` untracked (left alone); `player` tunnel route leftover.
-- **Current bug / blocker:**
-  - SECURITY: MediaMTX `10.0.100.5:8888` and go2rtc `10.0.100.5:1984` still serve streams with no login to anyone on the LAN/Tailscale (bypasses NPM). Never change go2rtc ports.
-- **Exact next step:** Test CCTV tab on an iPhone (Safari + PWA) signed in; then plan LAN lockdown of MediaMTX/go2rtc (MediaMTX `authInternalUsers`/`authHTTPAddress` or NAS firewall allowing only NPM + Pi), asking before touching NAS services.
-- **Suggested model for next step:** Opus 5.5 (auth/firewall across NAS services). iPhone check alone: Sonnet 5.5.
+  - No real alarm or Test alert with photo has been sent since deploy.
+  - cam_79 still ~235 KB (~12 s at current uplink), inside the 25 s window but slow.
+  - Slow Pi → Telegram uplink itself not investigated (MikroTik queue / WAN route?).
+- **Current bug / blocker:** none.
+- **Exact next step:** In the CCTV alarm drawer press Test → Telegram for a camera and confirm the
+  photo arrives; if not, grep only `[TELEGRAM]`/`[CCTV-SNAP]` lines from `logs/error.logs` on the Pi
+  (user approved this narrow grep).
+- **Suggested model for next step:** Sonnet 5.5 (routine check); Opus 5.5 if investigating the uplink.
