@@ -46,3 +46,8 @@
 - `player.rmdonesa.com` has no local record (removed 2026-12-10). It is a leftover: still a route in the Cloudflare tunnel (`OrangePi-Web` → `http://10.0.100.5:80`) and a name on NPM cert `npm-2`, but NPM has no proxy host for it, so it only shows NPM's "Default Site" page. Nothing in this repo uses it. Either delete the tunnel route + DNS record, or add an NPM proxy host for whatever it should serve, then a `local=`/`address=` pair.
 - Away from home: Tailscale clients use Pi-hole and reach `10.0.100.0/24` via the Pi's subnet route; everyone else uses Cloudflare as before.
 - Rollback: `ssh opi 'pihole-FTL --config misc.dnsmasq_lines "[]" && pihole restartdns'` (backups: `/etc/pihole/pihole.toml.bak-20261210-*`).
+
+## Camera streams behind dashboard sign-in (2026-12-11)
+- NPM host 8 `/cctv/` (MediaMTX), `/cctv-ws` (go2rtc) and `/onvif-api/` use nginx `auth_request` to Flask `/api/cctv_auth` (204 signed in, 401 not). Flask's own `/cctv/` proxy checks the session too.
+- The host 8 Advanced config lives in [`docs/npm/opi-host8-advanced.conf`](npm/opi-host8-advanced.conf); paste it in the NPM UI (never edit `8.conf`). Deploy Flask first.
+- Still open on the LAN without login: MediaMTX `10.0.100.5:8888` and go2rtc `:1984` directly (not through NPM).

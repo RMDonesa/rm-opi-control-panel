@@ -2807,8 +2807,23 @@ _CCTV_PROXY_SESSION.mount("http://", _cctv_adapter)
 _CCTV_PROXY_SESSION.mount("https://", _cctv_adapter)
 
 
+def _cctv_signed_in():
+    return session.get('user_role') in ('admin', 'member')
+
+
+@app.route('/api/cctv_auth', methods=['GET', 'HEAD'])
+def api_cctv_auth():
+    """nginx auth_request target for NPM's /cctv/ and /cctv-ws: 204 if signed in, else 401.
+    Empty body and no-store, so nginx never caches a yes for another viewer."""
+    resp = make_response('', 204 if _cctv_signed_in() else 401)
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
 @app.route('/cctv/<path:subpath>', methods=['GET', 'HEAD', 'OPTIONS'])
 def proxy_cctv_mediamtx(subpath):
+    if not _cctv_signed_in():
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
     target_url = f"http://10.0.100.5:8888/{subpath}"
     try:
         upstream = _CCTV_PROXY_SESSION.request(
