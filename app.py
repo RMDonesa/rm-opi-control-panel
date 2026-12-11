@@ -28,6 +28,7 @@ import requests
 import fastdotcom
 from gtts import gTTS
 import cv2
+import numpy as np
 from flask import Flask, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -4362,6 +4363,26 @@ def fetch_cctv_snapshot(cam_id):
     logger.warning("[CCTV-SNAP] Snapshot failed for %s (%s)", cam_id, ", ".join(reasons))
     return None
 
+def _shrink_snapshot_for_telegram(jpeg_bytes, max_side=1280, quality=75, max_bytes=200_000):
+    """Downscale/recompress a snapshot so it uploads fast on the Pi's slow uplink (~20 KB/s to Telegram)."""
+    if not jpeg_bytes or len(jpeg_bytes) <= max_bytes:
+        return jpeg_bytes
+    try:
+        img = cv2.imdecode(np.frombuffer(jpeg_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            return jpeg_bytes
+        h, w = img.shape[:2]
+        scale = min(1.0, max_side / float(max(h, w)))
+        if scale < 1.0:
+            img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        for q in (quality, 60):
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])
+            if ok and (len(buf) <= max_bytes or q == 60):
+                return buf.tobytes()
+    except Exception as exc:
+        logger.warning("[CCTV-SNAP] Shrink failed (%s), sending original", type(exc).__name__)
+    return jpeg_bytes
+
 _MIGRATED_TELEGRAM_CHAT_IDS = {}
 
 def _tg_extract_migrated_id(data):
@@ -4383,7 +4404,7 @@ def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam
         "inline_keyboard": [[{"text": "\U0001f4f9 Open Live Camera", "url": target_url}]]
     }
 
-    photo_bytes = fetch_cctv_snapshot(cam_id) if cam_id else None
+    photo_bytes = _shrink_snapshot_for_telegram(fetch_cctv_snapshot(cam_id)) if cam_id else None
     if photo_bytes:
         for _ in range(2):
             try:
@@ -4396,7 +4417,7 @@ def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam
                         "reply_markup": json.dumps(reply_markup),
                     },
                     files={"photo": (f"{cam_id}.jpg", photo_bytes, "image/jpeg")},
-                    timeout=12,
+                    timeout=(5, 25),
                 )
                 data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
                 if resp.ok and data.get("ok"):
