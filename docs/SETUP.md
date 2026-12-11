@@ -38,8 +38,9 @@
 ## LAN DNS for opi.rmdonesa.com (Pi-hole, 2026-12-10)
 - Home devices reach the dashboard directly via NAS Nginx Proxy Manager (`10.0.100.5`, proxy host 8, Let's Encrypt cert `npm-6`) instead of hairpinning through Cloudflare (~0.45 s → ~0.03 s per CCTV request).
 - Pi-hole (on the Pi, v6) `misc.dnsmasq_lines`, one `local=` + `address=` pair per name:
-  `local=/opi.rmdonesa.com/` + `address=/opi.rmdonesa.com/10.0.100.5`, same for `nas.rmdonesa.com`
+  `local=/opi.rmdonesa.com/` + `address=/opi.rmdonesa.com/10.0.100.5`, same for `nas.rmdonesa.com`, `photos.rmdonesa.com` (Immich, NPM host 4) and `media.rmdonesa.com` (Jellyfin, NPM host 5; added 2026-12-11)
+- Set in the web UI: Settings → All settings (Expert mode) → Miscellaneous → `misc.dnsmasq_lines`, or `pihole-FTL --config misc.dnsmasq_lines` (replaces the whole list). Only add a name that has an NPM proxy host with HTTPS; test first with `curl --resolve <name>:443:10.0.100.5 https://<name>/`.
 - Why not a Pi-hole "Local DNS Record": it only overrides the A record. Cloudflare's AAAA and HTTPS (ECH) records still pass through, so Chrome/Safari try Cloudflare-only ECH against the NAS and fail. `local=` stops forwarding, so AAAA/HTTPS come back empty.
-- `player.rmdonesa.com` has no local record (removed 2026-12-10): NPM has no HTTPS host/cert for it, so it goes through Cloudflare even at home. To make it local, add an NPM proxy host + cert first, then a `local=`/`address=` pair.
+- `player.rmdonesa.com` has no local record (removed 2026-12-10). It is a leftover: still a route in the Cloudflare tunnel (`OrangePi-Web` → `http://10.0.100.5:80`) and a name on NPM cert `npm-2`, but NPM has no proxy host for it, so it only shows NPM's "Default Site" page. Nothing in this repo uses it. Either delete the tunnel route + DNS record, or add an NPM proxy host for whatever it should serve, then a `local=`/`address=` pair.
 - Away from home: Tailscale clients use Pi-hole and reach `10.0.100.0/24` via the Pi's subnet route; everyone else uses Cloudflare as before.
 - Rollback: `ssh opi 'pihole-FTL --config misc.dnsmasq_lines "[]" && pihole restartdns'` (backups: `/etc/pihole/pihole.toml.bak-20261210-*`).
