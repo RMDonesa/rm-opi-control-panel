@@ -7,10 +7,12 @@ clouds or throttling. Also replace the fragile GoodWe website login as the main 
 
 ## System facts
 - GoodWe GW8000-ES-C10 (8 kW hybrid, zero export). MPPT1 = 2 string inputs, MPPT2 = 1.
-- 14 x TW Solar TWMNH66HG625 (625 W) = 8,750 Wp. Installed 3rd week of April 2026. No cleaning on record.
+- 14 x TW Solar TWMNH-66HD625 (625 W) = 8,750 Wp. Installed 3rd week of April 2026. No cleaning on record.
 - Roof tilt about 15 deg (owner estimate), facing north. Checked against 199 days of history: north had the
   steadiest actual/expected ratio (CV 0.126; flat 0.140, west 0.146, south 0.176, east 0.211).
-- Temperature coefficient -0.28 %/C, from the closest listed model (TWMNH-66HD). No 66HG datasheet found.
+- Temperature coefficient -0.28 %/C, TWMNH-66HD datasheet. Nameplate photo confirms the model:
+  Vmp 40.96 V, Imp 15.26 A, Voc 49.30 V, Isc 16.12 A, bifacial 80 %.
+- Battery: CFE-WL15VE, 15.36 kWh each, charging limit 45 C (matches the BMS warning level).
 - CSV history starts 2026-05-06 (5 min, PV total only). SEMS+ keeps about 7 weeks of 1-min history.
 
 ## Goals

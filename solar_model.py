@@ -6,8 +6,8 @@ import math
 
 LAT, LON, TZ_MERIDIAN = 6.1164, 125.1716, 120
 ARRAY_WP = 14 * 625
-ARRAY_TILT_DEG = 10      # faces north; 10 deg fits 7 months of history better than the estimated 15
-TEMP_COEFF = -0.0028     # per deg C, TW Solar TWMNH-66HD (closest published model)
+ARRAY_TILT_DEG = 10      # roof is about 15 deg, facing north; 10 fits 7 months of output with half the seasonal drift
+TEMP_COEFF = -0.0028     # per deg C, TW Solar TWMNH-66HD625 (nameplate model)
 DIFFUSE = 0.13
 DEFAULT_AIR_C = 31.0
 

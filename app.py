@@ -2364,7 +2364,7 @@ def clean_pf_val(val):
 def solar_polling_thread():
     global SOLAR_POLLING_ACTIVE, solar_live_data, alert_config, current_cpu_temp, last_solar_loop_time
     
-    BATTERY_CAPACITY_WH = 32000.0  
+    BATTERY_CAPACITY_WH = 30720.0  # 2 x CFE-WL15VE, 15.36 kWh each (nameplate)
     discharge_history = deque(maxlen=6)
     charge_history = deque(maxlen=6)
 
