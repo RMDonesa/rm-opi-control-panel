@@ -4,6 +4,19 @@ import json
 import hashlib
 import base64
 import requests
+from datetime import datetime
+
+
+def energy_kwh(points):
+    """Integrate [('YYYY-mm-dd HH:MM:SS', kW), ...]; gaps over 15 minutes are skipped."""
+    total, prev = 0.0, None
+    for stamp, kw in points:
+        t = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
+        if prev and 0 < (t - prev[0]).total_seconds() <= 900:
+            total += (kw + prev[1]) / 2 * (t - prev[0]).total_seconds() / 3600
+        prev = (t, kw)
+    return total
+
 
 class DirectSEMS:
     def __init__(self, system_id, account, password):
@@ -72,7 +85,7 @@ class DirectSEMS:
             "user-agent": self.user_agent
         }
 
-    def get_station_data(self):
+    def get_station_data(self, retry=True):
         if not self.token_data or (time.time() - self.token_time > 1800):
             if not self.login():
                 return None
@@ -92,6 +105,7 @@ class DirectSEMS:
         }
 
         metrics = {}
+        e_day = 0.0
         try:
             r = requests.post(flow_url, json=flow_body, headers=headers, timeout=12)
             res = r.json()
@@ -100,6 +114,8 @@ class DirectSEMS:
                 for entry in dl:
                     item_name = entry.get("item")
                     pts = entry.get("powerData", [])
+                    if item_name == "pSystem":
+                        e_day = energy_kwh([(q["tp"], float(q["power"])) for q in pts if q.get("power") is not None])
                     val = 0.0
                     for pt in reversed(pts):
                         p = pt.get("power")
@@ -131,9 +147,12 @@ class DirectSEMS:
                     metrics[item_name] = val
             elif res.get("code") in ["C0602", "100002"]:
                 self.token_data = None
-                return self.get_station_data()
+                return self.get_station_data(retry=False) if retry else None
         except Exception:
             pass
+
+        if "pSystem" not in metrics:
+            return None  # a failed call is a gap, not 0 W
 
         pv_kw = metrics.get("pSystem", 0.0)
         load_kw = metrics.get("pConsum", 0.0)
@@ -172,7 +191,7 @@ class DirectSEMS:
 
         # Parse extracted values
         inv_temp = float(inv_factors.get("Temperature") or 0.0)
-        vac = float(inv_factors.get("Vac") or 230.0)
+        vac = float(inv_factors.get("Vac") or 0.0)
         iac = float(inv_factors.get("Iac") or 0.0)
         backup_pwr = float(inv_factors.get("pBackup") or 0.0) * 1000.0  # kW to W
         
@@ -202,7 +221,8 @@ class DirectSEMS:
                     "d": {
                         "vac1": vac,
                         "output_current": f"{iac} A",
-                        "fac1": 60.0,
+                        "fac1": 0.0,  # SEMS+ telemetry has no frequency
+                        "eDay": round(e_day, 1),
                         "innerTemp": inv_temp,
                         "soc": f"{soc_val}%",
                         "soh": soh_str,
@@ -230,3 +250,14 @@ class DirectSEMS:
                 "soc": str(round(soc_val, 1))
             }
         }
+
+    def get_day_curve(self, day):
+        """One past day as {'pSystem': [(stamp, kW)], 'soc': ..., 'pBat': ...}; GoodWe keeps about 7 weeks.
+        pBat follows the raw API sign: positive = discharging."""
+        if not self.token_data and not self.login():
+            return {}
+        body = {"stationId": self.system_id, "items": ["pSystem", "soc", "pBat"], "timeScale": 1, "timeZone": -8,
+                "startTime": f"{day} 00:00:00", "endTime": f"{day} 23:59:59"}
+        r = requests.post("https://hk-gateway.semsportal.com/web/sems/sems-plant/api/v1/hems/power/statisticsAndPreV2",
+                          json=body, headers=self._get_headers(), timeout=20).json()
+        return {e.get("item"): e.get("powerData", []) for e in (r.get("data") or {}).get("dataList", [])}
