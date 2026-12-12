@@ -5754,7 +5754,7 @@ function populatePrinterDropdownsFromCctvCache() {
                     activeDevices.forEach(d => {
                         if (d.mapping && typeof d.mapping === 'object') {
                             Object.entries(d.mapping).forEach(([dp, info]) => {
-                                if (info.type === 'Boolean' || typeof info === 'object') {
+                                if (info && info.type === 'Boolean') {
                                     const combinedKey = `${d.id}_${dp}`;
                                     options += `<option value="${combinedKey}">${d.name} (Switch ${dp})</option>`;
                                 }
