@@ -538,30 +538,37 @@ function loadDevices(force) {
     // 6. RESTART
     // ==========================================
     
+    // The dialog choice is the confirmation, so the two functions below act at once.
+    function openRestartDialog() {
+        document.getElementById('restart-dialog').showModal();
+    }
+
+    function confirmRestart(target) {
+        document.getElementById('restart-dialog').close();
+        if (target === 'opi') restartOrangePi();
+        else if (target === 'flask') restartFlaskServer();
+    }
+
     function restartOrangePi() {
-        if (confirm("Restart Orange Pi?")) {
-            fetch('/restart', { method: 'POST' }).then(res => res.json())
-            .then(data => alert(data.message)).catch(err => alert("Error: " + err));
-        }
+        fetch('/restart', { method: 'POST' }).then(res => res.json())
+        .then(data => alert(data.message)).catch(err => alert("Error: " + err));
     }
 
     function restartFlaskServer() {
-        if (confirm("Restart the Flask server?\n\nThe dashboard will briefly disconnect and reload automatically.")) {
-            fetch('/restart_flask', { method: 'POST' })
-            .then(r => r.json())
-            .then(data => {
-                if(data.status === 'success') {
-                    document.body.innerHTML = '<div class="flex h-screen items-center justify-center bg-gray-900 text-teal-400 text-2xl animate-pulse font-bold">Restarting Server...</div>';
-                    setTimeout(() => location.reload(), 3000);
-                } else {
-                    alert("Error: " + data.message);
-                }
-            })
-            .catch(err => {
+        fetch('/restart_flask', { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            if(data.status === 'success') {
                 document.body.innerHTML = '<div class="flex h-screen items-center justify-center bg-gray-900 text-teal-400 text-2xl animate-pulse font-bold">Restarting Server...</div>';
                 setTimeout(() => location.reload(), 3000);
-            });
-        }
+            } else {
+                alert("Error: " + data.message);
+            }
+        })
+        .catch(err => {
+            document.body.innerHTML = '<div class="flex h-screen items-center justify-center bg-gray-900 text-teal-400 text-2xl animate-pulse font-bold">Restarting Server...</div>';
+            setTimeout(() => location.reload(), 3000);
+        });
     }
 
 
@@ -2279,9 +2286,7 @@ function initDashboardUI() {
         });
 
         const settingsBtn = document.getElementById('btn-tab-settings');
-        const restartFlaskBtn = document.getElementById('btn-restart-flask');
-        const restartOpiBtn = document.getElementById('btn-restart-opi');
-        const logoutBtn = document.getElementById('btn-logout');
+        const restartCard = document.getElementById('restart-card');
         const solarRefreshBtn = document.getElementById('btn-refresh-solar');
 
         if (role === 'admin') {
@@ -2289,10 +2294,8 @@ function initDashboardUI() {
                 settingsBtn.style.display = 'inline-block';
                 settingsBtn.classList.remove('hidden');
             }
-            if (restartFlaskBtn) restartFlaskBtn.style.display = 'flex';
+            if (restartCard) restartCard.style.display = 'flex';
             if (solarRefreshBtn) solarRefreshBtn.style.display = 'flex';
-            if (restartOpiBtn) restartOpiBtn.style.display = 'block';
-            if (logoutBtn) logoutBtn.className = "bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg w-full md:w-1/2";
             if (isTabVisible('cctv-tab')) {
                 setTimeout(() => populateSettingsMenu(settings), 6000);
             } else {
@@ -2300,10 +2303,8 @@ function initDashboardUI() {
             }
         } else {
             if (settingsBtn) settingsBtn.style.display = 'none';
-            if (restartFlaskBtn) restartFlaskBtn.style.display = 'none';
+            if (restartCard) restartCard.style.display = 'none';
             if (solarRefreshBtn) solarRefreshBtn.style.display = 'none';
-            if (restartOpiBtn) restartOpiBtn.style.display = 'none';
-            if (logoutBtn) logoutBtn.className = "bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg w-full";
         }
 
         // 2. Persist target default tab to local memory

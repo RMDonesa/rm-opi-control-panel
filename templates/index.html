@@ -18,14 +18,14 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.7" />
   <link rel="stylesheet" href="/static/css/theme.css?v=1" />
-  <link rel="stylesheet" href="/static/css/home.css?v=12" />
+  <link rel="stylesheet" href="/static/css/home.css?v=13" />
   <link rel="stylesheet" href="/static/css/nav.css?v=2" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/printers.css?v=2" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
@@ -1978,6 +1978,21 @@
         <button onclick="saveAppSettings()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg active:scale-95">
             💾 SAVE SETTINGS
         </button>
+        <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
+        <div id="restart-card" class="restart-card" style="display:none">
+          <div>
+            <h3>Restart</h3>
+            <p>Restart the dashboard or the whole Orange Pi.</p>
+          </div>
+          <button type="button" id="btn-restart" class="restart-btn" onclick="openRestartDialog()">Restart…</button>
+        </div>
+        <dialog id="restart-dialog" class="restart-dialog" aria-labelledby="restart-dialog-title">
+          <h3 id="restart-dialog-title">What do you want to restart?</h3>
+          <p>Either choice turns off the relays wired to the Orange Pi.</p>
+          <button type="button" class="restart-btn" onclick="confirmRestart('flask')">Dashboard only<small>Offline briefly, then this page reloads.</small></button>
+          <button type="button" class="restart-btn restart-btn--danger" onclick="confirmRestart('opi')">Orange Pi<small>Reboots the whole board and everything running on it.</small></button>
+          <button type="button" class="restart-btn" onclick="this.closest('dialog').close()" autofocus>Cancel</button>
+        </dialog>
       </div>
 
     </div>
@@ -2171,20 +2186,6 @@
     <div id="hotline-detail-list"></div>
   </div>
 </div>
-
-    <div class="flex flex-col items-center gap-4 mt-8 border-t border-gray-800 pt-6 w-full max-w-md mx-auto">
-      <button id="btn-restart-flask" onclick="restartFlaskServer()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 rounded-lg w-full shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2">
-        <span>Restart Flask server</span>
-      </button>
-      
-      <div class="flex flex-col md:flex-row justify-center gap-2 w-full">
-        <button id="btn-restart-opi" onclick="restartOrangePi()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg w-full md:w-1/2">Restart Orange Pi</button>
-        <button id="btn-logout" onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg w-full md:w-1/2">Logout</button>
-      </div>
-    </div>
-
-
-
 
   </div> 
   
@@ -2393,6 +2394,7 @@ document.addEventListener('DOMContentLoaded', () => {
   <span>Swap: <strong id="footerSwap" class="text-sky-300">--%</strong></span>
   <span class="text-gray-600">|</span>
   <span>Uptime: <strong id="footerUptime" class="text-gray-200">--</strong></span>
+  <button type="button" id="btn-logout" onclick="logout()">Logout</button>
 </footer>
 
 </body>
