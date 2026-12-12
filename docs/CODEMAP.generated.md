@@ -682,31 +682,31 @@ Feature-level map: `docs/CODEMAP.md`.
 ## test_sems_live.py (65 lines)
 
 
-## tts_engine.py (363 lines)
+## tts_engine.py (372 lines)
 
 **Other top-level functions**
 
-- 53 `resolve_voice()`
-- 60 `resolve_rate()`
-- 76 `split_segments()`
-- 106 `_cache_path()`
-- 114 `_prune_cache()`
-- 133 `_write_atomic()`
-- 141 `_edge_tts_bytes_async()`
-- 152 `_run_edge_tts()`
-- 163 `_run_gtts()`
-- 172 `synthesize_mp3_bytes()`
-- 210 `get_or_synthesize_file()`
-- 250 `synthesize_to_file()`
-- 257 `cache_status()`
-- 270 `prewarm_sync()`
-- 292 `prewarm_common_alerts()`
-- 325 `prewarm_phrases_async()`
+- 55 `resolve_voice()`
+- 62 `resolve_rate()`
+- 78 `split_segments()`
+- 108 `_cache_path()`
+- 116 `_prune_cache()`
+- 135 `_write_atomic()`
+- 143 `_edge_tts_bytes_async()`
+- 154 `_run_edge_tts()`
+- 165 `_run_gtts()`
+- 174 `synthesize_mp3_bytes()`
+- 212 `get_or_synthesize_file()`
+- 252 `synthesize_to_file()`
+- 259 `cache_status()`
+- 272 `prewarm_sync()`
+- 294 `prewarm_common_alerts()`
+- 327 `prewarm_phrases_async()`
 
 **Background threads started**
 
-- 319 thread `_worker`
-- 362 thread `_worker`
+- 321 thread `_worker`
+- 371 thread `_worker`
 
 
 ## tts_phrases.py (115 lines)
@@ -875,7 +875,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 180 `test_finish_login_unknown_state()`
 
 
-## tests/test_tts_engine.py (157 lines)
+## tests/test_tts_engine.py (167 lines)
 
 
 ## File inventory
@@ -920,7 +920,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `test_hk_gw.py` | 32 |  |
 | `test_sems.py` | 22 |  |
 | `test_sems_live.py` | 65 |  |
-| `tts_engine.py` | 363 |  |
+| `tts_engine.py` | 372 |  |
 | `tts_phrases.py` | 115 |  |
 | `tuya_power.py` | 36 |  |
 | `docker/get-docker.sh` | 817 |  |
@@ -971,7 +971,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_spotify_hub.py` | 314 |  |
 | `tests/test_spotify_idle.py` | 102 |  |
 | `tests/test_spotify_wake.py` | 183 |  |
-| `tests/test_tts_engine.py` | 157 |  |
+| `tests/test_tts_engine.py` | 167 |  |
 
 
 ## templates/index.html (2401 lines)
