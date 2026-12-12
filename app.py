@@ -45,6 +45,7 @@ import tts_engine
 import tts_phrases
 import nas_backup_status
 import cctv_alarm
+import obico_power
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -5938,6 +5939,42 @@ def _printer_monitor_worker():
 threading.Thread(target=_printer_monitor_worker, daemon=True).start()
 threading.Thread(target=_elegoo_mqtt_worker, daemon=True).start()
 
+# Obico (failure detection on the NAS) runs only while a printer is on; see obico_power.py
+def _obico_alert(title, message):
+    token, cid = get_cctv_telegram_config()
+    cid = _MIGRATED_TELEGRAM_CHAT_IDS.get(cid, cid)
+    if not _is_env_configured(token) or not _is_env_configured(cid):
+        logger.error("[ObicoPower] Telegram is not configured, alert not sent")
+        return
+    try:
+        resp = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                             json={"chat_id": cid, "text": f"\u26a0\ufe0f {title}\n{message}"}, timeout=12)
+        if not resp.ok:
+            logger.error(f"[ObicoPower] Telegram alert failed: HTTP {resp.status_code}")
+    except requests.RequestException as e:
+        logger.error(f"[ObicoPower] Telegram alert failed: {type(e).__name__}")  # never log the URL: it holds the token
+
+obico = obico_power.ObicoPower(
+    printers_online=lambda: any(p["online"] for p in printer_monitor_state["printers"].values()),
+    monitoring_enabled=lambda: printer_monitor_state["monitoring_enabled"],
+    notify=_obico_alert,
+    settings_file=os.path.join(BASE_DIR, "config/obico_power.json"),
+    ssh=obico_power.make_ssh(NAS_IP, NAS_USER, NAS_SSH_KEY),
+    http_ready=obico_power.make_http_ready(f"http://{NAS_IP}:3334/"),
+)
+obico.start()
+
+@app.route('/api/printers/obico-mode', methods=['POST'])
+def api_printers_obico_mode():
+    try:
+        obico.set_mode((request.get_json(silent=True) or {}).get("mode"))
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except OSError as e:
+        logger.error(f"[ObicoPower] Could not save mode: {e}")
+        return jsonify({"success": False, "error": "Could not save the setting"}), 500
+    return jsonify({"success": True, "obico": obico.status()})
+
 @app.route('/api/printers/power-on', methods=['POST'])
 def api_printers_power_on():
     data = request.get_json(silent=True) or {}
@@ -5950,6 +5987,7 @@ def api_printers_power_on():
         return jsonify({"success": False, "error": "No Tuya smart switch linked to this printer"}), 400
     ok = _trigger_tuya_poweroff(dev_id, state=True)
     if ok:
+        obico.printer_power_on()
         return jsonify({"success": True, "message": "Power-on command sent"})
     return jsonify({"success": False, "error": "Failed to send Tuya power-on command"}), 502
 
@@ -6071,6 +6109,7 @@ def api_printers_status():
             "monitoring_enabled": p_state.get("monitoring_enabled", True),
             "printers": p_state.get("printers", {}),
             "shutdown_rules": p_state.get("shutdown_rules", {}),
+            "obico": obico.status(),
             "tuya_devices": tuya_list
         })
     except Exception as err:

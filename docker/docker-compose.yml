@@ -38,6 +38,7 @@ services:
       - /home/orangepi/flask/nas_backup_status.py:/home/orangepi/flask/nas_backup_status.py:ro
       - /home/orangepi/flask/cctv_clients.py:/home/orangepi/flask/cctv_clients.py:ro
       - /home/orangepi/flask/cctv_alarm.py:/home/orangepi/flask/cctv_alarm.py:ro
+      - /home/orangepi/flask/obico_power.py:/home/orangepi/flask/obico_power.py:ro
       - /home/orangepi/flask/backup_config.py:/home/orangepi/flask/backup_config.py:ro
       - /home/orangepi/flask/backup_paths.conf:/home/orangepi/flask/backup_paths.conf:ro
       - /home/orangepi/flask/generate_daily_codes.py:/home/orangepi/flask/generate_daily_codes.py:ro

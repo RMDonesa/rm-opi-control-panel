@@ -227,3 +227,26 @@
   .pr-table tbody tr:not(:has(td[colspan])) td:nth-child(4) { display: none; }
   .pr-table tbody tr:not(:has(td[colspan])) td:nth-child(5) { grid-column: 3; grid-row: 1 / span 2; }
 }
+
+/* ---------- Obico power (NAS container) ---------- */
+.pr-obico {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+  margin-top: 16px; padding: 16px; border-radius: var(--r-md); background: var(--ground); border: 1px solid var(--rule);
+}
+.pr-obico__info { flex: 1 1 220px; min-width: 0; }
+.pr-obico__info h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.pr-obico__state { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.pr-obico__state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.pr-obico__state[data-tone="ok"]::before { background: var(--ok); }
+.pr-obico__state[data-tone="warn"]::before { background: var(--warn); }
+.pr-obico__state[data-tone="bad"] { color: var(--bad); }
+.pr-obico__state[data-tone="bad"]::before { background: var(--bad); }
+.pr-obico__detail { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); }
+.pr-obico__modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-sm); background: var(--panel-2); border: 1px solid var(--rule); }
+.pr-obico__modes button {
+  min-height: 40px; padding: 0 14px; border: 0; border-radius: calc(var(--r-sm) - 2px);
+  background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.pr-obico__modes button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--rule-strong); }
+.pr-obico__modes button:focus-visible { outline: 2px solid var(--line); outline-offset: 1px; }
+.pr-obico__modes button:disabled { opacity: .5; cursor: default; }

@@ -5780,6 +5780,7 @@ function fetchPrinterStatus() {
         .then(data => {
             const printers = data.printers || {};
             const rules = data.shutdown_rules || data.rules || {};
+            window.renderObicoPower?.(data.obico);
 
             // Snapmaker U1
             const u1 = printers.snapmaker_u1 || {};
@@ -5937,7 +5938,10 @@ function fetchPrinterStatus() {
                 }
             });
         })
-        .catch(err => console.error("Printer poll error:", err));
+        .catch(err => {
+            console.error("Printer poll error:", err);
+            window.renderObicoPower?.(null);
+        });
 }
 
 function savePrinterRule(printerKey) {
