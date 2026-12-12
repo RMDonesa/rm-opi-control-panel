@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/static/css/home.css?v=12" />
   <link rel="stylesheet" href="/static/css/nav.css?v=2" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
+  <link rel="stylesheet" href="/static/css/printers.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1" defer></script>
@@ -1323,364 +1324,351 @@
 </div>
 
 <!-- 12.5 3D PRINTER CAM TAB -->
-<div id="printers-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-emerald-500/40 max-w-5xl mx-auto shadow-2xl space-y-6">
-    <div class="flex items-center justify-between pb-3 border-b border-gray-700">
+<div id="printers-tab" class="tab hidden max-w-5xl mx-auto">
+    <div class="pr-head">
       <div>
-        <h2 class="text-base font-bold text-gray-100 flex items-center gap-2">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          3D Printers & Telemetry Safety Interlock
-        </h2>
-        <p class="text-xs text-gray-400">Real-time Moonraker/MQTT telemetry and automated Tuya safety shutdown</p>
+        <h2><span class="chip" data-line="media">Media</span> 3D Printers</h2>
+        <p class="pr-head__sub">Moonraker &amp; MQTT telemetry with Tuya safety interlock</p>
       </div>
-      <button onclick="fetchPrinterStatus()" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded text-xs text-gray-200 transition">Refresh Telemetry</button>
+      <button type="button" onclick="fetchPrinterStatus()" class="btn btn--ghost pr-refresh">Refresh telemetry</button>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="pr-grid">
       <!-- Snapmaker U1 Card -->
-      <div class="bg-gray-900/60 rounded-xl border border-gray-700 p-4 space-y-3.5 shadow-lg">
-        <div class="flex items-center justify-between border-b border-gray-700/60 pb-2.5">
-          <div class="flex items-center gap-2">
-            <span id="badge-snapmaker-u1" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-700 text-gray-300">Offline</span>
-            <span class="font-bold text-gray-100 text-sm">Snapmaker U1</span>
+      <article class="pr-card" aria-labelledby="pr-title-snapmaker-u1">
+        <div class="pr-card__head">
+          <div class="pr-card__id">
+            <div class="pr-card__title-row">
+              <h3 id="pr-title-snapmaker-u1" class="pr-card__title">Snapmaker U1</h3>
+              <span id="badge-snapmaker-u1">Offline</span>
+            </div>
+            <span class="pr-card__host">10.0.100.85:7125</span>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] text-gray-400 font-mono hidden sm:inline">10.0.100.85:7125</span>
-            <button type="button" id="btn-poweron-snapmaker-u1" onclick="powerOnPrinter('snapmaker_u1')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer">⚡ Turn On</button>
-            <button type="button" id="btn-poweroff-snapmaker-u1" onclick="powerOffPrinter('snapmaker_u1')" disabled class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed opacity-60">⏻ Turn Off</button>
+          <div class="pr-power">
+            <button type="button" id="btn-poweron-snapmaker-u1" onclick="powerOnPrinter('snapmaker_u1')" class="bg-emerald-600">Turn On</button>
+            <button type="button" id="btn-poweroff-snapmaker-u1" onclick="powerOffPrinter('snapmaker_u1')" disabled>Turn Off</button>
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
-            <span class="text-[10px] uppercase text-gray-400 block">State</span>
-            <span id="state-snapmaker-u1" class="text-xs font-semibold text-gray-200 uppercase">--</span>
+        <div class="pr-metrics">
+          <div class="pr-metric">
+            <span class="pr-metric__label">State</span>
+            <span id="state-snapmaker-u1" class="pr-metric__val pr-metric__val--state">--</span>
           </div>
-          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
-            <span class="text-[10px] uppercase text-gray-400 block">T0 Hotend</span>
-            <span id="temp-ext-snapmaker-u1" class="text-sm font-bold text-amber-400">--°C</span>
+          <div class="pr-metric">
+            <span class="pr-metric__label">T0 Hotend</span>
+            <span id="temp-ext-snapmaker-u1" class="pr-metric__val pr-metric__val--hot">--°C</span>
           </div>
-          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
-            <span class="text-[10px] uppercase text-gray-400 block">Heatbed</span>
-            <span id="temp-bed-snapmaker-u1" class="text-sm font-bold text-sky-400">--°C</span>
-          </div>
-        </div>
-
-        <div>
-          <span class="text-[10px] text-gray-400 uppercase tracking-wider block mb-1">4-Toolhead Assembly</span>
-          <div class="grid grid-cols-4 gap-2 text-center bg-gray-800/60 p-2 rounded-lg border border-gray-700/50">
-            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
-              <span class="text-[9px] text-gray-400 block font-mono">T0</span>
-              <span id="temp-t0-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
-            </div>
-            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
-              <span class="text-[9px] text-gray-400 block font-mono">T1</span>
-              <span id="temp-t1-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
-            </div>
-            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
-              <span class="text-[9px] text-gray-400 block font-mono">T2</span>
-              <span id="temp-t2-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
-            </div>
-            <div class="p-1 rounded bg-gray-900/60 border border-gray-700/40">
-              <span class="text-[9px] text-gray-400 block font-mono">T3</span>
-              <span id="temp-t3-snapmaker-u1" class="text-xs font-semibold text-amber-300">--°C</span>
-            </div>
+          <div class="pr-metric">
+            <span class="pr-metric__label">Heatbed</span>
+            <span id="temp-bed-snapmaker-u1" class="pr-metric__val pr-metric__val--bed">--°C</span>
           </div>
         </div>
 
-        <div>
-          <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+        <div class="pr-tools-wrap">
+          <span class="pr-sublabel">4-toolhead assembly</span>
+          <div class="pr-tools">
+            <div class="pr-tool">
+              <span class="pr-tool__id">T0</span>
+              <span id="temp-t0-snapmaker-u1" class="pr-tool__val">--°C</span>
+            </div>
+            <div class="pr-tool">
+              <span class="pr-tool__id">T1</span>
+              <span id="temp-t1-snapmaker-u1" class="pr-tool__val">--°C</span>
+            </div>
+            <div class="pr-tool">
+              <span class="pr-tool__id">T2</span>
+              <span id="temp-t2-snapmaker-u1" class="pr-tool__val">--°C</span>
+            </div>
+            <div class="pr-tool">
+              <span class="pr-tool__id">T3</span>
+              <span id="temp-t3-snapmaker-u1" class="pr-tool__val">--°C</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pr-prog">
+          <div class="pr-prog__head">
             <span>Progress</span>
-            <span id="prog-snapmaker-u1" class="font-bold text-gray-200">0%</span>
+            <span id="prog-snapmaker-u1" class="pr-prog__pct">0%</span>
           </div>
-          <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden border border-gray-700/50">
-            <div id="progbar-snapmaker-u1" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          <div class="pr-bar">
+            <div id="progbar-snapmaker-u1" class="pr-bar__fill" style="width: 0%"></div>
           </div>
-          <div class="grid grid-cols-2 gap-2 mt-2 text-center">
-            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
-              <span class="text-[10px] text-gray-400 uppercase">Print Time</span>
-              <span id="ptime-snapmaker-u1" class="text-[11px] font-mono font-semibold text-gray-200">--</span>
-            </div>
-            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
-              <span class="text-[10px] text-gray-400 uppercase">Time Left</span>
-              <span id="tleft-snapmaker-u1" class="text-[11px] font-mono font-semibold text-teal-300">--</span>
-            </div>
-            <div class="col-span-2 bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
-              <span class="text-[10px] text-gray-400 uppercase">Est. Finish</span>
-              <span id="estfin-snapmaker-u1" class="text-[11px] font-mono font-semibold text-amber-300">--</span>
-            </div>
+          <dl class="pr-times">
+            <div><dt>Print time</dt><dd id="ptime-snapmaker-u1">--</dd></div>
+            <div><dt>Time left</dt><dd id="tleft-snapmaker-u1" class="pr-times__left">--</dd></div>
+            <div><dt>Est. finish</dt><dd id="estfin-snapmaker-u1">--</dd></div>
+          </dl>
+        </div>
+
+        <div class="pr-subsec">
+          <div class="pr-subsec__row">
+            <span class="pr-subsec__title">Live camera</span>
+            <label class="pr-switch" aria-label="Toggle Snapmaker U1 live camera">
+              <input type="checkbox" id="cam-toggle-snapmaker-u1" onchange="togglePrinterCamera('snapmaker-u1')">
+              <span class="pr-switch__track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div id="cam-box-snapmaker-u1" class="hidden pr-cam-box">
+            <img id="cam-img-snapmaker-u1" alt="Snapmaker U1 Camera">
+            <span id="cam-status-snapmaker-u1" class="pr-cam-badge">OFF</span>
           </div>
         </div>
 
-        <div class="bg-gray-800/70 p-2.5 rounded-lg border border-gray-700/60 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-gray-200">📷 Live Camera</span>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="cam-toggle-snapmaker-u1" class="sr-only peer" onchange="togglePrinterCamera('snapmaker-u1')">
-              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
-            </label>
-          </div>
-          <div id="cam-box-snapmaker-u1" class="hidden rounded-lg overflow-hidden bg-black border border-gray-700 aspect-video relative">
-            <img id="cam-img-snapmaker-u1" alt="Snapmaker U1 Camera" class="w-full h-full object-contain">
-            <span id="cam-status-snapmaker-u1" class="absolute bottom-1.5 right-2 text-[10px] font-mono bg-black/70 text-teal-300 px-1.5 py-0.5 rounded">OFF</span>
-          </div>
-        </div>
-
-        <div class="bg-gray-800/70 p-3 rounded-lg border border-gray-700/60 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-gray-200">Auto-Shutdown Interlock</span>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="rule-enable-snapmaker-u1" class="sr-only peer" onchange="savePrinterRule('snapmaker_u1')">
-              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+        <div class="pr-subsec">
+          <div class="pr-subsec__row">
+            <span class="pr-subsec__title">Auto-shutdown interlock</span>
+            <label class="pr-switch pr-switch--ok" aria-label="Enable Snapmaker U1 auto-shutdown interlock">
+              <input type="checkbox" id="rule-enable-snapmaker-u1" onchange="savePrinterRule('snapmaker_u1')">
+              <span class="pr-switch__track" aria-hidden="true"></span>
             </label>
           </div>
 
-          <div>
-            <label class="block text-[11px] text-gray-400 mb-1">Tuya Smart Switch Relay</label>
-            <select id="rule-tuya-snapmaker-u1" onfocus="populatePrinterDropdownsFromCctvCache()" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1.5 focus:border-emerald-500 outline-none" onchange="savePrinterRule('snapmaker_u1')">
+          <div class="pr-field">
+            <label for="rule-tuya-snapmaker-u1">Tuya smart switch relay</label>
+            <select id="rule-tuya-snapmaker-u1" onfocus="populatePrinterDropdownsFromCctvCache()" class="pr-select" onchange="savePrinterRule('snapmaker_u1')">
               <option value="">-- Select Smart Switch --</option>
             </select>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] text-gray-400 mb-1">Safety Cooldown</label>
-              <div class="flex items-center gap-1">
-                <input type="number" id="rule-temp-snapmaker-u1" value="50" min="30" max="80" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('snapmaker_u1')">
-                <span class="text-xs text-gray-400">°C</span>
+          <div class="pr-field-grid">
+            <div class="pr-field">
+              <label for="rule-temp-snapmaker-u1">Safety cooldown</label>
+              <div class="pr-unit">
+                <input type="number" id="rule-temp-snapmaker-u1" value="50" min="30" max="80" onchange="savePrinterRule('snapmaker_u1')">
+                <span>°C</span>
               </div>
             </div>
-            <div>
-              <label class="block text-[10px] text-gray-400 mb-1">Cooldown Buffer</label>
-              <div class="flex items-center gap-1">
-                <input type="number" id="rule-delay-snapmaker-u1" value="5" min="0" max="60" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('snapmaker_u1')">
-                <span class="text-xs text-gray-400">min</span>
+            <div class="pr-field">
+              <label for="rule-delay-snapmaker-u1">Cooldown buffer</label>
+              <div class="pr-unit">
+                <input type="number" id="rule-delay-snapmaker-u1" value="5" min="0" max="60" onchange="savePrinterRule('snapmaker_u1')">
+                <span>min</span>
               </div>
             </div>
           </div>
-              <button type="button" id="btn-save-snapmaker-u1" onclick="savePrinterRule('snapmaker_u1')" class="w-full mt-3 py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer">
-                <span>💾 Save Snapmaker Settings</span>
-              </button>
-          <div id="rule-status-snapmaker-u1" class="mt-2 p-2 rounded-lg bg-gray-900/90 border border-gray-700 text-center text-[11px] font-mono text-gray-400">
-            ⚪ Interlock status loading...
+
+          <button type="button" id="btn-save-snapmaker-u1" onclick="savePrinterRule('snapmaker_u1')" class="pr-save-btn bg-emerald-600 hover:bg-emerald-500">
+            <span>Save Snapmaker settings</span>
+          </button>
+
+          <div id="rule-status-snapmaker-u1" role="status">
+            Interlock status loading…
           </div>
         </div>
-      </div>
+      </article>
 
       <!-- Elegoo Centauri Carbon 2 Card -->
-      <div class="bg-gray-900/60 rounded-xl border border-gray-700 p-4 space-y-3.5 shadow-lg">
-        <div class="flex items-center justify-between border-b border-gray-700/60 pb-2.5">
-          <div class="flex items-center gap-2">
-            <span id="badge-elegoo-cc2" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-700 text-gray-300">Offline</span>
-            <span class="font-bold text-gray-100 text-sm">Elegoo CC2</span>
+      <article class="pr-card" aria-labelledby="pr-title-elegoo-cc2">
+        <div class="pr-card__head">
+          <div class="pr-card__id">
+            <div class="pr-card__title-row">
+              <h3 id="pr-title-elegoo-cc2" class="pr-card__title">Elegoo CC2</h3>
+              <span id="badge-elegoo-cc2">Offline</span>
+            </div>
+            <span class="pr-card__host">10.0.100.82:1883</span>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] text-gray-400 font-mono hidden sm:inline">10.0.100.82:1883</span>
-            <button type="button" id="btn-poweron-elegoo-cc2" onclick="powerOnPrinter('elegoo_cc2')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer">⚡ Turn On</button>
-            <button type="button" id="btn-poweroff-elegoo-cc2" onclick="powerOffPrinter('elegoo_cc2')" disabled class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed opacity-60">⏻ Turn Off</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
-            <span class="text-[10px] uppercase text-gray-400 block">State</span>
-            <span id="state-elegoo-cc2" class="text-xs font-semibold text-gray-200 uppercase">--</span>
-          </div>
-          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
-            <span class="text-[10px] uppercase text-gray-400 block">Hotend</span>
-            <span id="temp-ext-elegoo-cc2" class="text-sm font-bold text-amber-400">--°C</span>
-          </div>
-          <div class="bg-gray-800/80 p-2 rounded-lg border border-gray-700/60">
-            <span class="text-[10px] uppercase text-gray-400 block">Heatbed</span>
-            <span id="temp-bed-elegoo-cc2" class="text-sm font-bold text-sky-400">--°C</span>
+          <div class="pr-power">
+            <button type="button" id="btn-poweron-elegoo-cc2" onclick="powerOnPrinter('elegoo_cc2')" class="bg-emerald-600">Turn On</button>
+            <button type="button" id="btn-poweroff-elegoo-cc2" onclick="powerOffPrinter('elegoo_cc2')" disabled>Turn Off</button>
           </div>
         </div>
 
-        <div>
-          <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+        <div class="pr-metrics">
+          <div class="pr-metric">
+            <span class="pr-metric__label">State</span>
+            <span id="state-elegoo-cc2" class="pr-metric__val pr-metric__val--state">--</span>
+          </div>
+          <div class="pr-metric">
+            <span class="pr-metric__label">Hotend</span>
+            <span id="temp-ext-elegoo-cc2" class="pr-metric__val pr-metric__val--hot">--°C</span>
+          </div>
+          <div class="pr-metric">
+            <span class="pr-metric__label">Heatbed</span>
+            <span id="temp-bed-elegoo-cc2" class="pr-metric__val pr-metric__val--bed">--°C</span>
+          </div>
+        </div>
+
+        <div class="pr-prog">
+          <div class="pr-prog__head">
             <span>Progress</span>
-            <span id="prog-elegoo-cc2" class="font-bold text-gray-200">0%</span>
+            <span id="prog-elegoo-cc2" class="pr-prog__pct">0%</span>
           </div>
-          <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden border border-gray-700/50">
-            <div id="progbar-elegoo-cc2" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          <div class="pr-bar">
+            <div id="progbar-elegoo-cc2" class="pr-bar__fill" style="width: 0%"></div>
           </div>
-          <div class="grid grid-cols-2 gap-2 mt-2 text-center">
-            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
-              <span class="text-[10px] text-gray-400 uppercase">Print Time</span>
-              <span id="ptime-elegoo-cc2" class="text-[11px] font-mono font-semibold text-gray-200">--</span>
-            </div>
-            <div class="bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
-              <span class="text-[10px] text-gray-400 uppercase">Time Left</span>
-              <span id="tleft-elegoo-cc2" class="text-[11px] font-mono font-semibold text-teal-300">--</span>
-            </div>
-            <div class="col-span-2 bg-gray-800/70 px-2 py-1 rounded border border-gray-700/50 flex justify-between items-center">
-              <span class="text-[10px] text-gray-400 uppercase">Est. Finish</span>
-              <span id="estfin-elegoo-cc2" class="text-[11px] font-mono font-semibold text-amber-300">--</span>
-            </div>
-          </div>
+          <dl class="pr-times">
+            <div><dt>Print time</dt><dd id="ptime-elegoo-cc2">--</dd></div>
+            <div><dt>Time left</dt><dd id="tleft-elegoo-cc2" class="pr-times__left">--</dd></div>
+            <div><dt>Est. finish</dt><dd id="estfin-elegoo-cc2">--</dd></div>
+          </dl>
         </div>
 
-        <div class="bg-gray-800/70 p-2.5 rounded-lg border border-gray-700/60 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-gray-200">📷 Live Camera</span>
-            <div class="flex items-center gap-2">
-              <select id="cam-source-elegoo-cc2" onchange="switchElegooCamSource()" class="bg-gray-900 text-gray-200 text-[11px] border border-gray-600 rounded px-1.5 py-0.5 outline-none focus:border-teal-500">
+        <div class="pr-subsec">
+          <div class="pr-subsec__row">
+            <span class="pr-subsec__title">Live camera</span>
+            <div class="pr-subsec__controls">
+              <select id="cam-source-elegoo-cc2" onchange="switchElegooCamSource()" class="pr-select-sm" aria-label="Elegoo CC2 camera source">
                 <option value="builtin">Built-in</option>
                 <option value="tapo">Tapo C100</option>
               </select>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="cam-toggle-elegoo-cc2" class="sr-only peer" onchange="togglePrinterCamera('elegoo-cc2')">
-                <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+              <label class="pr-switch" aria-label="Toggle Elegoo CC2 live camera">
+                <input type="checkbox" id="cam-toggle-elegoo-cc2" onchange="togglePrinterCamera('elegoo-cc2')">
+                <span class="pr-switch__track" aria-hidden="true"></span>
               </label>
             </div>
           </div>
-          <div id="cam-box-elegoo-cc2" class="hidden rounded-lg overflow-hidden bg-black border border-gray-700 aspect-video relative">
-            <img id="cam-img-elegoo-cc2" alt="Elegoo CC2 Camera" class="w-full h-full object-contain">
-            <span id="cam-status-elegoo-cc2" class="absolute bottom-1.5 right-2 text-[10px] font-mono bg-black/70 text-teal-300 px-1.5 py-0.5 rounded">OFF</span>
+          <div id="cam-box-elegoo-cc2" class="hidden pr-cam-box">
+            <img id="cam-img-elegoo-cc2" alt="Elegoo CC2 Camera">
+            <span id="cam-status-elegoo-cc2" class="pr-cam-badge">OFF</span>
           </div>
         </div>
 
-        <div class="bg-gray-800/70 p-3 rounded-lg border border-gray-700/60 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-gray-200">Auto-Shutdown Interlock</span>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="rule-enable-elegoo-cc2" class="sr-only peer" onchange="savePrinterRule('elegoo_cc2')">
-              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+        <div class="pr-subsec">
+          <div class="pr-subsec__row">
+            <span class="pr-subsec__title">Auto-shutdown interlock</span>
+            <label class="pr-switch pr-switch--ok" aria-label="Enable Elegoo CC2 auto-shutdown interlock">
+              <input type="checkbox" id="rule-enable-elegoo-cc2" onchange="savePrinterRule('elegoo_cc2')">
+              <span class="pr-switch__track" aria-hidden="true"></span>
             </label>
           </div>
 
-          <div>
-            <label class="block text-[11px] text-gray-400 mb-1">Tuya Smart Switch Relay</label>
-            <select id="rule-tuya-elegoo-cc2" onfocus="populatePrinterDropdownsFromCctvCache()" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1.5 focus:border-emerald-500 outline-none" onchange="savePrinterRule('elegoo_cc2')">
+          <div class="pr-field">
+            <label for="rule-tuya-elegoo-cc2">Tuya smart switch relay</label>
+            <select id="rule-tuya-elegoo-cc2" onfocus="populatePrinterDropdownsFromCctvCache()" class="pr-select" onchange="savePrinterRule('elegoo_cc2')">
               <option value="">-- Select Smart Switch --</option>
             </select>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] text-gray-400 mb-1">Safety Cooldown</label>
-              <div class="flex items-center gap-1">
-                <input type="number" id="rule-temp-elegoo-cc2" value="50" min="30" max="80" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('elegoo_cc2')">
-                <span class="text-xs text-gray-400">°C</span>
+          <div class="pr-field-grid">
+            <div class="pr-field">
+              <label for="rule-temp-elegoo-cc2">Safety cooldown</label>
+              <div class="pr-unit">
+                <input type="number" id="rule-temp-elegoo-cc2" value="50" min="30" max="80" onchange="savePrinterRule('elegoo_cc2')">
+                <span>°C</span>
               </div>
             </div>
-            <div>
-              <label class="block text-[10px] text-gray-400 mb-1">Cooldown Buffer</label>
-              <div class="flex items-center gap-1">
-                <input type="number" id="rule-delay-elegoo-cc2" value="5" min="0" max="60" class="w-full bg-gray-900 text-gray-200 text-xs border border-gray-600 rounded p-1 text-center" onchange="savePrinterRule('elegoo_cc2')">
-                <span class="text-xs text-gray-400">min</span>
+            <div class="pr-field">
+              <label for="rule-delay-elegoo-cc2">Cooldown buffer</label>
+              <div class="pr-unit">
+                <input type="number" id="rule-delay-elegoo-cc2" value="5" min="0" max="60" onchange="savePrinterRule('elegoo_cc2')">
+                <span>min</span>
               </div>
             </div>
           </div>
-              <button type="button" id="btn-save-elegoo-cc2" onclick="savePrinterRule('elegoo_cc2')" class="w-full mt-3 py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer">
-                <span>💾 Save Elegoo Settings</span>
-              </button>
-          <div id="rule-status-elegoo-cc2" class="mt-2 p-2 rounded-lg bg-gray-900/90 border border-gray-700 text-center text-[11px] font-mono text-gray-400">
-            ⚪ Interlock status loading...
+
+          <button type="button" id="btn-save-elegoo-cc2" onclick="savePrinterRule('elegoo_cc2')" class="pr-save-btn bg-emerald-600 hover:bg-emerald-500">
+            <span>Save Elegoo settings</span>
+          </button>
+
+          <div id="rule-status-elegoo-cc2" role="status">
+            Interlock status loading…
           </div>
         </div>
-      
-    
-</div>
+      </article>
     </div>
-  
-<div id="cam3d-section" class="bg-gray-900/70 p-5 rounded-xl border border-indigo-500/40 shadow-xl mt-6">
-    <div class="flex flex-col sm:flex-row justify-between items-center mb-4 border-b border-gray-700 pb-3 gap-3">
-        <div class="flex items-center gap-3">
-            <span class="text-2xl">🖨️</span>
-            <div>
-                <h2 class="text-lg font-bold text-white uppercase tracking-wide">3D Printer Cam (Tapo C100)</h2>
-                <p class="text-xs text-gray-400 font-mono">CC2 External Stream &bull; 10.0.100.91</p>
-            </div>
+
+    <!-- Tapo C100 Stream & Timelapse -->
+    <section id="cam3d-section" class="pr-cam3d" aria-labelledby="pr-cam3d-title">
+      <div class="pr-cam3d__head">
+        <div>
+          <h3 id="pr-cam3d-title">Tapo C100 Timelapse</h3>
+          <p class="pr-cam3d__sub">CC2 external stream &middot; 10.0.100.91</p>
         </div>
 
         <!-- Recording Indicator Badge -->
-        <div class="flex items-center gap-2 bg-gray-900 px-4 py-2 rounded-xl border border-gray-700">
-            <span id="cam3d-rec-dot" class="w-3 h-3 rounded-full bg-gray-600 transition-colors duration-300"></span>
-            <span id="cam3d-rec-text" class="text-xs font-mono font-bold text-gray-400 tracking-wider">STANDBY</span>
-            <span id="cam3d-frame-count" class="text-[10px] font-mono text-gray-500 hidden">(0 frames)</span>
+        <div class="pr-rec-pill" role="status">
+          <span id="cam3d-rec-dot"></span>
+          <span id="cam3d-rec-text">STANDBY</span>
+          <span id="cam3d-frame-count" class="hidden">(0 frames)</span>
         </div>
-    </div>
+      </div>
 
-    <!-- Live Stream Screen -->
-    <div class="relative w-full h-64 sm:h-96 md:h-[450px] bg-black rounded-xl overflow-hidden border border-gray-700 shadow-inner flex items-center justify-center mb-5">
-        <img id="cam3d-live-stream" src="" alt="" class="w-full h-full object-contain z-10">
-        <div id="cam3d-stream-placeholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-950 text-gray-400 gap-2 z-0">
-            <span class="text-3xl animate-pulse">📷</span>
-            <span class="text-xs font-mono">Connecting to camera feed...</span>
+      <div class="pr-cam3d__grid">
+        <!-- Live Stream Screen -->
+        <div class="pr-stage">
+          <img id="cam3d-live-stream" src="" alt="Tapo C100 3D printer live stream">
+          <div id="cam3d-stream-placeholder" class="pr-stage__empty">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+            </svg>
+            <span>Connecting to camera feed…</span>
+          </div>
         </div>
-    </div>
 
-    <!-- Action Controls with Auto-Stop Timer -->
-    <div class="bg-gray-900 p-4 rounded-xl border border-gray-700 mb-6">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 gap-2">
+        <!-- Action Controls with Auto-Stop Timer -->
+        <div class="pr-tl">
+          <div class="pr-tl__head">
             <div>
-                <span class="text-xs font-bold text-gray-300 uppercase tracking-wider">1080p FHD Timelapse Controls</span>
-                <p class="text-[10px] text-gray-500">Auto-stops & renders after timer expires</p>
+              <h4 class="pr-tl__title">1080p FHD timelapse timer</h4>
+              <p class="pr-tl__hint">Auto-stops and renders when timer expires</p>
             </div>
-            <!-- Live Timer Countdown Display -->
-            <div id="cam3d-timer-badge" class="hidden px-2.5 py-1 bg-indigo-950/80 border border-indigo-500/40 rounded-lg text-xs font-mono font-bold text-indigo-300">
-                ⏳ Auto-Stop in: <span id="cam3d-countdown-display" class="text-amber-400">00h 00m</span>
+            <div id="cam3d-timer-badge" class="hidden pr-timer-badge">
+              Auto-stop in <span id="cam3d-countdown-display">00h 00m</span>
             </div>
-        </div>
+          </div>
 
-        <!-- Duration Inputs (Slicer + Offset) -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 bg-gray-950 p-2.5 rounded-xl border border-gray-800">
-            <div>
-                <label class="text-[9px] uppercase font-bold text-gray-400">Hours</label>
-                <input type="number" id="cam3d-input-hours" min="0" max="72" value="2" class="w-full bg-gray-800 p-2 rounded text-white font-mono text-center text-sm border border-gray-700 outline-none focus:border-indigo-500">
+          <div class="pr-field-grid">
+            <div class="pr-field">
+              <label for="cam3d-input-hours">Hours</label>
+              <div class="pr-unit">
+                <input type="number" id="cam3d-input-hours" min="0" max="72" value="2">
+                <span>hr</span>
+              </div>
             </div>
-            <div>
-                <label class="text-[9px] uppercase font-bold text-gray-400">Minutes</label>
-                <input type="number" id="cam3d-input-mins" min="0" max="59" value="30" class="w-full bg-gray-800 p-2 rounded text-white font-mono text-center text-sm border border-gray-700 outline-none focus:border-indigo-500">
+            <div class="pr-field">
+              <label for="cam3d-input-mins">Minutes</label>
+              <div class="pr-unit">
+                <input type="number" id="cam3d-input-mins" min="0" max="59" value="30">
+                <span>min</span>
+              </div>
             </div>
-            <div class="col-span-2 flex flex-col justify-end">
-                <span class="text-[10px] text-gray-400 leading-tight">💡 Enter slicer estimated time plus ~15-20 mins safety offset. Leave 0 for manual stop.</span>
-            </div>
-        </div>
+          </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button id="btn-cam3d-start" onclick="triggerCam3dTimelapse('start')" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 text-xs uppercase tracking-wide">
-                <span>⏺️</span> Start with Timer
+          <p class="pr-tl__note">Enter slicer estimated time plus ~15–20 min safety offset. Leave at 0 for manual stop.</p>
+
+          <div class="pr-tl__actions">
+            <button type="button" id="btn-cam3d-start" onclick="triggerCam3dTimelapse('start')" class="pr-btn pr-btn--ok">
+              Start with timer
             </button>
-            <button id="btn-cam3d-stop" onclick="triggerCam3dTimelapse('stop')" class="w-full bg-rose-700 hover:bg-rose-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 text-xs uppercase tracking-wide">
-                <span>⏹️</span> Stop & Render Now
+            <button type="button" id="btn-cam3d-stop" onclick="triggerCam3dTimelapse('stop')" class="pr-btn pr-btn--danger">
+              Stop &amp; render now
             </button>
+          </div>
         </div>
-    </div>
+      </div>
 
-    <!-- Saved Recordings & Timelapses Explorer -->
-    <div class="bg-gray-900 p-4 rounded-xl border border-gray-700">
-        <div class="flex flex-wrap items-center justify-between mb-3 gap-2">
-            <div class="flex items-center gap-2">
-                <span class="text-sm">📁</span>
-                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Rendered Videos (/media/3drecord)</h3>
-            </div>
-            <div class="flex items-center gap-2">
-                <button onclick="checkCam3dStatus()" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2.5 py-1 rounded border border-gray-600 transition-all">🔄 Refresh</button>
-                <button onclick="deleteSelectedVideos()" class="text-[11px] bg-red-800 hover:bg-red-700 text-white font-bold px-2.5 py-1 rounded border border-red-600 transition-all">🗑️ Delete Selected</button>
-            </div>
+      <!-- Saved Recordings & Timelapses Explorer -->
+      <div class="pr-videos">
+        <div class="pr-videos__head">
+          <h4 class="pr-videos__title">Rendered videos<span class="pr-videos__path">/media/3drecord</span></h4>
+          <div class="pr-videos__actions">
+            <button type="button" onclick="checkCam3dStatus()" class="pr-btn pr-btn--sm">Refresh</button>
+            <button type="button" onclick="deleteSelectedVideos()" class="pr-btn pr-btn--sm pr-btn--danger">Delete selected</button>
+          </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-                <thead>
-                    <tr class="text-gray-400 text-[10px] font-bold uppercase border-b border-gray-800 tracking-wider">
-                        <th class="p-2 w-8 text-center"><input type="checkbox" id="check-all-videos" onchange="toggleSelectAllVideos(this.checked)" class="accent-indigo-500"></th>
-                        <th class="p-2">Video File</th>
-                        <th class="p-2">Date & Time</th>
-                        <th class="p-2">Size</th>
-                        <th class="p-2 text-center w-24">Action</th>
-                    </tr>
-                </thead>
-                <tbody id="cam3d-video-list" class="text-xs font-mono text-gray-300 divide-y divide-gray-800/60">
-                    <tr>
-                        <td colspan="5" class="p-4 text-center text-gray-500 italic">No timelapses rendered yet.</td>
-                    </tr>
-                </tbody>
-            </table>
+        <div class="pr-table-wrap">
+          <table class="pr-table">
+            <thead>
+              <tr>
+                <th class="w-8 text-center"><input type="checkbox" id="check-all-videos" onchange="toggleSelectAllVideos(this.checked)" aria-label="Select all rendered videos"></th>
+                <th>Video file</th>
+                <th>Date &amp; time</th>
+                <th>Size</th>
+                <th class="text-center w-24">Action</th>
+              </tr>
+            </thead>
+            <tbody id="cam3d-video-list">
+              <tr>
+                <td colspan="5" class="p-4 text-center text-gray-500 italic">No timelapses rendered yet.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-    </div>
-</div>
+      </div>
+    </section>
 </div>
 
 
