@@ -108,12 +108,15 @@ def _cache_path(cache_dir, voice, rate, text):
     return os.path.join(cache_dir, f"{key}.mp3")
 
 
+_pinned = set()     # alert phrases that must survive pruning, so they still play without internet
+
+
 def _prune_cache(cache_dir, max_files=MAX_CACHE_FILES):
     try:
         entries = []
         with os.scandir(cache_dir) as it:
             for entry in it:
-                if entry.is_file() and entry.name.endswith(".mp3"):
+                if entry.is_file() and entry.name.endswith(".mp3") and entry.path not in _pinned:
                     entries.append((entry.stat().st_mtime, entry.path))
         if len(entries) <= max_files:
             return
@@ -334,6 +337,7 @@ def prewarm_phrases_async(phrases, voice, cache_dir, rate="+0%"):
                 segments.append(seg)
     if not segments:
         return
+    _pinned.update(_cache_path(cache_dir, selected_voice, selected_rate, seg) for seg in segments)
 
     def _worker():
         with _custom_prewarm_lock:

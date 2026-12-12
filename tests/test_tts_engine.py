@@ -137,6 +137,20 @@ class TestTtsEngine(unittest.TestCase):
                 self.assertFalse(os.path.exists(mp3_path))
                 self.assertEqual(tts_phrases.list_phrases(store_file, audio_dir), [])
 
+    def test_prewarmed_alert_audio_survives_pruning(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(tts_engine, "_run_edge_tts", return_value=b"MP3"), \
+                patch.object(tts_engine, "_pinned", set()):
+            with patch.object(tts_engine.threading, "Thread") as thread:
+                tts_engine.prewarm_phrases_async(["Brownout. Grid power is out."], None, d)
+                thread.call_args.kwargs["target"]()
+            alert = tts_engine._cache_path(d, tts_engine.DEFAULT_VOICE, "+0%", "Brownout. Grid power is out.")
+            os.utime(alert, (1, 1))     # the oldest file, so first in line for removal
+            for i in range(5):
+                open(os.path.join(d, f"{i}.mp3"), "wb").close()
+            tts_engine._prune_cache(d, max_files=2)
+            self.assertTrue(os.path.exists(alert))
+            self.assertEqual(len(os.listdir(d)), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

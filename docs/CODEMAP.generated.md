@@ -682,7 +682,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## test_sems_live.py (65 lines)
 
 
-## tts_engine.py (359 lines)
+## tts_engine.py (363 lines)
 
 **Other top-level functions**
 
@@ -690,23 +690,23 @@ Feature-level map: `docs/CODEMAP.md`.
 - 60 `resolve_rate()`
 - 76 `split_segments()`
 - 106 `_cache_path()`
-- 111 `_prune_cache()`
-- 130 `_write_atomic()`
-- 138 `_edge_tts_bytes_async()`
-- 149 `_run_edge_tts()`
-- 160 `_run_gtts()`
-- 169 `synthesize_mp3_bytes()`
-- 207 `get_or_synthesize_file()`
-- 247 `synthesize_to_file()`
-- 254 `cache_status()`
-- 267 `prewarm_sync()`
-- 289 `prewarm_common_alerts()`
-- 322 `prewarm_phrases_async()`
+- 114 `_prune_cache()`
+- 133 `_write_atomic()`
+- 141 `_edge_tts_bytes_async()`
+- 152 `_run_edge_tts()`
+- 163 `_run_gtts()`
+- 172 `synthesize_mp3_bytes()`
+- 210 `get_or_synthesize_file()`
+- 250 `synthesize_to_file()`
+- 257 `cache_status()`
+- 270 `prewarm_sync()`
+- 292 `prewarm_common_alerts()`
+- 325 `prewarm_phrases_async()`
 
 **Background threads started**
 
-- 316 thread `_worker`
-- 358 thread `_worker`
+- 319 thread `_worker`
+- 362 thread `_worker`
 
 
 ## tts_phrases.py (115 lines)
@@ -875,7 +875,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 180 `test_finish_login_unknown_state()`
 
 
-## tests/test_tts_engine.py (143 lines)
+## tests/test_tts_engine.py (157 lines)
 
 
 ## File inventory
@@ -920,7 +920,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `test_hk_gw.py` | 32 |  |
 | `test_sems.py` | 22 |  |
 | `test_sems_live.py` | 65 |  |
-| `tts_engine.py` | 359 |  |
+| `tts_engine.py` | 363 |  |
 | `tts_phrases.py` | 115 |  |
 | `tuya_power.py` | 36 |  |
 | `docker/get-docker.sh` | 817 |  |
@@ -971,7 +971,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_spotify_hub.py` | 314 |  |
 | `tests/test_spotify_idle.py` | 102 |  |
 | `tests/test_spotify_wake.py` | 183 |  |
-| `tests/test_tts_engine.py` | 143 |  |
+| `tests/test_tts_engine.py` | 157 |  |
 
 
 ## templates/index.html (2401 lines)
