@@ -1,16 +1,16 @@
 # Session Handoff
 - **Date:** 2026-12-12
-- **Current branch:** `feature/solar-health` (local only: not pushed, not merged, not deployed)
+- **Current branch:** `main` (pushed; deployed to the Pi 2026-12-12 19:28 as a rebuild)
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:** solar health and cleaning advisor, local inverter reading, metrics database.
   - 147 tests pass. The local read (DTLS, 1.3 s) and discovery work from a temporary container on the Pi.
   - Seven months of real history imported on the Mac: 121 clear days, no false cleaning alarms.
 - **Design:** `docs/superpowers/specs/2026-12-12-solar-health-design.md`. Map: `docs/CODEMAP.md`, "Solar health" row.
-- **Exact next step:** with the user's yes, push, merge to `main`, then `/deploy-opi` as a REBUILD (pyOpenSSL is new).
-  A restart sets the Pi's GPIO relays to off. GoodWe's cloud keeps about 7 weeks: the gap of
-  early November to Dec 3 can only be filled if this is deployed before late December.
-- **After deploy, check in daylight:** battery shows positive while charging; MPPT1 and MPPT2 volts, amps and watts
-  look right (only checked at night on this unit); log shows "Imported ... days, filled ...".
+- **Deploy result:** live data comes from the inverter (60.02 Hz, 35.3 kWh). Image build takes about 10 minutes; the first
+  try failed while installing packages. Rollback image on the Pi: `docker-flask-dashboard:before-solar`.
+- **Exact next step:** open the Solar tab signed in and confirm the history import finished, including Nov to Dec 3.
+- **Then check in daylight:** battery shows positive while charging; MPPT1 and MPPT2 volts, amps and watts
+  look right (only checked at night on this unit).
 - **Not verified / risks:**
   - Weekly OneDrive copy of `solar/` (the NAS copy was seen; OneDrive was not).
   - Re-registration after a real CC2 power-on (only unit-tested; why the printer dropped it is unknown).
@@ -21,6 +21,6 @@
     unknown. Pausing the Elegoo from Obico is untested.
 - **Current bug / blocker:** `bms-monitor.service` on the Pi restarts every ~50 s; journal shows "Final Link
   Failure: Device with address ... was not found". Not investigated.
-- **Exact next step:** At the next CC2 power-on, open Printers and confirm it goes online by itself and
+- **Also pending:** At the next CC2 power-on, open Printers and confirm it goes online by itself and
   Obico shows Running.
 - **Suggested model for next step:** Sonnet 5.5 for the deploy and daylight check; Opus 5.5 for `bms-monitor`.
