@@ -1,27 +1,29 @@
 # Session Handoff
 - **Date:** 2026-12-12
-- **Current branch:** `main` (pushed; deployed to the Pi 2026-12-12 19:28 as a rebuild)
+- **Current branch:** `main` (code pushed and deployed to the Pi 2026-12-12 20:00 with a plain restart)
 - **Last AI used:** Claude Code (Opus 5.5)
-- **Completed & verified:** solar health and cleaning advisor, local inverter reading, metrics database.
-  - 147 tests pass. The local read (DTLS, 1.3 s) and discovery work from a temporary container on the Pi.
-  - Seven months of real history imported on the Mac: 121 clear days, no false cleaning alarms.
-- **Design:** `docs/superpowers/specs/2026-12-12-solar-health-design.md`. Map: `docs/CODEMAP.md`, "Solar health" row.
-- **Deploy result:** live data comes from the inverter (60.02 Hz, 35.3 kWh). Image build takes about 10 minutes; the first
-  try failed while installing packages. Rollback image on the Pi: `docker-flask-dashboard:before-solar`.
-- **Inverter alarms:** merged and deployed 2026-12-12 19:52 (container recreated, no rebuild). Tested only with simulated
-  faults. **To do:** Solar tab, "Send test alert", to prove Telegram, Pushover and voice.
-  Printer auto-shutdown is OFF for both printers (Rey's choice), so they stay powered after printing.
-- **Exact next step:** open the Solar tab signed in and confirm the history import finished, including Nov to Dec 3.
-- **Then check in daylight:** battery shows positive while charging; MPPT1 and MPPT2 volts, amps and watts
-  look right (only checked at night on this unit).
+- **Completed & verified:** one admin-only Restart button at the bottom of Settings (dialog: Dashboard only,
+  Orange Pi, Cancel); Logout moved into the footer metrics line.
+  - Checked in a static preview at 375px and 1280px, dialog in dark and light; each choice called the right route
+    (requests stubbed). 9 JS tests pass; Python tests not run (no Python changed).
+  - On the Pi: HTTP 200, new page served, no new errors about a minute after the restart.
+- **Files modified:** `templates/index.html`, `static/js/scripts.js`, `static/css/home.css`, `docs/CODEMAP.md`,
+  `docs/CODEMAP.generated.md`.
 - **Not verified / risks:**
+  - Restart and Logout not checked signed in on the Pi; neither restart choice used for real.
+  - A dashboard restart sets the Pi's own GPIO relays to off. The dialog says a full reboot does too (assumed).
+  - Inverter alarms were tested only with simulated faults.
   - Weekly OneDrive copy of `solar/` (the NAS copy was seen; OneDrive was not).
-  - Re-registration after a real CC2 power-on (only unit-tested; why the printer dropped it is unknown).
-  - A dashboard restart sets the Pi's own GPIO relays to off.
+  - CC2 re-registration after a real power-on (only unit-tested; why the printer dropped it is unknown).
   - From the 2026-12-12 morning print: Obico camera uploads stopped 5 min before the print ended, cause
     unknown. Pausing the Elegoo from Obico is untested.
+  - Printer auto-shutdown is OFF for both printers (Rey's choice), so they stay powered after printing.
 - **Current bug / blocker:** `bms-monitor.service` on the Pi restarts every ~50 s; journal shows "Final Link
   Failure: Device with address ... was not found". Not investigated.
-- **Also pending:** At the next CC2 power-on, open Printers and confirm it goes online by itself and
-  Obico shows Running.
-- **Suggested model for next step:** Sonnet 5.5 for the deploy and daylight check; Opus 5.5 for `bms-monitor`.
+- **Exact next step:** signed in, open the Solar tab: press "Send test alert" (Telegram, Pushover, voice) and
+  confirm the history import finished, including Nov to Dec 3. Glance at Settings and the footer too.
+- **Then:** in daylight, check battery shows positive while charging and MPPT1/MPPT2 volts, amps and watts look
+  right. At the next CC2 power-on, confirm Printers goes online by itself and Obico shows Running.
+- **Reference:** solar design `docs/superpowers/specs/2026-12-12-solar-health-design.md`; rollback image on the Pi
+  `docker-flask-dashboard:before-solar`.
+- **Suggested model for next step:** Sonnet 5.5 for the checks; Opus 5.5 for `bms-monitor`.
