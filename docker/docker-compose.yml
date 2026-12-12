@@ -24,6 +24,15 @@ services:
       - /root/.ssh:/root/.ssh:ro
       - /home/orangepi/flask/app.py:/home/orangepi/flask/app.py:ro
       - /home/orangepi/flask/sems_client.py:/home/orangepi/flask/sems_client.py:ro
+      - /home/orangepi/flask/goodwe_local.py:/home/orangepi/flask/goodwe_local.py:ro
+      - /home/orangepi/flask/solar_source.py:/home/orangepi/flask/solar_source.py:ro
+      - /home/orangepi/flask/solar_model.py:/home/orangepi/flask/solar_model.py:ro
+      - /home/orangepi/flask/solar_daily.py:/home/orangepi/flask/solar_daily.py:ro
+      - /home/orangepi/flask/solar_advisor.py:/home/orangepi/flask/solar_advisor.py:ro
+      - /home/orangepi/flask/solar_store.py:/home/orangepi/flask/solar_store.py:ro
+      - /home/orangepi/flask/solar_weather.py:/home/orangepi/flask/solar_weather.py:ro
+      - /home/orangepi/flask/solar_recorder.py:/home/orangepi/flask/solar_recorder.py:ro
+      - /home/orangepi/flask/solar_health.py:/home/orangepi/flask/solar_health.py:ro
       - /home/orangepi/flask/net_monitor.py:/home/orangepi/flask/net_monitor.py:ro
       - /home/orangepi/flask/jw_charge.py:/home/orangepi/flask/jw_charge.py:ro
       - /home/orangepi/flask/auth_sessions.py:/home/orangepi/flask/auth_sessions.py:ro

@@ -1,0 +1,176 @@
+"""Solar health: background threads and the /api/solar/* routes. app.py calls setup() once."""
+import logging
+import os
+import threading
+import time
+from datetime import date, datetime, timedelta
+
+from flask import Blueprint, jsonify, request, session
+
+import goodwe_local
+import solar_weather
+from solar_advisor import build_health, cleaning_effects
+from solar_model import expected_w
+from solar_recorder import Recorder
+from solar_source import SolarSource
+from solar_store import SolarStore
+
+logger = logging.getLogger(__name__)
+bp = Blueprint("solar_health", __name__)
+RANGES = {"30d": 30, "90d": 90, "1y": 365}
+POLL_SECS, REDISCOVER_AFTER, NOTES_MAX = 60, 10, 300
+MIN_DAY_SAMPLES = 200        # of 288
+_state = {"store": None, "recorder": None, "source": None, "importing": False}
+
+
+def setup(app, solar_dir, cloud, active=lambda: True):
+    """Create the store and source, register routes, start threads. Returns the SolarSource."""
+    store = SolarStore(os.path.join(solar_dir, "solar_metrics.db"))
+    recorder = Recorder(store)
+    source = SolarSource(None, cloud, recorder.add)
+    _state.update(store=store, recorder=recorder, source=source)
+    app.register_blueprint(bp)
+    threading.Thread(target=_poll_loop, args=(source, active), daemon=True).start()
+    threading.Thread(target=_upkeep_loop, args=(store, recorder, cloud, solar_dir), daemon=True).start()
+    return source
+
+
+def flush():
+    """Save buffered samples; called from app.py's shutdown paths."""
+    if _state["recorder"]:
+        _state["recorder"].flush(closing=True)
+
+
+def _poll_loop(source, active):
+    failures = REDISCOVER_AFTER
+    while True:
+        started = time.time()
+        if active():
+            if failures and failures % REDISCOVER_AFTER == 0:
+                host = os.environ.get("GOODWE_LOCAL_IP") or goodwe_local.discover()
+                source.local = goodwe_local.GoodweLocal(host) if host else None
+            failures = 0 if source.poll_local() else failures + 1
+            if source.local:
+                source.local.close()     # the dongle takes one client; leave it free for the SolarGo app
+        time.sleep(max(5, POLL_SECS - (time.time() - started)))
+
+
+def _upkeep_loop(store, recorder, cloud, solar_dir):
+    last_day = None
+    time.sleep(45)     # let the dashboard and alarms start first
+    while True:
+        try:
+            today = date.today()
+            if not store.meta("history_imported"):
+                _state["importing"] = True
+                csv_path = os.path.join(solar_dir, "solar_data.csv")
+                count = recorder.import_history(csv_path) if os.path.exists(csv_path) else 0
+                filled = recorder.fill_gaps(cloud, 50)
+                store.meta("history_imported", datetime.now().isoformat(timespec="minutes"))
+                logger.info("[SOLAR METRICS] Imported %d days, filled %d from GoodWe", count, len(filled))
+            store.save_weather(solar_weather.fetch_recent())
+            recorder.flush()
+            if today != last_day:
+                recorder.fill_gaps(cloud, 5)
+                store.prune(datetime.now())
+                store.backup()
+                last_day = today
+            recorder.rollup([(today - timedelta(days=1)).isoformat(), today.isoformat()])
+            health = build_health(store.daily(), store.cleanings(), today.isoformat())
+            store.log_status(datetime.now(), health["badge"], health["advice"])
+        except Exception as exc:
+            logger.error("[SOLAR METRICS] Upkeep failed, retrying in an hour: %s", exc)
+        finally:
+            _state["importing"] = False
+        time.sleep(3600)
+
+
+def _signed_in():
+    return session.get("user_role") is not None
+
+
+def _forecast_kwh(store, day, factor):
+    w = store.weather(day)
+    if not w:
+        return None
+    return round(factor * sum(expected_w(g, t) / 4000 for g, t in zip(w["gti"], w["temp"]) if g is not None), 1)
+
+
+@bp.route("/api/solar/health")
+def solar_health():
+    if not _signed_in():
+        return jsonify({"status": "error", "message": "Sign in first"}), 401
+    store, today = _state["store"], date.today()
+    daily = store.daily()
+    health = build_health(daily, store.cleanings(), today.isoformat())
+    shares = [r for r in daily[-7:] if r["m1_share"] is not None]
+    usual = sorted(r["m1_share"] for r in daily if r["m1_share"] is not None)
+    health.update(
+        source=_state["source"].status(), importing=_state["importing"],
+        today=daily[-1] if daily and daily[-1]["date"] == today.isoformat() else None,
+        mppt1_share=shares[-1]["m1_share"] if shares else None,
+        mppt1_usual=usual[len(usual) // 2] if usual else None,
+        tomorrow_kwh=_forecast_kwh(store, (today + timedelta(days=1)).isoformat(), health["baseline"]["value"] or 1),
+        can_log=session.get("user_role") == "admin",
+    )
+    return jsonify(health)
+
+
+@bp.route("/api/solar/trend")
+def solar_trend():
+    if not _signed_in():
+        return jsonify({"status": "error", "message": "Sign in first"}), 401
+    days = RANGES.get(request.args.get("range", "30d"))
+    if not days:
+        return jsonify({"status": "error", "message": "range must be 30d, 90d or 1y"}), 400
+    store = _state["store"]
+    daily, cleanings = store.daily(), store.cleanings()
+    base = build_health(daily, cleanings, date.today().isoformat())["baseline"]["value"]
+    today = date.today()
+    first = max(today - timedelta(days=days), date.fromisoformat(daily[0]["date"])) if daily else today
+    by_date, out = {r["date"]: r for r in daily}, []
+    for i in range((today - first).days):       # today is left out: it is not finished yet
+        day = (first + timedelta(days=i)).isoformat()
+        out.append(_trend_row(day, by_date.get(day), base))
+    return jsonify({"cleanings": [c["date"] for c in cleanings if c["date"] >= first.isoformat()], "days": out})
+
+
+def _trend_row(day, r, base):
+    """One chart day; a day with too little data is a gap, not low output."""
+    r = r if r and r["samples"] >= MIN_DAY_SAMPLES else {}
+    return {
+        "date": day, "kwh": r.get("kwh"),
+        "expected_kwh": round(r["expected_kwh"] * (base or 1), 1) if r.get("expected_kwh") else None,
+        "index_pct": round(r["clear_index"] / base * 100, 1) if r.get("clear_index") and base else None,
+        "throttled_min": r.get("throttled_min") or 0, "rain_mm": r.get("rain_mm"),
+        "peak_w": r.get("peak_w"), "peak_at": r.get("peak_at"),
+    }
+
+
+@bp.route("/api/solar/cleanings", methods=["GET", "POST"])
+def solar_cleanings():
+    store = _state["store"]
+    if request.method == "GET":
+        if not _signed_in():
+            return jsonify({"status": "error", "message": "Sign in first"}), 401
+        return jsonify(cleaning_effects(store.daily(), store.cleanings()))
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    body = request.get_json(silent=True) or {}
+    try:
+        day = date.fromisoformat(str(body.get("date", "")))
+    except ValueError:
+        return jsonify({"status": "error", "message": "Enter a valid date"}), 400
+    if day > date.today():
+        return jsonify({"status": "error", "message": "The date cannot be in the future"}), 400
+    event_id = store.add_cleaning(day.isoformat(), str(body.get("notes") or "").strip()[:NOTES_MAX])
+    return jsonify({"status": "success", "id": event_id})
+
+
+@bp.route("/api/solar/cleanings/<int:event_id>", methods=["DELETE"])
+def delete_solar_cleaning(event_id):
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    if not _state["store"].delete_cleaning(event_id):
+        return jsonify({"status": "error", "message": "Not found"}), 404
+    return jsonify({"status": "success"})

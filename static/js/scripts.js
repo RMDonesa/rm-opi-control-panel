@@ -248,6 +248,7 @@ async function logout() {
         return _lazyScriptCache[src];
     }
     function ensureChartJs() { return window.Chart ? Promise.resolve() : loadScriptOnce('/static/js/chart.min.js'); }
+    window.ensureChartJs = ensureChartJs;
     function ensureQrCodeJs() { return window.QRCode ? Promise.resolve() : loadScriptOnce('/static/js/qrcode.min.js'); }
     // Pinned version: jsDelivr caches exact versions for a year (the @1 range only 7 days).
     // Keep in sync with the preload in templates/index.html.
