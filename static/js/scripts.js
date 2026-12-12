@@ -5747,15 +5747,14 @@ function populatePrinterDropdownsFromCctvCache() {
             el.innerHTML = cachedTuyaOptionsHtml;
             if (curVal) el.value = curVal;
         } else {
-            fetch('/api/devices')
-                .then(r => r.json())
+            getTuyaDevices()
                 .then(devices => {
                     let options = '<option value="">-- Choose Mapped Switch --</option>';
                     const activeDevices = devices.filter(d => d.ip && d.ip.trim() !== '');
                     activeDevices.forEach(d => {
                         if (d.mapping && typeof d.mapping === 'object') {
                             Object.entries(d.mapping).forEach(([dp, info]) => {
-                                if (info.type === 'Boolean' || typeof info === 'object') {
+                                if (info && info.type === 'Boolean') {
                                     const combinedKey = `${d.id}_${dp}`;
                                     options += `<option value="${combinedKey}">${d.name} (Switch ${dp})</option>`;
                                 }
@@ -6012,7 +6011,7 @@ if (typeof showTab === 'function') {
         origShowTab(tabId);
         if (tabId === 'printers-tab') {
             populatePrinterDropdownsFromCctvCache();
-            initPrinterTab();
+            initPrinterTelemetry();
         }
     };
 }
