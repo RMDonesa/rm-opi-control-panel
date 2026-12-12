@@ -16,16 +16,16 @@ def _watts(text):
 
 
 def from_station(station):
-    """Cloud station data -> flat reading. Values the cloud did not send become None."""
+    """Cloud station data -> flat reading. Values the cloud did not send become None.
+    MPPT power stays None: the cloud may split it differently, which would look like a wiring fault."""
     inv, flow = station["inverter"][0], station["powerflow"]
     d, full = inv["d"], inv.get("invert_full", {})
     batteries = full.get("more_batterys") or [{}]
-    m1, m2 = d.get("vpv1", 0) * d.get("ipv1", 0), d.get("vpv2", 0) * d.get("ipv2", 0)
     return {
         "pv_w": _watts(flow["pv"]), "batt_w": _watts(flow["battery"]) * flow.get("betteryStatus", 0),
         "grid_w": _watts(flow["grid"]), "load_w": _watts(flow["load"]), "soc": float(flow["soc"]),
-        "m1_v": d.get("vpv1"), "m1_a": d.get("ipv1"), "m1_w": round(m1),
-        "m2_v": d.get("vpv2"), "m2_a": d.get("ipv2"), "m2_w": round(m2), "s1_a": None, "s2_a": None,
+        "m1_v": d.get("vpv1"), "m1_a": d.get("ipv1"), "m1_w": None,
+        "m2_v": d.get("vpv2"), "m2_a": d.get("ipv2"), "m2_w": None, "s1_a": None, "s2_a": None,
         "vac": d.get("vac1") or None, "freq": d.get("fac1") or None, "inv_temp": d.get("innerTemp") or None,
         "bms_temp": batteries[0].get("bms_temperature") or None, "soh": None, "errors": None,
         "e_day": d.get("eDay"),

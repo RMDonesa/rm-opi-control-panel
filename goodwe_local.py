@@ -100,18 +100,38 @@ def parse(running, battery=None):
 
 
 def discover(timeout=3):
-    """Find the dongle's IP with GoodWe's discovery broadcast. Returns None if silent."""
+    """Find the dongle's IP on this /24, or None. Each address is asked directly, because the
+    usual broadcast does not get from the Pi's cable to the dongle's Wi-Fi."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        sock.settimeout(timeout)
-        sock.sendto(b"WIFIKIT-214028-READ", ("255.255.255.255", 48899))
-        data, addr = sock.recvfrom(1024)
-        return addr[0] if b"dongle" in data else None
+        sock.connect(("192.0.2.1", 9))      # sends nothing; only reveals this machine's LAN address
+        subnet = sock.getsockname()[0].rsplit(".", 1)[0]
     except OSError:
         return None
     finally:
         sock.close()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        for host in range(1, 255):
+            try:
+                sock.sendto(b"WIFIKIT-214028-READ", (f"{subnet}.{host}", 48899))
+            except OSError:
+                pass
+            time.sleep(0.005)
+        deadline = time.monotonic() + timeout
+        while (left := deadline - time.monotonic()) > 0:
+            sock.settimeout(left)
+            try:
+                data, addr = sock.recvfrom(1024)
+            except ConnectionError:
+                continue
+            if data.startswith(b"dongle"):
+                return addr[0]
+    except OSError:
+        pass
+    finally:
+        sock.close()
+    return None
 
 
 class GoodweLocal:
@@ -154,6 +174,8 @@ class GoodweLocal:
         ctx = SSL.Context(SSL.DTLS_METHOD)
         ctx.set_verify(SSL.VERIFY_NONE, lambda *_: True)  # the dongle has a placeholder certificate
         ctx.set_cipher_list(b"DEFAULT:@SECLEVEL=0")
+        # DTLS 1.2 only: newer OpenSSL opens with post-quantum keys, too big for the dongle's buffer.
+        ctx.set_max_proto_version(0xFEFD)
         self._conn = SSL.Connection(ctx, None)
         self._conn.set_connect_state()
         self._run(self._conn.do_handshake, self.timeout * 3)

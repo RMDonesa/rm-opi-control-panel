@@ -35,6 +35,7 @@ from google.auth.transport import requests as google_requests
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import safe_join
 from sems_client import DirectSEMS
+import solar_health
 from librouteros import connect
 
 # Custom module imports
@@ -2310,6 +2311,7 @@ _solar_last_flush = [time.time()]
 
 def flush_solar_pending():
     """Append buffered solar rows to the CSV. Safe to call from any thread or exit path."""
+    solar_health.flush()
     with _solar_pending_lock:
         rows = list(_solar_pending_rows)
         _solar_pending_rows.clear()
@@ -2342,6 +2344,15 @@ def solar_watchdog_thread():
 
 Thread(target=solar_watchdog_thread, daemon=True).start() 
 
+# Live readings: inverter on the LAN first, SEMS+ cloud second (solar_source.py)
+_sems_cloud = DirectSEMS(system_id=os.environ.get("SEMS_SYSTEM_ID"), account=os.environ.get("SEMS_ACCOUNT"),
+                         password=os.environ.get("SEMS_PASSWORD"))
+try:
+    solar_source = solar_health.setup(app, os.path.join(BASE_DIR, 'solar'), _sems_cloud, lambda: SOLAR_POLLING_ACTIVE)
+except Exception as e:
+    logger.error(f"[SOLAR METRICS] Disabled, using the cloud only: {e}")
+    solar_source = _sems_cloud  # the dashboard and its alarms must start regardless
+
 def clean_pf_val(val):
     """Helper to extract numbers from strings like '2187.9(W)'"""
     if isinstance(val, str) and '(W)' in val:
@@ -2353,10 +2364,6 @@ def clean_pf_val(val):
 def solar_polling_thread():
     global SOLAR_POLLING_ACTIVE, solar_live_data, alert_config, current_cpu_temp, last_solar_loop_time
     
-    system_id = os.environ.get("SEMS_SYSTEM_ID")
-    account = os.environ.get("SEMS_ACCOUNT")
-    password = os.environ.get("SEMS_PASSWORD")
-
     BATTERY_CAPACITY_WH = 32000.0  
     discharge_history = deque(maxlen=6)
     charge_history = deque(maxlen=6)
@@ -2384,11 +2391,10 @@ def solar_polling_thread():
             continue
 
         try:
-            sems_client = DirectSEMS(system_id=system_id, account=account, password=password)
-            station_data = sems_client.get_station_data()
+            station_data = solar_source.get_station_data()
 
             if not station_data or not station_data.get('inverter'):
-                print("[SOLAR] Failed to pull valid data from SEMS, retrying in 60s...")
+                print("[SOLAR] No data from the inverter or SEMS, retrying in 60s...")
                 time.sleep(60)
                 continue
 

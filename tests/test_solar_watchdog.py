@@ -50,10 +50,10 @@ def run(func, clock, last_loop, polling=True, station=None):
         exits.append(code)
         raise StopLoop
 
-    sems = mock.Mock()
-    sems.return_value.get_station_data.side_effect = station or (lambda: None)
+    source = mock.Mock()
+    source.get_station_data.side_effect = station or (lambda: None)
     ns = {
-        "time": clock, "deque": deque, "DirectSEMS": sems, "logger": mock.Mock(),
+        "time": clock, "deque": deque, "solar_source": source, "logger": mock.Mock(),
         "os": SimpleNamespace(environ={}, _exit=fake_exit),
         "flush_solar_pending": mock.Mock(), "print": lambda *a, **k: None,
         "SOLAR_POLLING_ACTIVE": polling, "last_solar_loop_time": last_loop,

@@ -1,0 +1,68 @@
+"""Solar health routes: access, input checks and gaps in the trend."""
+import os
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+try:
+    from flask import Flask
+except ImportError:
+    raise unittest.SkipTest("flask not installed")
+import solar_health  # noqa: E402
+from solar_store import SolarStore  # noqa: E402
+
+
+class TestApi(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.store = SolarStore(os.path.join(self.dir.name, "m.db"))
+        source = mock.Mock(status=lambda: {"source": None, "age_s": None})
+        self.patch = mock.patch.dict(solar_health._state, store=self.store, source=source)
+        self.patch.start()
+        app = Flask(__name__)
+        app.secret_key = "test"
+        app.register_blueprint(solar_health.bp)
+        self.client = app.test_client()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.dir.cleanup()
+
+    def sign_in(self, role):
+        with self.client.session_transaction() as s:
+            s["user_role"] = role
+
+    def test_needs_sign_in(self):
+        for url in ("/api/solar/health", "/api/solar/trend", "/api/solar/cleanings"):
+            self.assertEqual(self.client.get(url).status_code, 401)
+
+    def test_empty_database_still_answers(self):
+        self.sign_in("member")
+        self.assertEqual(self.client.get("/api/solar/health").json["badge"], "Insufficient Clear Data")
+        self.assertEqual(self.client.get("/api/solar/trend").json["days"], [])
+
+    def test_only_admin_logs_cleanings(self):
+        self.sign_in("member")
+        self.assertEqual(self.client.post("/api/solar/cleanings", json={"date": "2026-12-01"}).status_code, 403)
+        self.sign_in("admin")
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        for bad in ("", "nope", tomorrow):
+            self.assertEqual(self.client.post("/api/solar/cleanings", json={"date": bad}).status_code, 400)
+        new = self.client.post("/api/solar/cleanings", json={"date": "2026-12-01", "notes": "x" * 999}).json
+        self.assertEqual(len(self.client.get("/api/solar/cleanings").json[0]["notes"]), 300)
+        self.assertEqual(self.client.delete(f"/api/solar/cleanings/{new['id']}").status_code, 200)
+
+    def test_missing_and_partial_days_are_gaps(self):
+        self.sign_in("member")
+        for back, samples in ((4, 288), (2, 10), (1, 288)):
+            self.store.save_daily({"date": (date.today() - timedelta(days=back)).isoformat(), "kwh": 30, "samples": samples})
+        days = self.client.get("/api/solar/trend").json["days"]
+        self.assertEqual([d["kwh"] for d in days], [30, None, None, 30])
+        self.assertEqual(self.client.get("/api/solar/trend?range=5d").status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

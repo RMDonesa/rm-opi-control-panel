@@ -22,9 +22,10 @@
   <link rel="stylesheet" href="/static/css/nav.css?v=2" />
   <link rel="stylesheet" href="/static/css/pages.css?v=1" />
   <link rel="stylesheet" href="/static/css/printers.css?v=2" />
+  <link rel="stylesheet" href="/static/css/solar_health.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
@@ -35,6 +36,7 @@
   <script src="/static/js/christmas.js?v=2" defer></script>
   <script src="/static/js/spotify_hub.js?v=8" defer></script>
   <script src="/static/js/nas_backup.js?v=1" defer></script>
+  <script src="/static/js/solar_health.js?v=1" defer></script>
   <script src="/static/js/spotify_player.js?v=5" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -590,6 +592,50 @@
             <span class="station__sub"><span id="solar-live-gridv">–</span> V</span>
         </li>
     </ol>
+
+    <!-- Solar health: cleaning, strings, inverter, grid, battery (solar_health.js) -->
+    <section id="solar-health" class="sh" data-state="loading" aria-labelledby="sh-title">
+        <div class="sh__head">
+            <h3 id="sh-title" class="sh__title">Panel health</h3>
+            <span id="sh-source" class="sh__source" role="status">Loading…</span>
+        </div>
+        <div class="sh__body">
+            <div class="sh__status">
+                <p class="sh__pct"><span id="sh-pct">–</span><small>of clean output</small></p>
+                <div>
+                    <span id="sh-badge" class="sh__badge"></span>
+                    <p id="sh-advice" class="sh__advice"></p>
+                </div>
+            </div>
+            <dl id="sh-cats" class="sh__cats"></dl>
+            <div id="sh-balance" class="sh__balance" hidden>
+                <p><span id="sh-m1"></span><span id="sh-m2"></span></p>
+                <div class="sh__bar" aria-hidden="true"><i id="sh-bar"></i><b id="sh-usual"></b></div>
+                <p id="sh-usual-text" style="margin-top:6px"></p>
+            </div>
+            <div class="sh__ranges" role="group" aria-label="Trend period">
+                <button type="button" data-range="30d" aria-pressed="true">30 days</button>
+                <button type="button" data-range="90d" aria-pressed="false">90 days</button>
+                <button type="button" data-range="1y" aria-pressed="false">1 year</button>
+            </div>
+            <div class="sh__charts">
+                <h4>Daily energy <span class="sh__key"><i></i>Actual<i class="is-exp"></i>Expected</span></h4>
+                <div class="sh__plot"><canvas id="sh-kwh" role="img" aria-label="Actual and expected energy per day"></canvas></div>
+                <h4>Clear-sky output, 100% is clean</h4>
+                <div class="sh__plot sh__plot--short"><canvas id="sh-index" role="img" aria-label="Clear-sky output per day as a percentage of clean panels"></canvas></div>
+            </div>
+            <p id="sh-trend-note" class="sh__note"></p>
+            <p id="sh-base" class="sh__note"></p>
+            <button type="button" id="sh-open" class="btn" aria-expanded="false" aria-controls="sh-form" hidden>Log cleaning</button>
+            <form id="sh-form" class="sh__form" hidden>
+                <label>Date cleaned <input type="date" id="sh-date" required></label>
+                <label>Notes (optional) <input type="text" id="sh-notes" maxlength="300" autocomplete="off"></label>
+                <p id="sh-error" class="sh__error" role="alert"></p>
+                <button type="submit" id="sh-save" class="btn btn--line">Save cleaning</button>
+            </form>
+            <ul id="sh-log" class="sh__log"></ul>
+        </div>
+    </section>
 
     <!-- Expanded 8-Card Detailed Telemetry -->
     <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3 mb-6">

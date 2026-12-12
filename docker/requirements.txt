@@ -10,6 +10,7 @@ gTTS==2.5.4
 edge-tts>=7.0.0
 librouteros==3.4.1
 google-auth==2.53.0
+pyOpenSSL>=24,<27
 wiringpi==2.60.1
 opencv-python-headless
 pychromecast==13.1.0
