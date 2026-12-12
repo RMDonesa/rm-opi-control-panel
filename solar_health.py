@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, jsonify, request, session
 
 import goodwe_local
+import solar_alarms
 import solar_weather
 from solar_advisor import build_health, cleaning_effects
 from solar_model import expected_w
@@ -23,12 +24,17 @@ MIN_DAY_SAMPLES = 200        # of 288
 _state = {"store": None, "recorder": None, "source": None, "importing": False}
 
 
-def setup(app, solar_dir, cloud, active=lambda: True):
+def setup(app, solar_dir, cloud, active=lambda: True, channels=lambda *_: {}):
     """Create the store and source, register routes, start threads. Returns the SolarSource."""
     store = SolarStore(os.path.join(solar_dir, "solar_metrics.db"))
     recorder = Recorder(store)
-    source = SolarSource(None, cloud, recorder.add)
-    _state.update(store=store, recorder=recorder, source=source)
+    tracker = solar_alarms.AlarmTracker(store, solar_alarms.background_alert(channels))
+
+    def record(reading):
+        tracker.process(reading)
+        recorder.add(reading)
+    source = SolarSource(None, cloud, record)
+    _state.update(store=store, recorder=recorder, source=source, channels=channels)
     app.register_blueprint(bp)
     threading.Thread(target=_poll_loop, args=(source, active), daemon=True).start()
     threading.Thread(target=_upkeep_loop, args=(store, recorder, cloud, solar_dir), daemon=True).start()
@@ -114,6 +120,34 @@ def solar_health():
         can_log=session.get("user_role") == "admin",
     )
     return jsonify(health)
+
+
+@bp.route("/api/solar/alarms")
+def solar_alarm_list():
+    if not _signed_in():
+        return jsonify({"status": "error", "message": "Sign in first"}), 401
+    live = _state["source"].status()
+    return jsonify({
+        "available": live["source"] == "local" and live["age_s"] <= 900,     # the cloud sends no fault codes
+        "can_test": session.get("user_role") == "admin",
+        "alarms": [solar_alarms.describe(a) for a in _state["store"].alarms()],
+    })
+
+
+@bp.route("/api/solar/alarms/test", methods=["POST"])
+def solar_alarm_test():
+    """Send one test alert on every channel and report which ones worked."""
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    senders = _state["channels"]("Solar alarm test", "This is only a test. Nothing is wrong.", "Solar alarm test.", False)
+    results = {}
+    for name, send in senders.items():
+        try:
+            ok, info = send()
+        except Exception as exc:
+            ok, info = False, type(exc).__name__
+        results[name] = "Sent" if ok else info
+    return jsonify({"status": "success", "results": results})
 
 
 @bp.route("/api/solar/trend")

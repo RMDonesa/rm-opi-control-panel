@@ -33,6 +33,7 @@ services:
       - /home/orangepi/flask/solar_weather.py:/home/orangepi/flask/solar_weather.py:ro
       - /home/orangepi/flask/solar_recorder.py:/home/orangepi/flask/solar_recorder.py:ro
       - /home/orangepi/flask/solar_health.py:/home/orangepi/flask/solar_health.py:ro
+      - /home/orangepi/flask/solar_alarms.py:/home/orangepi/flask/solar_alarms.py:ro
       - /home/orangepi/flask/net_monitor.py:/home/orangepi/flask/net_monitor.py:ro
       - /home/orangepi/flask/jw_charge.py:/home/orangepi/flask/jw_charge.py:ro
       - /home/orangepi/flask/auth_sessions.py:/home/orangepi/flask/auth_sessions.py:ro

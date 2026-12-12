@@ -93,7 +93,9 @@ def parse(running, battery=None):
         def bat(addr):
             return reg(addr, ">H", battery, BATTERY_BASE)
         out.update(bms_temp=bat(37003) / 10, charge_limit=bat(37004), discharge_limit=bat(37005),
-                   soc=bat(37007), soh=bat(37008))
+                   soc=bat(37007), soh=bat(37008),
+                   # Low words only: the high warning word reads 7 on a healthy CFE battery.
+                   bms_errors=bat(37006), bms_warnings=bat(37010))
         if out["soc"] > 100:
             raise GoodweError("battery SOC out of range")
     return out

@@ -2344,11 +2344,26 @@ def solar_watchdog_thread():
 
 Thread(target=solar_watchdog_thread, daemon=True).start() 
 
+SOLAR_TAB_LINK = ("https://opi.rmdonesa.com/#solar-tab", "\u2600\ufe0f Open Solar tab")
+
+def _solar_alarm_channels(title, message, spoken, urgent):
+    """Alert senders for solar_alarms.py; none while 'Inverter Alarms' is off. Telegram shares the CCTV chat."""
+    if not alert_config.get("inverter_alarm", True):
+        return {}
+    senders = {
+        "Pushover": lambda: send_pushover_notification(title, message, priority=1 if urgent else 0),
+        "Telegram": lambda: send_telegram_notification(title, message, link=SOLAR_TAB_LINK),
+    }
+    if spoken:
+        senders["Voice"] = lambda: (say(spoken), (True, "Sent"))[1]
+    return senders
+
 # Live readings: inverter on the LAN first, SEMS+ cloud second (solar_source.py)
 _sems_cloud = DirectSEMS(system_id=os.environ.get("SEMS_SYSTEM_ID"), account=os.environ.get("SEMS_ACCOUNT"),
                          password=os.environ.get("SEMS_PASSWORD"))
 try:
-    solar_source = solar_health.setup(app, os.path.join(BASE_DIR, 'solar'), _sems_cloud, lambda: SOLAR_POLLING_ACTIVE)
+    solar_source = solar_health.setup(app, os.path.join(BASE_DIR, 'solar'), _sems_cloud, lambda: SOLAR_POLLING_ACTIVE,
+                                       _solar_alarm_channels)
 except Exception as e:
     logger.error(f"[SOLAR METRICS] Disabled, using the cloud only: {e}")
     solar_source = _sems_cloud  # the dashboard and its alarms must start regardless
@@ -4397,7 +4412,8 @@ def _tg_extract_migrated_id(data):
     new_id = params.get("migrate_to_chat_id") if isinstance(params, dict) else None
     return str(new_id).strip() if new_id is not None else ""
 
-def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None):
+def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None, link=None):
+    """link: optional (url, button text) to use instead of the live camera button."""
     token, cid = get_cctv_telegram_config()
     token = (bot_token or token or "").strip()
     orig_cid = (chat_id or cid or "").strip()
@@ -4406,9 +4422,10 @@ def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam
         return False, "Set TELEGRAM_BOT_TOKEN and CCTV_TELEGRAM_CHAT_ID (or TELEGRAM_CHAT_ID) in .env"
 
     target_url = f"https://opi.rmdonesa.com/?cam={cam_id}#cctv-tab" if cam_id else CCTV_LIVE_URL
+    target_url, button = link or (target_url, "\U0001f4f9 Open Live Camera")
     body = f"\U0001f6a8 {title}\n{message}\n\n{target_url}"
     reply_markup = {
-        "inline_keyboard": [[{"text": "\U0001f4f9 Open Live Camera", "url": target_url}]]
+        "inline_keyboard": [[{"text": button, "url": target_url}]]
     }
 
     photo_bytes = _shrink_snapshot_for_telegram(fetch_cctv_snapshot(cam_id)) if cam_id else None

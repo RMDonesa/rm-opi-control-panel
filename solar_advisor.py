@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from statistics import median
 
 from goodwe_local import status_text
+from solar_alarms import GRID_BITS
 
 RECENT_DAYS, MIN_CLEAR_DAYS = 14, 4
 CLEANING_DROP = 0.10
@@ -85,6 +86,8 @@ def _hardware(daily):
     faults = 0
     for r in last:
         faults |= r["errors"] or 0
+    grid_faults = faults & sum(1 << b for b in GRID_BITS)      # a brownout is not broken hardware
+    faults &= ~grid_faults
     hot = max((r["inv_temp_max"] or 0 for r in last), default=0)
     grid_seen = any(r.get("vac_min") is not None for r in week)
     bms = max((r["bms_temp_max"] or 0 for r in last), default=0)
@@ -100,7 +103,9 @@ def _hardware(daily):
     else:
         inverter = _cat("inverter", "Inverter and insulation", "ok", f"No faults. Highest {hot:.0f}°C.")
     grid = (_cat("grid", "Grid supply", "watch", f"Voltage or frequency out of range on {bad_grid} of 7 days.")
-            if bad_grid >= GRID_BAD_DAYS else _cat("grid", "Grid supply", "learning", "No readings yet.")
+            if bad_grid >= GRID_BAD_DAYS else _cat("grid", "Grid supply", "watch",
+                                                   f"Since yesterday: {status_text(1, grid_faults)}.")
+            if grid_faults else _cat("grid", "Grid supply", "learning", "No readings yet.")
             if not grid_seen else _cat("grid", "Grid supply", "ok", "Voltage and frequency in range."))
     if soh is None and not bms:
         battery = _cat("battery", "Battery", "learning", "No readings yet.")
