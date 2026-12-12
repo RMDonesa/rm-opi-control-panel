@@ -8,12 +8,14 @@ import os
 import re
 import tempfile
 import threading
+import time
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_VOICE = "en-US-AvaMultilingualNeural"
 DEFAULT_RATE = "+0%"
 MAX_CACHE_FILES = 200
+PREWARM_ROUNDS, PREWARM_RETRY_SECS = 10, 120      # the Pi uplink is slow, so one timeout must not end the job
 
 # Curated neural voices suited for English, Taglish, and Tagalog announcements.
 TTS_VOICES = [
@@ -340,23 +342,30 @@ def prewarm_phrases_async(phrases, voice, cache_dir, rate="+0%"):
     _pinned.update(_cache_path(cache_dir, selected_voice, selected_rate, seg) for seg in segments)
 
     def _worker():
-        with _custom_prewarm_lock:
-            os.makedirs(cache_dir, exist_ok=True)
-            synthesized = 0
-            for seg in segments:
-                target = _cache_path(cache_dir, selected_voice, selected_rate, seg)
-                if os.path.exists(target) and os.path.getsize(target) > 0:
-                    continue
-                try:
-                    audio = _run_edge_tts(seg, selected_voice, rate=selected_rate, timeout=12)
-                    if audio:
+        pending = [(seg, _cache_path(cache_dir, selected_voice, selected_rate, seg)) for seg in segments]
+        for attempt in range(PREWARM_ROUNDS):
+            if attempt:
+                time.sleep(PREWARM_RETRY_SECS)
+            with _custom_prewarm_lock:
+                os.makedirs(cache_dir, exist_ok=True)
+                synthesized, failed = 0, []
+                for seg, target in pending:
+                    if os.path.exists(target) and os.path.getsize(target) > 0:
+                        continue
+                    try:
+                        audio = _run_edge_tts(seg, selected_voice, rate=selected_rate, timeout=30)
+                        if not audio:
+                            raise RuntimeError("empty audio")
                         _write_atomic(target, audio)
                         synthesized += 1
-                except Exception as exc:
-                    logger.warning("[TTS] Custom prewarm failed for %r: %s", seg, exc)
-                    break
-            if synthesized:
-                _prune_cache(cache_dir)
-                logger.info("[TTS] Pre-cached %d CCTV phrase segment(s) (%s, %s)", synthesized, selected_voice, selected_rate)
+                    except Exception as exc:
+                        logger.warning("[TTS] Custom prewarm failed for %r: %s", seg, exc or type(exc).__name__)
+                        failed.append((seg, target))
+                if synthesized:
+                    _prune_cache(cache_dir)
+                    logger.info("[TTS] Pre-cached %d alert phrase segment(s) (%s, %s)", synthesized, selected_voice, selected_rate)
+            pending = failed
+            if not pending:
+                return
 
     threading.Thread(target=_worker, name="TtsPrewarmCustom", daemon=True).start()

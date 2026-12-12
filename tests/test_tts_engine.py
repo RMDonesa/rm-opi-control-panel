@@ -151,6 +151,16 @@ class TestTtsEngine(unittest.TestCase):
             self.assertTrue(os.path.exists(alert))
             self.assertEqual(len(os.listdir(d)), 3)
 
+    def test_prewarm_continues_after_a_failure_and_retries_it(self):
+        answers = [TimeoutError(), b"B", b"A"]
+        with tempfile.TemporaryDirectory() as d, patch.object(tts_engine, "_run_edge_tts", side_effect=answers) as tts, \
+                patch.object(tts_engine, "_pinned", set()), patch.object(tts_engine.time, "sleep"), \
+                patch.object(tts_engine.threading, "Thread") as thread:
+            tts_engine.prewarm_phrases_async(["First.", "Second."], None, d)
+            thread.call_args.kwargs["target"]()
+            self.assertEqual([c.args[0] for c in tts.call_args_list], ["First.", "Second.", "First."])
+            self.assertEqual(len(os.listdir(d)), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
