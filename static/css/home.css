@@ -239,15 +239,32 @@
 #solar-tab .grid > div[class*="bg-gray-900/60"] { background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 10px 0 4px; text-align: left; }
 #solar-tab .grid > div[class*="bg-gray-900/60"] > p:first-child { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; text-transform: none; font-weight: 600; }
 
-/* ---------- Admin system buttons (bottom of page) ---------- */
-#btn-restart-flask, #btn-restart-opi, #btn-logout {
-  min-height: 44px; background: var(--panel); border: 1px solid var(--rule-strong); color: var(--ink-2);
-  font-weight: 700; font-size: 14px; border-radius: var(--r-sm); box-shadow: none;
+/* ---------- Logout, in line with the footer metrics ---------- */
+#btn-logout {
+  margin-left: auto; min-height: 44px; padding: 0 4px; background: none; border: 0; cursor: pointer;
+  color: var(--ink); font: 700 14px/1 var(--font-sans);
 }
-#btn-restart-flask:hover, #btn-restart-opi:hover, #btn-logout:hover { background: var(--panel-2); color: var(--ink); }
-#btn-restart-opi { color: #ff9a8a; }
-/* Keep the admin buttons off the screen edge on phones (same inset as the cards) */
-div:has(> #btn-restart-flask) { padding-inline: 16px; }
+#btn-logout:hover { color: color-mix(in oklab, var(--bad) 65%, var(--ink)); }
+/* The footer sits outside #control-panel: no Logout while the login page is up */
+body:has(#login-form:not([style*="none"])) #btn-logout { display: none; }
+
+/* ---------- Restart (bottom of Settings, admin only) ---------- */
+.restart-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--rule); padding-top: 20px; }
+.restart-card h3, .restart-dialog h3 { margin: 0; color: var(--ink); font-size: 16px; font-weight: 700; }
+.restart-card p, .restart-dialog p { margin: 4px 0 0; color: var(--ink-3); font-size: 13px; }
+.restart-btn {
+  min-height: 44px; padding: 8px 16px; background: var(--panel-2); border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm); color: var(--ink); font-weight: 700; font-size: 14px; cursor: pointer;
+}
+.restart-btn:hover { border-color: var(--ink-3); }
+.restart-btn small { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12px; font-weight: 400; }
+.restart-btn--danger { color: color-mix(in oklab, var(--bad) 65%, var(--ink)); border-color: color-mix(in oklab, var(--bad) 55%, transparent); }
+.restart-dialog {
+  margin: auto; width: min(360px, calc(100vw - 32px)); padding: 20px;
+  background: var(--panel); border: 1px solid var(--rule-strong); border-radius: var(--r-md); color: var(--ink);
+}
+.restart-dialog::backdrop { background: rgb(0 0 0 / .7); }
+.restart-dialog .restart-btn { display: block; width: 100%; margin-top: 12px; }
 
 /* ---------- Spotify play box ---------- */
 .sp__row { display: flex; gap: 8px; }
