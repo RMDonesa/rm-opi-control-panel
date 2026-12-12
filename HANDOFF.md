@@ -1,25 +1,26 @@
 # Session Handoff
 - **Date:** 2026-12-12
-- **Current branch:** `main` (pushed through `6f043db`; Pi `opi` deployed at `6f043db`)
+- **Current branch:** `main` (code pushed and deployed to Pi `opi` at `9e78a69`)
 - **Last AI used:** Claude Code (Opus 5.5)
 - **Completed & verified:**
-  - Dashboard restarted every ~20 min: `solar_polling_thread` set the watchdog's timestamp as a local
-    variable. Now a loop heartbeat (`last_solar_loop_time`). Verified live: 27 min up, 0 restarts.
-  - Obico auto on/off: `obico_power.py` starts the NAS `obico` container when a printer is online or its
-    power button is pressed, stops it after both are offline 10 min. Printers tab card, Auto / Always on.
-  - Verified live: stopped by itself 12:21, Always on started it (ready in ~60 s), back to Auto,
-    Obico database check ok, Spoolman untouched. 44/44 Python tests pass.
-- **Files modified:** `app.py`, `obico_power.py` (new), `docker/docker-compose.yml`, `templates/index.html`,
-  `static/js/{scripts,obico_power}.js`, `static/css/printers.css`, `tests/test_{obico_power,solar_watchdog}.py`,
-  `docs/CODEMAP*.md`, `docs/superpowers/specs/2026-12-12-obico-auto-power-design.md`
+  - Printers tab stayed blank until Refresh (since `1b451c7`, Dec 6): it called `initPrinterTab()`, which
+    does not exist. Now `initPrinterTelemetry()`. User confirmed it works on the live dashboard.
+  - Smart switch lists stayed empty when the page loaded on `#printers-tab`: they used `/api/devices`,
+    which has no route. Now `getTuyaDevices()`, on/off switches only.
+  - Elegoo status requests went unanswered because the printer had dropped our MQTT registration. The
+    worker now registers again after 12 s without a reply. After deploy, 3 of 3 requests were answered.
+  - Printer rules unchanged after the restart. Python and Node tests pass.
+- **Files modified:** `app.py` (`_elegoo_mqtt_worker`), `static/js/scripts.js`, `templates/index.html`,
+  `tests/test_elegoo_mqtt.py` (new), `tests/printers_tab.test.js` (new), `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
-  - Start triggered by a real printer (power button or detected online) and the Telegram alert: only
-    unit-tested.
-  - On the 2026-12-12 print, Obico camera uploads stopped at 10:50 while the print ran to 10:55. Cause
-    unknown; it began before the 10:53 dashboard restart. Earlier prints were covered to the end.
-  - Pausing the Elegoo from Obico has not been tested.
-- **Current bug / blocker:** `bms-monitor.service` on the Pi restarts every ~50 s (~12,000 times); journal
-  shows "Final Link Failure: Device with address ... was not found". Not investigated.
-- **Exact next step:** On the next print, confirm the Printers tab shows Obico going to Running, then
-  compare Obico's `POST /api/v1/octo/pic/` times (`docker logs obico` on the NAS) with the print's end time.
+  - Re-registration after a real CC2 power-on (only unit-tested; why the printer dropped it is unknown).
+  - CC2 auto-shutdown after this print (rule: 40C, then 20 min) was still pending at 18:21.
+  - Snapmaker U1 unreachable at 10.0.100.85 since about 18:04, before the restart. Not investigated.
+  - A dashboard restart sets the Pi's own GPIO relays to off.
+  - From the 2026-12-12 morning print: Obico camera uploads stopped 5 min before the print ended, cause
+    unknown. Pausing the Elegoo from Obico is untested.
+- **Current bug / blocker:** `bms-monitor.service` on the Pi restarts every ~50 s; journal shows "Final Link
+  Failure: Device with address ... was not found". Not investigated.
+- **Exact next step:** At the next CC2 power-on, open Printers and confirm it goes online by itself and
+  Obico shows Running.
 - **Suggested model for next step:** Sonnet 5.5 for that check; Opus 5.5 for `bms-monitor` (battery hardware).

@@ -4,7 +4,7 @@ Made by `python3 scripts/codemap.py`. Line numbers are exact as of the last run.
 Use it with grep: `grep -n solar docs/CODEMAP.generated.md`, then read only that line range in the source.
 Feature-level map: `docs/CODEMAP.md`.
 
-## app.py (6457 lines)
+## app.py (6465 lines)
 
 **Sections**
 
@@ -30,8 +30,8 @@ Feature-level map: `docs/CODEMAP.md`.
 | 5169-5213 | REDTOP MIKROTIK AUDIT RECONCILER (via Paramiko SSH) |
 | 5215-5309 | 14. JELLYFIN/immich login |
 | 5311-5496 | 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE |
-| 5498-6152 | 14. APPLICATION ENTRYPOINT (Thread Initialization Sync) |
-| 6154-6457 | 3D PRINTERS SAFETY RULES API |
+| 5498-6160 | 14. APPLICATION ENTRYPOINT (Thread Initialization Sync) |
+| 6162-6465 | 3D PRINTERS SAFETY RULES API |
 
 **Routes**
 
@@ -163,16 +163,16 @@ Feature-level map: `docs/CODEMAP.md`.
 | 5437 | `/api/camera/timelapse_status` | GET | `timelapse_status` |
 | 5476 | `/api/camera/download/<path:filename>` | GET | `download_3drecord` |
 | 5482 | `/api/camera/delete` | POST | `delete_3drecords` |
-| 5967 | `/api/printers/obico-mode` | POST | `api_printers_obico_mode` |
-| 5978 | `/api/printers/power-on` | POST | `api_printers_power_on` |
-| 5994 | `/api/printers/power-off` | POST | `api_printers_power_off` |
-| 6027 | `/api/printers/camera/<printer_key>` | GET | `api_printer_camera_frame` |
-| 6079 | `/api/printers/status` | GET | `api_printers_status` |
-| 6119 | `/api/printers/toggle-monitoring` | POST | `api_printers_toggle_monitoring` |
-| 6130 | `/api/printers/settings` | POST | `api_printers_settings` |
-| 6156 | `/api/printers/rules` | GET,POST | `api_printer_rules` |
-| 6194 | `/api/mikrotik/init_globals` | GET | `api_mikrotik_init_globals` |
-| 6426 | `/nas/lifepo4_shutdown` | GET,POST | `nas_lifepo4_shutdown_route` |
+| 5975 | `/api/printers/obico-mode` | POST | `api_printers_obico_mode` |
+| 5986 | `/api/printers/power-on` | POST | `api_printers_power_on` |
+| 6002 | `/api/printers/power-off` | POST | `api_printers_power_off` |
+| 6035 | `/api/printers/camera/<printer_key>` | GET | `api_printer_camera_frame` |
+| 6087 | `/api/printers/status` | GET | `api_printers_status` |
+| 6127 | `/api/printers/toggle-monitoring` | POST | `api_printers_toggle_monitoring` |
+| 6138 | `/api/printers/settings` | POST | `api_printers_settings` |
+| 6164 | `/api/printers/rules` | GET,POST | `api_printer_rules` |
+| 6202 | `/api/mikrotik/init_globals` | GET | `api_mikrotik_init_globals` |
+| 6434 | `/nas/lifepo4_shutdown` | GET,POST | `nas_lifepo4_shutdown_route` |
 
 **Other top-level functions**
 
@@ -273,16 +273,16 @@ Feature-level map: `docs/CODEMAP.md`.
 - 5567 `_fmt_est_finish()`
 - 5576 `_trigger_tuya_poweroff()`
 - 5589 `_elegoo_mqtt_worker()`
-- 5782 `_printer_monitor_worker()`
-- 5943 `_obico_alert()`
-- 6234 `_flush_ram_on_exit()`
-- 6253 `_flush_jw_ram_on_exit()`
-- 6262 `_sigterm_handler()`
-- 6270 `_sync_jw_breaker_hardware_state()`
-- 6300 `_seed_jw_from_log_and_start_watchdog()`
-- 6359 `load_nas_lifepo4_shutdown()`
-- 6378 `save_nas_lifepo4_shutdown()`
-- 6383 `_evaluate_nas_lifepo4_shutdown()`
+- 5790 `_printer_monitor_worker()`
+- 5951 `_obico_alert()`
+- 6242 `_flush_ram_on_exit()`
+- 6261 `_flush_jw_ram_on_exit()`
+- 6270 `_sigterm_handler()`
+- 6278 `_sync_jw_breaker_hardware_state()`
+- 6308 `_seed_jw_from_log_and_start_watchdog()`
+- 6367 `load_nas_lifepo4_shutdown()`
+- 6386 `save_nas_lifepo4_shutdown()`
+- 6391 `_evaluate_nas_lifepo4_shutdown()`
 
 **Background threads started**
 
@@ -304,11 +304,11 @@ Feature-level map: `docs/CODEMAP.md`.
 - 4852 thread `run_siren_sequence`
 - 4947 thread `run_fire_sequence`
 - 5008 thread `hybrid_verify_and_trigger`
-- 5939 thread `_printer_monitor_worker`
-- 5940 thread `_elegoo_mqtt_worker`
-- 6351 thread `_jw_stale_watchdog`
-- 6441 thread `monitor_fan`
-- 6453 thread `monitor_fan`
+- 5947 thread `_printer_monitor_worker`
+- 5948 thread `_elegoo_mqtt_worker`
+- 6359 thread `_jw_stale_watchdog`
+- 6449 thread `monitor_fan`
+- 6461 thread `monitor_fan`
 
 
 ## auth_sessions.py (94 lines)
@@ -617,6 +617,14 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_cctv_alarm.py (343 lines)
 
 
+## tests/test_elegoo_mqtt.py (109 lines)
+
+**Other top-level functions**
+
+- 18 `_load_code()`
+- 77 `run()`
+
+
 ## tests/test_obico_power.py (153 lines)
 
 
@@ -723,7 +731,7 @@ Feature-level map: `docs/CODEMAP.md`.
 
 | File | Lines | Page title |
 | --- | --- | --- |
-| `app.py` | 6457 |  |
+| `app.py` | 6465 |  |
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
 | `backup_to_nas.sh` | 113 |  |
@@ -777,14 +785,16 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/nav.js` | 49 |  |
 | `static/js/obico_power.js` | 77 |  |
 | `static/js/powerline.js` | 132 |  |
-| `static/js/scripts.js` | 6227 |  |
+| `static/js/scripts.js` | 6226 |  |
 | `static/js/spotify_hub.js` | 270 |  |
 | `static/js/spotify_player.js` | 154 |  |
 | `static/js/spotify_voice.js` | 60 |  |
 | `templates/index.html` | 2333 | RM OPi Control Panel |
 | `tests/cctv_mse.test.js` | 49 |  |
 | `tests/christmas.test.js` | 22 |  |
+| `tests/printers_tab.test.js` | 43 |  |
 | `tests/test_cctv_alarm.py` | 343 |  |
+| `tests/test_elegoo_mqtt.py` | 109 |  |
 | `tests/test_obico_power.py` | 153 |  |
 | `tests/test_solar_watchdog.py` | 98 |  |
 | `tests/test_spotify_controls.py` | 116 |  |
@@ -1071,7 +1081,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 114 `applyTheme()`
 
 
-## static/js/scripts.js (6227 lines)
+## static/js/scripts.js (6226 lines)
 
 **Sections**
 
@@ -1104,9 +1114,9 @@ Feature-level map: `docs/CODEMAP.md`.
 - 5466 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
 - 5643 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
 - 5738 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
-- 6021 section: URL Hash Tab Router & Refresh Persistence
-- 6042 section: James Watt Ideal Diode Discharge Control
-- 6163 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
+- 6020 section: URL Hash Tab Router & Refresh Persistence
+- 6041 section: James Watt Ideal Diode Discharge Control
+- 6162 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
 
 **Functions**
 
@@ -1301,19 +1311,19 @@ Feature-level map: `docs/CODEMAP.md`.
 - 5668 `powerOffPrinter()`
 - 5697 `powerOnPrinter()`
 - 5740 `populatePrinterDropdownsFromCctvCache()`
-- 5775 `fetchPrinterStatus()`
-- 5947 `savePrinterRule()`
-- 6023 `initHashTabRouter()`
-- 6044 `updateJwDischargeBadge()`
-- 6056 `initJwDischargeUI()`
-- 6078 `saveJwDischargeConfig()`
-- 6088 `jwDischargeAction()`
-- 6124 `changeCctvStreamMode()`
-- 6134 `forceAutoplayCctvIframe()`
-- 6138 `kickVideo()`
-- 6167 `togglePrinterCamera()`
-- 6190 `pullFrame()`
-- 6219 `switchElegooCamSource()`
+- 5774 `fetchPrinterStatus()`
+- 5946 `savePrinterRule()`
+- 6022 `initHashTabRouter()`
+- 6043 `updateJwDischargeBadge()`
+- 6055 `initJwDischargeUI()`
+- 6077 `saveJwDischargeConfig()`
+- 6087 `jwDischargeAction()`
+- 6123 `changeCctvStreamMode()`
+- 6133 `forceAutoplayCctvIframe()`
+- 6137 `kickVideo()`
+- 6166 `togglePrinterCamera()`
+- 6189 `pullFrame()`
+- 6218 `switchElegooCamSource()`
 
 **Warning, defined more than once (the last one wins):** `setTxt`
 
@@ -1368,4 +1378,11 @@ Feature-level map: `docs/CODEMAP.md`.
 
 
 ## tests/christmas.test.js (22 lines)
+
+
+## tests/printers_tab.test.js (43 lines)
+
+**Functions**
+
+- 11 `openPrintersTab()`
 
