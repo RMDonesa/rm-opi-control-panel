@@ -139,7 +139,8 @@ def solar_alarm_test():
     """Send one test alert on every channel and report which ones worked."""
     if session.get("user_role") != "admin":
         return jsonify({"status": "error", "message": "Admin only"}), 403
-    senders = _state["channels"]("Solar alarm test", "This is only a test. Nothing is wrong.", "Solar alarm test.", False)
+    senders = _state["channels"]("Solar alarm test", "This is only a test. Nothing is wrong.",
+                                 "This is only a test. " + solar_alarms.VOICE["outage"], False)
     results = {}
     for name, send in senders.items():
         try:

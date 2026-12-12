@@ -35,6 +35,7 @@ from google.auth.transport import requests as google_requests
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import safe_join
 from sems_client import DirectSEMS
+import solar_alarms
 import solar_health
 from librouteros import connect
 
@@ -4536,6 +4537,7 @@ def handle_alerts():
         if (new_voice and new_voice != prev_voice) or (new_rate != prev_rate):
             tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR, rate=new_rate)
             get_cctv_alarm_manager().prewarm_voice_cache()
+            prewarm_cctv_tts_phrases(solar_alarms.VOICE.values())
         return jsonify({"status": "success", "tts_voice": new_voice, "tts_rate": new_rate})
     return jsonify(alert_config)
 
@@ -6475,6 +6477,7 @@ except Exception as e:
 
 try:
     get_cctv_alarm_manager().start()
+    prewarm_cctv_tts_phrases(solar_alarms.VOICE.values())  # a brownout may also cut the internet
 except Exception as e:
     logger.error(f"[CCTV-ALARM] Manager start error: {e}")
 
