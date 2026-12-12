@@ -2269,7 +2269,7 @@ def custom_static(filename):
 # --- SOLAR MONITORING BACKGROUND DAEMON ---
 SOLAR_CSV_FILE = os.path.join(BASE_DIR, 'solar/solar_data.csv')
 solar_live_data = {} 
-last_solar_successful_time = time.time()
+last_solar_loop_time = time.time()  # heartbeat: last pass of solar_polling_thread
 solar_history_cache = deque(maxlen=288)  # Keep 24-hr points in RAM (288 * 5m = 24h)
 
 # Pre-populate RAM cache from disk once on startup & auto-repair missing headers
@@ -2328,12 +2328,12 @@ def flush_solar_pending():
             _solar_pending_rows[:0] = rows  # keep them for the next try
 
 def solar_watchdog_thread():
-    """Restarts flask service if GoodWe/SEMS polling hangs/freezes for over 20 minutes"""
-    global last_solar_successful_time
+    """Restarts flask if the polling loop itself hangs for over 20 minutes.
+    A GoodWe/SEMS outage does not count: the loop keeps retrying and a restart cannot fix it."""
     while True:
         time.sleep(60)
         if SOLAR_POLLING_ACTIVE:
-            if time.time() - last_solar_successful_time > 1200:  # 20 minutes freeze threshold
+            if time.time() - last_solar_loop_time > 1200:  # 20 minutes freeze threshold
                 logger.error("[WATCHDOG] Solar polling frozen. Triggering service auto-restart...")
                 flush_solar_pending()
                 os._exit(1)
@@ -2350,7 +2350,7 @@ def clean_pf_val(val):
 
 
 def solar_polling_thread():
-    global SOLAR_POLLING_ACTIVE, solar_live_data, alert_config, current_cpu_temp
+    global SOLAR_POLLING_ACTIVE, solar_live_data, alert_config, current_cpu_temp, last_solar_loop_time
     
     system_id = os.environ.get("SEMS_SYSTEM_ID")
     account = os.environ.get("SEMS_ACCOUNT")
@@ -2376,6 +2376,7 @@ def solar_polling_thread():
     bms_crit_fired = False
 
     while True:
+        last_solar_loop_time = time.time()
         if not SOLAR_POLLING_ACTIVE:
             print("[SOLAR] Thread is paused. Waiting...")
             time.sleep(60)
@@ -2641,7 +2642,6 @@ def solar_polling_thread():
                 discharge_history.clear()
                 charge_history.clear()
 
-            last_solar_successful_time = time.time()
             solar_live_data = {
                 "pv": pv_w, "load": load_w, "grid": grid_w, "battery_w": batt_w, "soc": soc_perc,
                 "status": inv_data.get('warning', 'Normal'), "grid_v": inv_data.get('vac1', 0),
