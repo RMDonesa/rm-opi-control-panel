@@ -5627,6 +5627,8 @@ def _elegoo_mqtt_worker():
             if "register_response" in msg.topic:
                 request_sync(client)
                 return
+            if msg.topic.endswith(f"/{client_id}/api_response"):
+                mqtt_state["last_reply"] = time.time()
 
             res = payload.get("result", {})
             if not isinstance(res, dict):
@@ -5718,7 +5720,7 @@ def _elegoo_mqtt_worker():
         except Exception:
             pass
 
-    mqtt_state = {"connected": False}
+    mqtt_state = {"connected": False, "last_reply": 0}
 
     def on_disconnect(*args, **kwargs):
         mqtt_state["connected"] = False
@@ -5768,6 +5770,12 @@ def _elegoo_mqtt_worker():
                 el_state["state"] = "offline"
                 time.sleep(3)
                 continue
+
+        # The printer can forget our registration while its broadcasts keep arriving. It then ignores
+        # our status requests, and any quiet spell reads as "offline". Register again, same connection.
+        if now - max(mqtt_state["last_reply"], last_reg) >= 12:
+            last_reg = now
+            do_register(client)
 
         if now - last_poll >= 4:
             last_poll = now
