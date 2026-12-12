@@ -4267,6 +4267,7 @@ function loadAlertSettings() {
         document.getElementById('alert-full').checked = data.full_charge;
         document.getElementById('alert-isp').checked = data.isp_failover !== false; 
         document.getElementById('alert-overload').checked = data.overload_warning !== false;
+        document.getElementById('alert-inverter').checked = data.inverter_alarm !== false;
         document.getElementById('alert-peaksun').checked = data.peak_sun !== false;
         document.getElementById('alert-sunset').checked = data.sunset_alert !== false;
         
@@ -4324,6 +4325,7 @@ document.querySelectorAll('.mute-config-row').forEach(row => {
         full_charge: document.getElementById('alert-full').checked,
         isp_failover: document.getElementById('alert-isp').checked,
         overload_warning: document.getElementById('alert-overload').checked,
+        inverter_alarm: document.getElementById('alert-inverter').checked,
         peak_sun: document.getElementById('alert-peaksun').checked,
         sunset_alert: document.getElementById('alert-sunset').checked,
         volume: parseInt(document.getElementById('alert-volume').value),

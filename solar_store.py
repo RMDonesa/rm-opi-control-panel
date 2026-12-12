@@ -24,6 +24,7 @@ class SolarStore:
             db.execute("CREATE TABLE IF NOT EXISTS weather (date TEXT PRIMARY KEY, payload TEXT) WITHOUT ROWID")
             db.execute("CREATE TABLE IF NOT EXISTS cleaning_events (id INTEGER PRIMARY KEY, date TEXT, notes TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS status_log (t TEXT, badge TEXT, advice TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY, code TEXT, title TEXT, started TEXT, ended TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
 
     def _open(self):
@@ -89,6 +90,22 @@ class SolarStore:
             last = db.execute("SELECT badge FROM status_log ORDER BY rowid DESC LIMIT 1").fetchone()
             if not last or last[0] != badge:
                 db.execute("INSERT INTO status_log VALUES (?, ?, ?)", (now.strftime(STAMP), badge, advice))
+
+    def alarms(self, open_only=False, limit=50):
+        where = "WHERE ended IS NULL" if open_only else ""
+        with self._open() as db:
+            return [dict(r) for r in db.execute(f"SELECT * FROM alarms {where} ORDER BY started DESC, id DESC LIMIT ?", (limit,))]
+
+    def open_alarm(self, code, title, now):
+        row = {"code": code, "title": title, "started": now.strftime(STAMP), "ended": None}
+        with self._open() as db:
+            row["id"] = db.execute("INSERT INTO alarms (code, title, started) VALUES (?, ?, ?)",
+                                   (code, title, row["started"])).lastrowid
+        return row
+
+    def close_alarm(self, alarm_id, when):
+        with self._open() as db:
+            db.execute("UPDATE alarms SET ended = ? WHERE id = ?", (when.strftime(STAMP), alarm_id))
 
     def meta(self, key, value=None):
         with self._open() as db:
