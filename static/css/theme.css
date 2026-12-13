@@ -276,11 +276,6 @@ input, textarea { caret-color: var(--line); }
 }
 #relay-control-tab .relay-vacant__list { border-top: 1px solid var(--rule); opacity: .78; }
 
-/* Hide floating edge arrows on small screens where swipe + tab bar suffice */
-@media (max-width: 767px) {
-  .edge-nav-btn { display: none !important; }
-}
-
 /* System footer */
 #opi-compact-footer { max-width: 72rem; margin: 24px auto 0; background: none; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 12px; justify-content: flex-start; padding: 10px 16px; gap: 4px 18px; }
 #opi-compact-footer > span.text-gray-600 { display: none; }

@@ -933,11 +933,11 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/custom.css` | 265 |  |
 | `static/css/home.css` | 423 |  |
 | `static/css/motion.css` | 73 |  |
-| `static/css/nav.css` | 103 |  |
+| `static/css/nav.css` | 106 |  |
 | `static/css/pages.css` | 147 |  |
 | `static/css/printers.css` | 253 |  |
 | `static/css/solar_health.css` | 55 |  |
-| `static/css/theme.css` | 292 |  |
+| `static/css/theme.css` | 287 |  |
 | `static/js/app_setup.js` | 88 |  |
 | `static/js/cctv-mse.js` | 284 |  |
 | `static/js/cctv-player.js` | 347 |  |
@@ -949,7 +949,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/nav.js` | 49 |  |
 | `static/js/obico_power.js` | 77 |  |
 | `static/js/powerline.js` | 132 |  |
-| `static/js/scripts.js` | 6164 |  |
+| `static/js/scripts.js` | 6180 |  |
 | `static/js/solar_alarms.js` | 96 |  |
 | `static/js/solar_health.js` | 238 |  |
 | `static/js/spotify_hub.js` | 270 |  |
@@ -1263,7 +1263,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 114 `applyTheme()`
 
 
-## static/js/scripts.js (6164 lines)
+## static/js/scripts.js (6180 lines)
 
 **Sections**
 
@@ -1292,12 +1292,12 @@ Feature-level map: `docs/CODEMAP.md`.
 - 3906 section: 20. GOODWE SOLAR GRAPH
 - 4608 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
 - 4854 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
-- 5404 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
-- 5581 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
-- 5676 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
-- 5958 section: URL Hash Tab Router & Refresh Persistence
-- 5979 section: James Watt Ideal Diode Discharge Control
-- 6100 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
+- 5420 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
+- 5597 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
+- 5692 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
+- 5974 section: URL Hash Tab Router & Refresh Persistence
+- 5995 section: James Watt Ideal Diode Discharge Control
+- 6116 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
 
 **Functions**
 
@@ -1474,34 +1474,36 @@ Feature-level map: `docs/CODEMAP.md`.
 - 5196 `killAnimation()`
 - 5211 `setupSwipeTabNavigation()`
 - 5221 `navigateTabs()`
-- 5324 `submitTvQuickConnect()`
-- 5363 `initSwipeHint()`
-- 5385 `dismissSwipeHint()`
-- 5409 `initCam3dTab()`
-- 5434 `teardownCam3dTab()`
-- 5447 `checkCam3dStatus()`
-- 5495 `triggerCam3dTimelapse()`
-- 5525 `renderVideoList()`
-- 5551 `toggleSelectAllVideos()`
-- 5555 `deleteSelectedVideos()`
-- 5585 `initPrinterTelemetry()`
-- 5592 `togglePrinterMonitoring()`
-- 5606 `powerOffPrinter()`
-- 5635 `powerOnPrinter()`
-- 5678 `populatePrinterDropdownsFromCctvCache()`
-- 5712 `fetchPrinterStatus()`
-- 5884 `savePrinterRule()`
-- 5960 `initHashTabRouter()`
-- 5981 `updateJwDischargeBadge()`
-- 5993 `initJwDischargeUI()`
-- 6015 `saveJwDischargeConfig()`
-- 6025 `jwDischargeAction()`
-- 6061 `changeCctvStreamMode()`
-- 6071 `forceAutoplayCctvIframe()`
-- 6075 `kickVideo()`
-- 6104 `togglePrinterCamera()`
-- 6127 `pullFrame()`
-- 6156 `switchElegooCamSource()`
+- 5269 `isZoomed()`
+- 5270 `swipeBlocked()`
+- 5340 `submitTvQuickConnect()`
+- 5379 `initSwipeHint()`
+- 5401 `dismissSwipeHint()`
+- 5425 `initCam3dTab()`
+- 5450 `teardownCam3dTab()`
+- 5463 `checkCam3dStatus()`
+- 5511 `triggerCam3dTimelapse()`
+- 5541 `renderVideoList()`
+- 5567 `toggleSelectAllVideos()`
+- 5571 `deleteSelectedVideos()`
+- 5601 `initPrinterTelemetry()`
+- 5608 `togglePrinterMonitoring()`
+- 5622 `powerOffPrinter()`
+- 5651 `powerOnPrinter()`
+- 5694 `populatePrinterDropdownsFromCctvCache()`
+- 5728 `fetchPrinterStatus()`
+- 5900 `savePrinterRule()`
+- 5976 `initHashTabRouter()`
+- 5997 `updateJwDischargeBadge()`
+- 6009 `initJwDischargeUI()`
+- 6031 `saveJwDischargeConfig()`
+- 6041 `jwDischargeAction()`
+- 6077 `changeCctvStreamMode()`
+- 6087 `forceAutoplayCctvIframe()`
+- 6091 `kickVideo()`
+- 6120 `togglePrinterCamera()`
+- 6143 `pullFrame()`
+- 6172 `switchElegooCamSource()`
 
 **Warning, defined more than once (the last one wins):** `setTxt`
 
