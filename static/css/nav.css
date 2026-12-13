@@ -65,8 +65,8 @@ body[data-dir="back"] .tab:not(.hidden) { animation-name: tab-in-back; }
 .tab:not(.hidden) > :nth-child(n+5) { animation-delay: .16s; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* Floating edge arrows (desktop only; theme.css hides them under 768px,
-   where swipe + the tab bar do the job). Tokens keep them right in light theme. */
+/* Floating see-through edge arrows, on phones too (Rey wants them there: keep).
+   Tokens keep them right in light theme. */
 .edge-nav-btn {
   position: fixed; top: 50%; transform: translateY(-50%); z-index: 45;
   width: 22px; height: 76px; padding: 0;
@@ -86,6 +86,9 @@ body[data-dir="back"] .tab:not(.hidden) { animation-name: tab-in-back; }
 .tab.slide-in-right { animation: tab-in .22s cubic-bezier(.2, 0, .2, 1) both; }
 .tab.slide-in-left { animation: tab-in-back .22s cubic-bezier(.2, 0, .2, 1) both; }
 body, .tab { touch-action: pan-y pinch-zoom; }
+/* Zoomed in, or one camera open: a sideways drag moves the picture (tab swipes are off, see scripts.js) */
+html.is-zoomed body, html.is-zoomed .tab,
+body:has(.cctv-card.is-fullscreen), .tab:has(.cctv-card.is-fullscreen) { touch-action: auto; }
 
 /* Live status dots breathe (any element using .pulse-dot) */
 .pulse-dot { position: relative; }

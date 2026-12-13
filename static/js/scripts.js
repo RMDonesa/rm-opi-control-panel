@@ -5264,8 +5264,24 @@ function setupSwipeTabNavigation() {
   // Touch Swipe Handlers (Huawei/EMUI edge-safe with live touchmove tracking)
   let touchMoved = false;
 
+  // Sideways drags look around the picture, not between tabs, when the page is
+  // pinch-zoomed or a single camera is open.
+  const isZoomed = () => !!window.visualViewport && window.visualViewport.scale > 1.05;
+  const swipeBlocked = () => isZoomed()
+    || !!document.querySelector('#cctv-tab:not(.hidden) .cctv-card.is-fullscreen');
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      document.documentElement.classList.toggle('is-zoomed', isZoomed());
+    });
+  }
+
   window.addEventListener('touchstart', (e) => {
-    if (!e.touches || e.touches.length !== 1) return;
+    // A second finger makes it a pinch: forget the swipe the first finger started.
+    if (!e.touches || e.touches.length !== 1 || swipeBlocked()) {
+      touchStartX = 0;
+      return;
+    }
     // The tab strip (.lines) scrolls sideways itself; a swipe there must not switch tabs.
     if (e.target.closest('.lines, .overflow-x-auto, input, textarea, select, canvas, iframe, #nav-arrow-left, #nav-arrow-right')) return;
 
@@ -5293,7 +5309,7 @@ function setupSwipeTabNavigation() {
   }, { passive: true });
 
   window.addEventListener('touchend', (e) => {
-    if (!touchStartX || !touchMoved) {
+    if (!touchStartX || !touchMoved || swipeBlocked()) {
       touchStartX = 0;
       return;
     }
