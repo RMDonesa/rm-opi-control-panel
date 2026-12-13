@@ -2232,8 +2232,6 @@ document.addEventListener("DOMContentLoaded", function() {
 function initDashboardUI() {
     const role = localStorage.getItem('userRole') || 'member';
     
-    updateInstructionsButtonState(); // Evaluates active email and styles/disables button
-    
     // 1. INSTANT LOCAL TAB SELECTION (Zero Flash) — preserve URL hash deep link (e.g. #cctv-tab)
     const cachedDefault = localStorage.getItem('cachedDefaultTab') || (role === 'admin' ? 'systemResourcesTab' : 'member-panel-tab');
     const requestedHashTab = getRequestedHashTab(role);
@@ -5322,71 +5320,7 @@ function setupSwipeTabNavigation() {
   });
 }
 
-// ==========================================
-// USER APP SETUP INSTRUCTIONS & STORE LINKS
-// ==========================================
-function copyModalUrl(url, btn) {
-  if (!url) return;
-  const finish = () => {
-    const orig = btn.innerText;
-    btn.innerText = "Copied! ✓";
-    btn.classList.add("text-green-400");
-    setTimeout(() => {
-      btn.innerText = orig;
-      btn.classList.remove("text-green-400");
-    }, 1500);
-  };
-
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(url).then(finish).catch(() => legacyCopyText(url, finish));
-  } else {
-    legacyCopyText(url, finish);
-  }
-}
-
-function updateInstructionsButtonState() {
-  const btn = document.getElementById('btn-user-instructions');
-  const btnText = document.getElementById('btn-user-instructions-text');
-  if (!btn) return;
-
-  btn.disabled = false;
-  btn.className = "relative group overflow-hidden px-6 py-2.5 rounded-full font-black text-xs uppercase tracking-widest text-white bg-gradient-to-r from-teal-600 via-cyan-600 to-teal-700 hover:from-teal-500 hover:to-cyan-500 border border-teal-400/80 shadow-[0_0_20px_rgba(20,184,166,0.4)] hover:shadow-[0_0_25px_rgba(6,182,212,0.6)] transition-all duration-300 active:scale-95 flex items-center gap-2 cursor-pointer";
-  if (btnText) btnText.innerText = "App Setup & Server Links";
-  btn.title = "View mobile app links and server connection info";
-}
-
-function openInstructionsModal() {
-  const modal = document.getElementById('instructions-modal');
-  if (!modal) return;
-
-  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const immichStore = document.getElementById('modal-immich-store');
-  const jellyfinStore = document.getElementById('modal-jellyfin-store');
-
-  if (immichStore) {
-    immichStore.href = isIOS 
-      ? 'https://apps.apple.com/app/immich/id1613945652' 
-      : 'https://play.google.com/store/apps/details?id=app.alextran.immich';
-    immichStore.innerText = isIOS ? 'App Store ↗' : 'Google Play ↗';
-  }
-
-  if (jellyfinStore) {
-    jellyfinStore.href = isIOS 
-      ? 'https://apps.apple.com/app/jellyfin-mobile/id1480192618' 
-      : 'https://play.google.com/store/apps/details?id=org.jellyfin.mobile';
-    jellyfinStore.innerText = isIOS ? 'App Store ↗' : 'Google Play ↗';
-  }
-
-  modal.classList.remove('hidden');
-}
-
-
-function closeInstructionsModal(e) {
-  if (e && e.target && e.target.id === 'instructions-modal') {
-    e.target.classList.add('hidden');
-  }
-}
-
+// Jellyfin Quick Connect (the app setup window lives in app_setup.js)
 function submitTvQuickConnect() {
   const input = document.getElementById('tv-quick-code');
   const statusEl = document.getElementById('tv-connect-status');

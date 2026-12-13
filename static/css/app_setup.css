@@ -1,0 +1,73 @@
+/* "Set up the apps" row on Home and its window. Tokens live in theme.css. */
+
+.setup-open {
+  width: 100%; margin-top: 12px; padding: 12px 14px; min-height: 56px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+  background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
+  color: var(--ink); cursor: pointer; transition: border-color .15s;
+}
+.setup-open:hover { border-color: var(--line-media); }
+.setup-open span { display: grid; gap: 2px; }
+.setup-open b { font-size: 15px; }
+.setup-open small { color: var(--ink-3); font-size: 13px; }
+.setup-open svg { width: 20px; height: 20px; flex: none; color: var(--ink-3); }
+.setup-open svg, .setup__close svg, .setup__icon svg {
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.setup {
+  margin: auto; padding: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  overflow-y: auto; overscroll-behavior: contain;
+  background: var(--panel); border: 1px solid var(--rule-strong); border-radius: var(--r-lg); color: var(--ink);
+}
+.setup::backdrop { background: rgb(0 0 0 / .7); }
+.setup__body { padding: 20px; display: grid; gap: 18px; }
+.setup__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setup__head h3 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; }
+.setup__close {
+  width: 44px; height: 44px; margin: -8px -10px -8px 0; flex: none; display: grid; place-items: center;
+  background: none; border: 0; border-radius: var(--r-sm); color: var(--ink-2); cursor: pointer;
+}
+.setup__close:hover { background: var(--panel-2); color: var(--ink); }
+.setup__close svg { width: 22px; height: 22px; }
+
+/* Device picker */
+.setup__devices { margin: 0; padding: 0; border: 0; min-width: 0; }
+.setup__devices legend { padding: 0; margin-bottom: 8px; color: var(--ink-2); font-size: 13px; }
+.setup__seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.setup__seg label { position: relative; cursor: pointer; }
+.setup__seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.setup__seg span {
+  display: grid; place-items: center; min-height: 40px; padding: 0 6px; border-radius: var(--r-sm);
+  color: var(--ink-2); font-size: 14px; font-weight: 600; text-align: center; transition: background-color .15s, color .15s;
+}
+.setup__seg input:hover + span { color: var(--ink); }
+.setup__seg input:checked + span { background: color-mix(in oklab, var(--line-media) 26%, var(--panel)); color: var(--ink); }
+.setup__seg input:focus-visible + span { outline: 2px solid var(--line-media); outline-offset: 1px; }
+
+/* One card per app */
+.setup__apps { display: grid; gap: 12px; }
+@media (min-width: 700px) { .setup__apps { grid-template-columns: 1fr 1fr; } }
+.setup__app { min-width: 0; padding: 16px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.setup__name { display: flex; align-items: center; gap: 12px; }
+.setup__icon {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--line-media) 20%, transparent); color: color-mix(in oklab, var(--line-media) 70%, var(--ink));
+}
+.setup__icon svg { width: 24px; height: 24px; }
+.setup__name h4 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 700; }
+.setup__name p { margin: 0; color: var(--ink-3); font-size: 13px; }
+.setup__download { width: 100%; margin-top: 14px; text-decoration: none; font-size: 15px; }
+.setup__source { margin: 6px 0 0; color: var(--ink-3); font-size: 13px; text-align: center; }
+.setup__steps { margin: 14px 0 0; padding: 14px 0 0 20px; border-top: 1px solid var(--rule); list-style: decimal; display: grid; gap: 10px; color: var(--ink-2); font-size: 14px; }
+.setup__steps li { padding-left: 2px; }
+.setup__steps li::marker { color: var(--ink-3); font-weight: 700; }
+.setup__steps b { color: var(--ink); }
+.setup__address {
+  display: flex; align-items: center; gap: 8px; margin: 6px 0 0 -20px; padding: 4px 4px 4px 12px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-sm);
+}
+.setup__address span { flex: 1; min-width: 0; overflow-wrap: break-word; line-height: 1.3; color: var(--ink); font-size: 14px; user-select: all; }
+.setup__address .btn { min-width: 84px; padding: 0 12px; font-size: 13px; }
+/* Immich on a computer is just the website: no address to paste. */
+.setup[data-device="computer"] [data-phone-only] { display: none; }
