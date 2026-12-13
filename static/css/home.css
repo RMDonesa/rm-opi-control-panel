@@ -185,7 +185,7 @@
 
 /* ---------- Apps ---------- */
 .apps { display: grid; gap: 8px; }
-@media (min-width: 640px) { .apps { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 640px) { .apps { grid-template-columns: repeat(2, 1fr); } }
 .app {
   display: grid; gap: 2px; text-align: left; padding: 12px 14px; min-height: 56px;
   background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
