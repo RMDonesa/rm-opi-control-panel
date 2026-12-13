@@ -16,6 +16,7 @@ except ImportError:
 import app_harness  # noqa: E402
 
 opi, app = app_harness.load()
+import access_control  # noqa: E402
 SECRET, OLD_WIFI, NEW_WIFI = (uuid.uuid4().hex for _ in range(3))  # made up for each run
 SAME = {"Origin": "http://localhost"}
 
@@ -92,13 +93,33 @@ class TestSecrets(unittest.TestCase):
             dev.assert_called_once_with("d1", "10.0.100.9", SECRET)
 
     def test_command_ignores_address_and_key_from_caller(self):
-        self.assertEqual(self.client.get("/command?device_id=d1&dp=1&state=true").status_code, 405)
+        self.assertEqual(self.client.get("/command?device_id=d1&dp=1&state=true").status_code, 401)
         with mock.patch.object(opi.socket, "socket") as sock, mock.patch.object(opi.tinytuya, "OutletDevice") as dev:
             sock.return_value.__enter__.return_value.connect_ex.return_value = 0
             dev.return_value.set_status.return_value = {"ok": 1}
             r = self.post("/command", {"device_id": "d1", "dp": 1, "state": "true", "device_ip": "6.6.6.6", "local_key": "x"})
             self.assertEqual(r.status_code, 200)
             dev.assert_called_once_with("d1", "10.0.100.9", SECRET)
+
+    def test_router_script_can_use_command(self):
+        url = "/command?device_id=d1&device_ip=10.0.100.9&dp=1&state=true&local_key="
+        router, token = app.test_client(), uuid.uuid4().hex
+        header = {"X-Device-Token": token}
+        with mock.patch.object(opi.socket, "socket") as sock, mock.patch.object(opi.tinytuya, "OutletDevice") as dev, \
+                mock.patch.dict(os.environ, DEVICE_TOKEN_MIKROTIK=token):
+            sock.return_value.__enter__.return_value.connect_ex.return_value = 0
+            dev.return_value.set_status.return_value = {"ok": 1}
+            self.assertEqual(router.get(url + SECRET).status_code, 401)  # no grace, no token
+            with mock.patch.dict(os.environ, DEVICE_TOKEN_GRACE=",".join(access_control.GROUPS["/command"])):
+                self.assertEqual(router.get(url + "wrong").status_code, 401)
+                self.assertEqual(router.get(url).status_code, 401)
+                self.assertEqual(self.client.get(url).status_code, 401)  # link clicked by a signed-in admin
+                self.assertEqual(router.get(url + SECRET, headers={"X-Forwarded-For": "1.2.3.4"}).status_code, 401)
+                dev.assert_not_called()
+                self.assertEqual(router.get(url + SECRET).status_code, 200)  # script as it is today
+                self.assertEqual(router.get(url, headers=header).status_code, 200)
+            self.assertEqual(router.get(url, headers=header).status_code, 405)
+            self.assertEqual(router.post("/command?device_id=d1&dp=1&state=true", headers=header).status_code, 200)
 
     def test_backup_upload_stays_in_its_folder(self):
         with mock.patch.object(opi.paramiko, "SSHClient") as ssh:

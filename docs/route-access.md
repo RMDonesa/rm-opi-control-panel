@@ -27,6 +27,7 @@ The sign-in page and dashboard are one page, so sign-in needs all of `/static/`.
 | Route | Method | Caller | Now |
 | --- | --- | --- | --- |
 | `/bms/update` | GET, POST | Battery ESP32 (code comment) | open |
+| `/command` | GET, change to POST | MikroTik router reboot scripts | open; key now looked up on the server |
 | `/api/isp_status` | GET, change to POST | MikroTik (Rey) | open |
 | `/api/vouchers/consume` | GET, POST; change to POST | MikroTik `/tool fetch` (code comment); NAS `redtop/generator/index.html` as a reachability check | open |
 | `/api/vouchers/generate` | POST | NAS `redtop/generator/index.html`, from the browser | open; adds users to the Redtop router and puts unchecked text into router commands |
@@ -110,7 +111,6 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/get_cpu_temp` | GET | UI | open |
 | `/load_devices` | GET | UI | open; returns Tuya keys, strip them |
 | `/run_wizard` | GET, change to POST | UI | admin |
-| `/command` | GET, change to POST | None found | open; look up the key on the server |
 | `/get_tuya_gui_devices` | GET | None found | open; strip keys |
 | `/save_tuya_gui_devices` | POST | None found | open |
 | `/toggle_relay` | POST | UI | admin |

@@ -7,7 +7,7 @@ Devices cannot sign in with Google, so each group sends its own secret in a head
 | --- | --- | --- | --- |
 | `SMOKE` | Home MikroTik smoke script (confirm it is the sender) | `/api/webhook/smoke_alarm` | Add the header |
 | `EARTHQUAKE` | MacroDroid phone | `/api/webhook/earthquake` | HTTP Request action: add the header |
-| `MIKROTIK` | Home MikroTik ISP script and hotspot login script | `/api/isp_status`, `/api/vouchers/consume`, `/api/mikrotik/init_globals` | Add the header, and change GET to POST |
+| `MIKROTIK` | Home MikroTik ISP script, hotspot login script and router reboot scripts | `/command` (then drop `local_key` and `device_ip` from the URL), `/api/isp_status`, `/api/vouchers/consume`, `/api/mikrotik/init_globals` | Add the header, and change GET to POST |
 | `BMS` | Battery ESP32 | `/bms/update` | None for now: its source code is lost, so `BMS` stays in `DEVICE_TOKEN_GRACE` (see below) |
 | `SYNC` | Redtop OPi (offline now) | `/api/sync/local_users` | Same `DEVICE_TOKEN_SYNC` in its `.env`, plus the new `hotspot_sync.py` |
 | `NAS_WEB` | Redtop pages on the NAS: voucher generator and viewer | `/api/vouchers/*`, `/api/guestvoucher`, `/api/mikrotik/redtop_active_codes` | PHP sends the header. The generator calls from the browser today, so it needs a small PHP page in between: a token in page JavaScript is public |

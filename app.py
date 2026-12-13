@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import gzip
+import hmac
 import json
 import csv
 import base64
@@ -29,7 +30,7 @@ import fastdotcom
 from gtts import gTTS
 import cv2
 import numpy as np
-from flask import Flask, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
+from flask import Flask, g, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -746,16 +747,20 @@ def send_tuya_command():
         dev.set_status(val, int(dp_str))
     return jsonify({'message': f'Set {dps} OK'})
 
-@app.route('/command', methods=['POST'])
+@app.route('/command', methods=['GET', 'POST'])
 def handle_command():
     try:
-        data = request.get_json(silent=True) or request.form
+        data = request.get_json(silent=True) or request.values
         device_id = data.get('device_id')
         dp = int(data.get('dp'))
         state = str(data.get('state')).lower() == 'true'
         with open(DEVICES_FILE) as f:  # address and key come from our own file, never the caller
             saved = next((d for d in json.load(f) if d.get('id') == device_id), None) or {}
         local_key, device_ip = saved.get('key'), saved.get('ip')
+        # A router script without a token yet must still prove it knows the key, as it always had to.
+        if g.get('no_token') and not (local_key and hmac.compare_digest(
+                str(data.get('local_key') or '').encode(), local_key.encode())):
+            return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
 
         if not all([device_id, local_key, device_ip]):
             return jsonify({'status': 'error', 'message': 'Unknown device'}), 404

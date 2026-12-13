@@ -4,7 +4,6 @@ Levels: PUBLIC (no login), MEMBER (any signed-in user), ADMIN, DEVICE (secret to
 X-Device-Token header, or an admin login). A plain string covers every method of the route.
 Full list with callers: docs/route-access.md. tests/test_access_control.py fails if a new
 route is missing here or answers without a login.
-
 .env settings
   DEVICE_TOKEN_<GROUP>   one secret per device group (GROUPS below), at least 24 characters
   DEVICE_TOKEN_GRACE     comma list of groups that may still call WITHOUT a token while the
@@ -18,7 +17,7 @@ import os
 import time
 from urllib.parse import urlsplit
 
-from flask import jsonify, request, session
+from flask import g, jsonify, request, session
 
 PUBLIC, MEMBER, ADMIN, DEVICE = "public", "member", "admin", "device"
 DEVICE_HEADER = "X-Device-Token"
@@ -36,6 +35,7 @@ POLICY = {
     "/api/cctv_auth": PUBLIC,  # answers 204 or 401 itself, for nginx auth_request
     # --- devices ---
     "/bms/update": DEVICE,
+    "/command": DEVICE,  # MikroTik router reboot plugs
     "/api/isp_status": DEVICE,
     "/api/vouchers/consume": DEVICE,
     "/api/vouchers/generate": DEVICE,
@@ -75,7 +75,7 @@ POLICY.update(dict.fromkeys((
 
 POLICY.update(dict.fromkeys((
     "/restart", "/restart_flask", "/get_cpu_temp",
-    "/load_devices", "/run_wizard", "/command", "/get_tuya_gui_devices", "/save_tuya_gui_devices",
+    "/load_devices", "/run_wizard", "/get_tuya_gui_devices", "/save_tuya_gui_devices",
     "/toggle_relay", "/control_relay", "/relay_status", "/battery/<int:bid>/start",
     "/battery/<int:bid>/stop", "/battery/<int:bid>/status", "/battery/<int:bid>/set",
     "/battery_settings", "/get_fan_settings", "/save_fan_settings", "/get_inv_fan_settings",
@@ -101,6 +101,7 @@ POLICY.update(dict.fromkeys((
 # Which device groups may call each DEVICE route.
 GROUPS = {
     "/bms/update": ("BMS",),
+    "/command": ("MIKROTIK",),
     "/api/isp_status": ("MIKROTIK",),
     "/api/mikrotik/init_globals": ("MIKROTIK",),
     "/api/vouchers/consume": ("MIKROTIK", "NAS_WEB"),
@@ -113,7 +114,7 @@ GROUPS = {
     "/api/webhook/smoke_alarm": ("SMOKE",),
 }
 # These change something, so GET is only accepted from devices still in the grace period.
-POST_ONLY = ("/api/isp_status", "/api/vouchers/consume", "/api/mikrotik/init_globals")
+POST_ONLY = ("/command", "/api/isp_status", "/api/vouchers/consume", "/api/mikrotik/init_globals")
 # The Redtop voucher page still calls these from the browser; allowed during NAS_WEB grace only.
 BROWSER_DEVICE_ROUTES = ("/api/vouchers/consume", "/api/vouchers/generate")
 
@@ -188,14 +189,14 @@ def _check_device(rule):
     grace = _grace_group(groups)
     if request.method == "OPTIONS":
         return None if grace and rule in BROWSER_DEVICE_ROUTES else _deny(401, "Unauthorized")
-    if _token_ok(groups):
-        pass
-    elif session.get("user_role") == "admin":
+    if _token_ok(groups): pass
+    elif session.get("user_role") == "admin" and (rule not in POST_ONLY or request.method == "POST"):
         if request.method not in SAFE_METHODS and not same_origin():
             return _deny(403, "Cross-site request blocked")
     elif grace:
         if request.headers.get("Origin") and not (rule in BROWSER_DEVICE_ROUTES and _home_page_origin()):
             return _deny(403, "Cross-site request blocked")
+        g.no_token = True
         _log_grace(rule)
     else:
         return _deny(401, "Unauthorized")
