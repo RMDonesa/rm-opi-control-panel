@@ -203,16 +203,6 @@
   font: 800 20px/1 var(--font-sans); letter-spacing: .18em; font-variant-numeric: tabular-nums;
 }
 .qc__row input::placeholder { color: var(--ink-3); opacity: 1; font-weight: 500; letter-spacing: .12em; }
-#btn-user-instructions {
-  border-radius: var(--r-sm) !important; text-transform: none !important;
-  letter-spacing: 0 !important; font-size: 14px !important; font-weight: 600 !important;
-  min-height: 44px; margin-top: 12px; width: 100%;
-  /* Was hard-coded white border + white text (invisible in light theme) */
-  background: var(--ground) !important; border: 1px solid var(--rule-strong) !important;
-  color: var(--ink) !important; box-shadow: none !important;
-}
-#btn-user-instructions:hover { background: var(--panel-2) !important; }
-#btn-user-instructions:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
 .qc__status { margin-top: 8px; text-align: left !important; }
 
 /* ---------- Solar tab ---------- */
