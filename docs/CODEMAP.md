@@ -45,6 +45,7 @@ Search terms are starting points for `grep -n`. ⚠ = controls real hardware: as
 | Settings | `settings-tab` | `/api/app_settings`, fan routes, `/jw/network_settings`, `/api/dito/settings` | `populateSettingsMenu`, `saveAppSettings`, `loadFanSettings`, `loadInvFanSettings`, `saveNetworkConfig`; restart button (admin, bottom of tab): `openRestartDialog`, `confirmRestart` → `/restart`, `/restart_flask` | `config/app_settings.json`, `config/fan_settings.json` |
 | Hotlines | `hotlines-tab` | none (frontend only) | `showHotlineDetails`, `confirmDial` | — |
 | Login (Google) | grep `login` | `/login`, `/logout` (JSON POST only), `enforce_auth_session` before_request; "GOOGLE OAUTH SECURITY WHITELIST"; `auth_sessions.py` (sid registry, per-request Secure cookie) | `handleGoogleAuthResponse`, `setLoginState`, `logout`; `.login*` in `home.css`; `sw.js` network-only | `data/auth_sessions.json` |
+| Who may call what | none | `access_control.py`: every new route must be added to `POLICY` (default: admin only); `safe_fields.py` strips secrets. Lists: `docs/route-access.md`, `docs/device-tokens.md`. Tests: `tests/test_access_control.py`, `tests/test_secret_fields.py` | `returnToLogin` and the `fetch` wrapper at the top | `DEVICE_TOKEN_*` in `.env` |
 | Jellyfin and Immich | setup window `#app-setup` near the end of index.html, `app_setup.css` | §14: `/api/jellyfin/quick_connect`, `/launch/*` | `submitTvQuickConnect`, `launchApp`; `openAppSetup` in `app_setup.js` | — |
 
 ## Rules when changing code

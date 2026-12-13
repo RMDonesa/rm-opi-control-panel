@@ -64,7 +64,8 @@ def update_home_mikrotik_via_ssh(guest_code, helper_code):
 def push_to_redtop(generated):
     logger.info(f"Pushing codes to Redtop OPi ({REDTOP_OPI_URL})...")
     try:
-        res = requests.post(REDTOP_OPI_URL, json=generated, timeout=15)
+        res = requests.post(REDTOP_OPI_URL, json=generated, timeout=15,
+                            headers={"X-Device-Token": os.environ.get("DEVICE_TOKEN_SYNC", "")})
         if res.status_code == 200:
             logger.info("Successfully delivered codes to Redtop OPi.")
         else:
