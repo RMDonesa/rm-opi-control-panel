@@ -4,21 +4,21 @@ Made by `python3 scripts/codemap.py`. Line numbers are exact as of the last run.
 Use it with grep: `grep -n solar docs/CODEMAP.generated.md`, then read only that line range in the source.
 Feature-level map: `docs/CODEMAP.md`.
 
-## access_control.py (251 lines)
+## access_control.py (250 lines)
 
 **Other top-level functions**
 
-- 128 `level_for()`
-- 135 `same_origin()`
-- 146 `_token_ok()`
-- 156 `_grace_group()`
-- 164 `_home_page_origin()`
-- 176 `_log_grace()`
-- 184 `_deny()`
-- 188 `_check_device()`
-- 209 `check_access()`
-- 229 `add_security_headers()`
-- 248 `init_app()`
+- 127 `level_for()`
+- 134 `same_origin()`
+- 145 `_token_ok()`
+- 155 `_grace_group()`
+- 163 `_home_page_origin()`
+- 175 `_log_grace()`
+- 183 `_deny()`
+- 187 `_check_device()`
+- 208 `check_access()`
+- 228 `add_security_headers()`
+- 247 `init_app()`
 
 
 ## app.py (6523 lines)
@@ -936,7 +936,7 @@ Feature-level map: `docs/CODEMAP.md`.
 
 | File | Lines | Page title |
 | --- | --- | --- |
-| `access_control.py` | 251 |  |
+| `access_control.py` | 250 |  |
 | `app.py` | 6523 |  |
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
@@ -987,7 +987,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/app_setup.css` | 74 |  |
 | `static/css/christmas.css` | 57 |  |
 | `static/css/custom.css` | 265 |  |
-| `static/css/home.css` | 423 |  |
+| `static/css/home.css` | 426 |  |
 | `static/css/motion.css` | 73 |  |
 | `static/css/nav.css` | 106 |  |
 | `static/css/pages.css` | 147 |  |
