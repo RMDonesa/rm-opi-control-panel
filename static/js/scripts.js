@@ -4848,13 +4848,15 @@ function testEarthquakeTrigger() {
 }
 
 function testFireTrigger() {
+    if (!confirm('Play the real fire siren now? It lasts about a minute. Use Stop to end it early.')) return;
     fetch('/api/webhook/smoke_alarm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ room: 'Console UI' })
     })
     .then(r => r.json())
-    .then(data => console.log("Fire test triggered:", data));
+    .then(data => { if (data.status !== 'processing') alert('Siren test did not start: ' + data.message); })
+    .catch(() => alert('Network Error'));
 }
 
 function pollEmergencyStatus() {
