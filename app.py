@@ -51,6 +51,7 @@ import tts_phrases
 import nas_backup_status
 import cctv_alarm
 import obico_power
+import ntfy_alerts
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -2372,13 +2373,33 @@ def solar_watchdog_thread():
 
 Thread(target=solar_watchdog_thread, daemon=True).start() 
 
+# Phone alerts (ntfy on the NAS). Its switches are separate from the voice switches.
+ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
+SOLAR_TAB_URL = "https://opi.rmdonesa.com/#solar-tab"
+
+def solar_notice(switch, spoken, title, phone=True, priority=3, key=None, every=0):
+    """Speak if the voice switch is on; send to ntfy if its Solar switch is on."""
+    if alert_config.get(switch, True):
+        say(spoken)
+    if phone:
+        ntfy.notify("solar", title, spoken, priority=priority, key=key, every=every, click=SOLAR_TAB_URL)
+
+def temperature_push(title, message, priority=0, sound="pushover"):
+    ntfy.notify("solar", title, message, priority=5 if priority else 4, click=SOLAR_TAB_URL)
+    return send_pushover_notification(title, message, priority=priority, sound=sound)
+
 SOLAR_TAB_LINK = ("https://opi.rmdonesa.com/#solar-tab", "\u2600\ufe0f Open Solar tab")
 
 def _solar_alarm_channels(title, message, spoken, urgent):
-    """Alert senders for solar_alarms.py; none while 'Inverter Alarms' is off. Telegram shares the CCTV chat."""
+    """Alert senders for solar_alarms.py. 'Inverter Alarms' controls all but ntfy, which has its own switch.
+    Telegram shares the CCTV chat."""
+    phone = {}
+    if ntfy.configured() and ntfy.settings()["solar"]:
+        phone["ntfy"] = lambda: ntfy.send("solar", title, message, priority=4 if urgent else 3, click=SOLAR_TAB_URL)
     if not alert_config.get("inverter_alarm", True):
-        return {}
+        return phone
     senders = {
+        **phone,
         "Pushover": lambda: send_pushover_notification(title, message, priority=1 if urgent else 0),
         "Telegram": lambda: send_telegram_notification(title, message, link=SOLAR_TAB_LINK),
     }
@@ -2507,56 +2528,67 @@ def solar_polling_thread():
                 batt_v, batt_c = parse_battery_str(inv_data.get('battery', '0V/0A/0W'))
 
             # --- VOICE NOTIFICATION LOGIC ---
-            if alert_config.get("high_discharge", True):
-                if batt_w < -100 and pv_w > 0:
-                    current_time = time.time()
-                    if current_time - last_discharge_alert_time >= 900:
-                        if not is_first_run:
-                            say(f"Warning. Solar insufficient. Drawing {int(abs(batt_w))} watts from battery.")
-                        last_discharge_alert_time = current_time
-                else:
-                    last_discharge_alert_time = 0
+            # Each event speaks (its own switch) and goes to ntfy (the Solar switch): see solar_notice.
+            if batt_w < -100 and pv_w > 0:
+                current_time = time.time()
+                if current_time - last_discharge_alert_time >= 900:
+                    if not is_first_run:
+                        solar_notice("high_discharge",
+                                     f"Warning. Solar insufficient. Drawing {int(abs(batt_w))} watts from battery.",
+                                     "Solar insufficient", key="discharge", every=3 * 3600)
+                    last_discharge_alert_time = current_time
+            else:
+                last_discharge_alert_time = 0
 
             current_soc_int = int(soc_perc)
-            if alert_config.get("low_soc", True):
-                if current_soc_int <= 25:
-                    if current_soc_int < last_notified_soc:
-                        if not is_first_run: say(f"Battery at {current_soc_int} percent.")
+            if current_soc_int <= 25 and current_soc_int < last_notified_soc and not is_first_run:
+                # Spoken at every percent; phones only when passing 25, 20, 15, 10 and 5.
+                passed = any(current_soc_int <= step < last_notified_soc for step in (25, 20, 15, 10, 5))
+                solar_notice("low_soc", f"Battery at {current_soc_int} percent.", "Low battery",
+                             phone=passed, priority=4)
 
-            if alert_config.get("full_charge", True):
-                if current_soc_int == 100 and last_notified_soc < 100:
-                    if not is_first_run: say("Solar Battery fully charged.")
+            if current_soc_int == 100 and last_notified_soc < 100 and not is_first_run:
+                solar_notice("full_charge", "Solar Battery fully charged.", "Battery full",
+                             key="full", every=3 * 3600)
 
             last_notified_soc = current_soc_int
 
-            if alert_config.get("overload_warning", True):
-                if load_w > 7000:
-                    if not is_overload_notified:
-                        if not is_first_run: say(f"Warning. System load is very high at {int(load_w)} watts.")
-                        is_overload_notified = True
-                else:
-                    is_overload_notified = False
+            if load_w > 7000:
+                if not is_overload_notified:
+                    if not is_first_run:
+                        solar_notice("overload_warning",
+                                     f"Warning. System load is very high at {int(load_w)} watts.",
+                                     "Inverter overload", priority=4, key="overload", every=600)
+                    is_overload_notified = True
+            else:
+                is_overload_notified = False
 
-            if alert_config.get("peak_sun", True):
-                if pv_w > 5000 and not peak_sun_notified:
-                    if not is_first_run: say(f"Solar production is high. Currently harvesting {round(pv_w/1000, 1)} kilowatts.")
-                    peak_sun_notified = True
-                elif pv_w < 4000:
-                    peak_sun_notified = False
+            if pv_w > 5000 and not peak_sun_notified:
+                if not is_first_run:
+                    solar_notice("peak_sun",
+                                 f"Solar production is high. Currently harvesting {round(pv_w/1000, 1)} kilowatts.",
+                                 "Peak sun", priority=2, key="peak", every=6 * 3600)
+                peak_sun_notified = True
+            elif pv_w < 4000:
+                peak_sun_notified = False
 
             now_hour = datetime.now().hour
-            if alert_config.get("sunset_alert", True):
-                if now_hour >= 16 and pv_w < 15:
-                    if not sunset_notified:
-                        if not is_first_run: say("Solar production has ended for the day.")
-                        sunset_notified = True
-                elif now_hour < 12 and pv_w > 50:
-                    sunset_notified = False
+            if now_hour >= 16 and pv_w < 15:
+                if not sunset_notified:
+                    if not is_first_run:
+                        solar_notice("sunset_alert", "Solar production has ended for the day.", "Sunset", priority=2)
+                    sunset_notified = True
+            elif now_hour < 12 and pv_w > 50:
+                sunset_notified = False
 
-            if alert_config.get("pi_thermal", True) and current_cpu_temp:
+            if current_cpu_temp:
                 if current_cpu_temp > 75:
                     if not pi_temp_notified:
-                        if not is_first_run: say(f"Alert. Orange Pi temperature is high at {int(current_cpu_temp)} degrees.")
+                        if not is_first_run:
+                            pi_text = f"Alert. Orange Pi temperature is high at {int(current_cpu_temp)} degrees."
+                            if alert_config.get("pi_thermal", True):
+                                say(pi_text)
+                            ntfy.notify("other", "Orange Pi is hot", pi_text, priority=4, key="pi_temp", every=1800)
                         pi_temp_notified = True
                 else:
                     pi_temp_notified = False
@@ -2568,7 +2600,7 @@ def solar_polling_thread():
                     if not inv_crit_fired:
                         inv_crit_fired = True
                         inv_warn_fired = True  # Suppress lower tier
-                        send_pushover_notification(
+                        temperature_push(
                             "🚨 CRITICAL: Inverter Overheat",
                             f"Inverter Core Temperature reached {inv_temp:.1f}°C!",
                             priority=1,
@@ -2579,7 +2611,7 @@ def solar_polling_thread():
                 elif inv_temp >= 55.0:
                     if not inv_warn_fired and not inv_crit_fired:
                         inv_warn_fired = True
-                        send_pushover_notification(
+                        temperature_push(
                             "⚠️ Inverter High Temp Warning",
                             f"Inverter Core Temperature reached {inv_temp:.1f}°C.",
                             priority=0,
@@ -2599,7 +2631,7 @@ def solar_polling_thread():
                     if not bms_crit_fired:
                         bms_crit_fired = True
                         bms_warn_fired = True
-                        send_pushover_notification(
+                        temperature_push(
                             "🚨 CRITICAL: Battery Temp High",
                             f"BMS Battery Temperature reached {bms_temp:.1f}°C!",
                             priority=1,
@@ -2610,7 +2642,7 @@ def solar_polling_thread():
                 elif bms_temp >= 45.0:
                     if not bms_warn_fired and not bms_crit_fired:
                         bms_warn_fired = True
-                        send_pushover_notification(
+                        temperature_push(
                             "⚠️ Battery High Temp Warning",
                             f"BMS Battery Temperature reached {bms_temp:.1f}°C.",
                             priority=0,
@@ -2968,6 +3000,7 @@ def get_cctv_alarm_manager():
             say_fn=say,
             pushover_fn=send_cctv_pushover,
             telegram_fn=send_telegram_notification,
+            ntfy_fn=send_ntfy_cctv,
             channels_status_fn=get_cctv_channel_status,
             async_dispatch=True,
             prewarm_fn=prewarm_cctv_tts_phrases,
@@ -3336,16 +3369,19 @@ def update_isp():
 
     new_primary = get_primary(current_status)
 
-    if alert_config.get("isp_failover", True):
-        if old_primary != new_primary and new_primary is not None:
-            if new_primary == "DITO":
-                say("PLDT down, DITO is up. Speed is limited.")
-            elif new_primary == "Converge":
-                say("PLDT down, Converge is up. Speed is limited.")
-            elif new_primary == "PLDT":
-                say("PLDT restored. Full speed restored.")
-        elif new_primary is None and old_primary is not None:
-            say("All internet connections are offline.")
+    notice = None
+    if old_primary != new_primary:
+        notice = {
+            "DITO": "PLDT down, DITO is up. Speed is limited.",
+            "Converge": "PLDT down, Converge is up. Speed is limited.",
+            "PLDT": "PLDT restored. Full speed restored.",
+            None: "All internet connections are offline.",
+        }.get(new_primary)
+    if notice:
+        if alert_config.get("isp_failover", True):
+            say(notice)
+        ntfy.notify("isp", "Internet: " + (f"now on {new_primary}" if new_primary else "offline"), notice,
+                    priority=3 if new_primary == "PLDT" else 4)
 
     return jsonify({"status": "success", "active": new_primary, "data": current_status})
 
@@ -4367,6 +4403,7 @@ def get_cctv_channel_status():
         "tts": True,
         "pushover": _is_env_configured(PUSHOVER_USER_KEY) and _is_env_configured(PUSHOVER_API_TOKEN),
         "telegram": _is_env_configured(tg_token) and _is_env_configured(tg_chat),
+        "ntfy": ntfy.configured(),
     }
 
 CCTV_LIVE_URL = "https://opi.rmdonesa.com/#cctv-tab"
@@ -4443,6 +4480,16 @@ def _tg_extract_migrated_id(data):
     params = data.get("parameters") if isinstance(data, dict) else None
     new_id = params.get("migrate_to_chat_id") if isinstance(params, dict) else None
     return str(new_id).strip() if new_id is not None else ""
+
+def send_ntfy_cctv(title, message, cam_id=None):
+    """CCTV alert to phones, with a snapshot when the camera answers."""
+    photo = None
+    try:
+        photo = _shrink_snapshot_for_telegram(fetch_cctv_snapshot(cam_id)) if cam_id else None
+    except Exception as e:
+        logger.warning("[NTFY] No snapshot for %s: %s", cam_id, type(e).__name__)
+    link = f"https://opi.rmdonesa.com/?cam={cam_id}#cctv-tab" if cam_id else CCTV_LIVE_URL
+    return ntfy.send("cctv", title, message, priority=4, tags="rotating_light", click=link, photo=photo)
 
 def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None, link=None):
     """link: optional (url, button text) to use instead of the live camera button."""
@@ -4906,6 +4953,7 @@ def earthquake_emergency_fixed_time():
             logger.info("[EMERGENCY] Alarm completed.")
 
     threading.Thread(target=run_siren_sequence, daemon=True).start()
+    ntfy.notify("earthquake", "EARTHQUAKE", "Earthquake detected. Drop, cover and hold on.", priority=5, tags="rotating_light")
     return jsonify({"status": "success", "message": "Earthquake alarm initiated."}), 200
 
 # ==============================================================================
@@ -5061,6 +5109,9 @@ def smoke_alarm_webhook():
 
     def hybrid_verify_and_trigger():
         if smoke_alert_is_real(dev_id, ip, room):
+            # Background send: the siren below starts at once, whatever ntfy does.
+            ntfy.notify("fire", f"FIRE: smoke in the {room}", f"Smoke detected in the {room}. Evacuate immediately.",
+                        priority=5, tags="fire", key=f"fire-{room}", every=60)
             run_fire_sequence(room)
 
     threading.Thread(target=hybrid_verify_and_trigger, daemon=True).start()
@@ -6012,6 +6063,7 @@ threading.Thread(target=_elegoo_mqtt_worker, daemon=True).start()
 
 # Obico (failure detection on the NAS) runs only while a printer is on; see obico_power.py
 def _obico_alert(title, message):
+    ntfy.notify("other", title, message)
     token, cid = get_cctv_telegram_config()
     cid = _MIGRATED_TELEGRAM_CHAT_IDS.get(cid, cid)
     if not _is_env_configured(token) or not _is_env_configured(cid):

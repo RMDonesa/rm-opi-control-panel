@@ -1,0 +1,15 @@
+/* Phone notifications card on the Alerts tab (ntfy_alerts.js) */
+.ntfy { margin-top: 24px; padding: 18px; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--panel-2); color: var(--ink); }
+.ntfy__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.ntfy__head h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.ntfy__state { font-size: .8125rem; color: var(--ink-2); }
+.ntfy__state[data-level="ok"]::before, .ntfy__state[data-level="warn"]::before, .ntfy__state[data-level="bad"]::before { content: "\25CF\00A0"; }
+.ntfy__state[data-level="bad"] { color: var(--bad); }
+.ntfy__note { margin: 6px 0 10px; font-size: .8125rem; color: var(--ink-2); }
+.ntfy__row { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--rule); }
+.ntfy__row label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; cursor: pointer; font-weight: 600; }
+.ntfy__row input { width: 22px; height: 22px; flex: none; accent-color: var(--line-network); }
+.ntfy__row small { display: block; font-weight: 400; color: var(--ink-2); }
+.ntfy__row button { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--ground); color: var(--ink); font-weight: 600; }
+.ntfy__row button:disabled, .ntfy__row input:disabled { opacity: .5; }
+.ntfy__feedback { min-height: 1.3em; margin: 10px 0 0; font-size: .8125rem; color: var(--ink-2); }

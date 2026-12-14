@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 VALID_MODES = ("disarmed", "schedule", "armed")
 VALID_FILTERS = ("human", "all")
 VALID_CAM_FILTERS = ("default", "human", "all")
-VALID_METHODS = ("tts", "pushover", "telegram")
+VALID_METHODS = ("tts", "pushover", "telegram", "ntfy")
 ALL_CAMERAS = "all"
 MAX_SCHEDULES = 40
 
@@ -251,11 +251,12 @@ class CctvAlarmManager:
     """Coordinates per-camera alarm listener threads and multi-channel alerts."""
 
     def __init__(self, config_path: str, say_fn, pushover_fn=None, telegram_fn=None,
-                 channels_status_fn=None, async_dispatch: bool = False, prewarm_fn=None):
+                 channels_status_fn=None, async_dispatch: bool = False, prewarm_fn=None, ntfy_fn=None):
         self.config_path = config_path
         self._say_fn = say_fn
         self._pushover_fn = pushover_fn
         self._telegram_fn = telegram_fn
+        self._ntfy_fn = ntfy_fn
         self._channels_status_fn = channels_status_fn
         self._async_dispatch = async_dispatch
         self._prewarm_fn = prewarm_fn
@@ -400,6 +401,11 @@ class CctvAlarmManager:
                 self._telegram_fn("CCTV Alert", text, cam_id=cam_id)
             except Exception as exc:
                 logger.error("[CCTV-ALARM] Telegram trigger failed: %s", exc)
+        if "ntfy" in methods and self._ntfy_fn:
+            try:
+                self._ntfy_fn("CCTV Alert", text, cam_id=cam_id)
+            except Exception as exc:
+                logger.error("[CCTV-ALARM] ntfy trigger failed: %s", exc)
 
     def _fire_alarm(self, cfg: dict, cam_id: str, cam_name: str, kind: str, methods: list):
         text = format_announcement(cfg["tts_template"], cam_name, kind)
@@ -409,7 +415,7 @@ class CctvAlarmManager:
                 self._say_fn(text, use_tts_volume=bool(cfg.get("bypass_mute", True)), voice=cfg.get("tts_voice") or None)
             except Exception as exc:
                 logger.error("[CCTV-ALARM] TTS trigger failed: %s", exc)
-        remote = [m for m in methods if m in ("pushover", "telegram")]
+        remote = [m for m in methods if m in ("pushover", "telegram", "ntfy")]
         if remote:
             if self._async_dispatch:
                 threading.Thread(
@@ -489,6 +495,12 @@ class CctvAlarmManager:
             res = self._telegram_fn("CCTV Alert (Test)", text, cam_id=cid)
             if isinstance(res, tuple) and not res[0]:
                 raise RuntimeError(res[1] or "Telegram delivery failed")
+        elif method == "ntfy":
+            if not self._ntfy_fn:
+                raise RuntimeError("ntfy is not configured")
+            res = self._ntfy_fn("CCTV Alert (Test)", text, cam_id=cid)
+            if isinstance(res, tuple) and not res[0]:
+                raise RuntimeError(res[1] or "ntfy delivery failed")
 
         with self._lock:
             self._recent_events.appendleft({
@@ -517,7 +529,8 @@ class CctvAlarmManager:
             channels = (
                 self._channels_status_fn()
                 if self._channels_status_fn
-                else {"tts": True, "pushover": bool(self._pushover_fn), "telegram": bool(self._telegram_fn)}
+                else {"tts": True, "pushover": bool(self._pushover_fn), "telegram": bool(self._telegram_fn),
+                      "ntfy": bool(self._ntfy_fn)}
             )
             return {
                 **cfg,

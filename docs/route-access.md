@@ -164,6 +164,8 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/dito/settings` | GET, POST | UI | GET open |
 | `/api/earthquake/settings` | GET, POST | UI | GET open |
 | `/api/alerts/test` | POST | UI | open |
+| `/api/ntfy` | GET, POST | UI | admin |
+| `/api/ntfy/test` | POST | UI | admin |
 | `/api/tts/phrases/<phrase_id>` | DELETE | UI | open |
 | `/api/cctv_alarm/arm` | POST | UI | admin |
 | `/api/cctv_alarm/config` | POST | UI | admin |
