@@ -3779,12 +3779,19 @@ function stopHotspotEnrollScan() {
     });
 }
 
+// Make outside text (device names) safe inside HTML and quoted attributes.
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function renderEnrollRow(dev, isFilteredRow) {
     const existingInput = document.querySelector(`.enroll-comment-input[data-mac="${dev.mac}"]`);
     const savedText = existingInput ? existingInput.value : "";
     const hasName = dev.hostname && dev.hostname !== "Unknown Device";
     const defaultPlaceholder = hasName ? dev.hostname : "e.g. Living Room Plug";
-    const safeFallback = defaultPlaceholder.replace(/'/g, "\\'");
+    const safeName = escapeHtml(defaultPlaceholder);  // guests choose their own hostname
 
     const vendorBadge = dev.iot_match
         ? `<span class="bg-emerald-900/80 text-emerald-300 border border-emerald-500/50 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">✅ ${dev.vendor}</span>`
@@ -3802,16 +3809,16 @@ function renderEnrollRow(dev, isFilteredRow) {
         <tr class="border-t border-gray-700/80 hover:bg-gray-800/70 transition-colors">
             <td class="p-3">
                 <div class="font-mono font-bold text-teal-300 text-xs">${dev.mac}</div>
-                <div class="text-white font-semibold text-sm mt-0.5">${hasName ? dev.hostname : '<span class="text-gray-500 italic font-normal">No Hostname</span>'}</div>
+                <div class="text-white font-semibold text-sm mt-0.5">${hasName ? safeName : '<span class="text-gray-500 italic font-normal">No Hostname</span>'}</div>
                 <div class="flex flex-wrap gap-1 mt-1">${vendorBadge} ${loginBadge}</div>
             </td>
             <td class="p-3 font-mono text-xs text-gray-300">${dev.ip}</td>
             <td class="p-3">${thirdColHtml}</td>
             <td class="p-3">
-                <input type="text" data-mac="${dev.mac}" class="enroll-comment-input w-full min-w-[160px] bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-white outline-none focus:border-teal-500 text-sm" value="${savedText}" placeholder="${defaultPlaceholder}">
+                <input type="text" data-mac="${dev.mac}" class="enroll-comment-input w-full min-w-[160px] bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-white outline-none focus:border-teal-500 text-sm" value="${escapeHtml(savedText)}" placeholder="${safeName}">
             </td>
             <td class="p-3 text-right">
-                <button onclick="confirmHotspotEnroll('${dev.mac}', '${safeFallback}')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-lg shadow transition-all active:scale-95 text-xs whitespace-nowrap">
+                <button data-mac="${dev.mac}" data-name="${safeName}" onclick="confirmHotspotEnroll(this.dataset.mac, this.dataset.name)" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-lg shadow transition-all active:scale-95 text-xs whitespace-nowrap">
                     ✅ Enroll
                 </button>
             </td>
@@ -3881,7 +3888,7 @@ function confirmHotspotEnroll(mac, fallbackName) {
     }
 
     const list = document.getElementById('scanned-devices-list');
-    list.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-teal-300 italic animate-pulse">Enrolling ${mac} (${deviceName}) on MikroTik...</td></tr>`;
+    list.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-teal-300 italic animate-pulse">Enrolling ${mac} (${escapeHtml(deviceName)}) on MikroTik...</td></tr>`;
 
     fetch('/api/hotspot/enroll/confirm', {
         method: 'POST',
@@ -3912,7 +3919,7 @@ function confirmHotspotEnroll(mac, fallbackName) {
                 lastRes.innerHTML = `
                     <div class="bg-emerald-950/70 border border-emerald-500/60 rounded-xl p-4 text-center space-y-1">
                         <div class="text-emerald-300 font-bold text-sm">✅ Device Enrolled &amp; Online (MikroTik Status: COMPLETE)</div>
-                        <div class="text-xs text-gray-300 font-mono">MAC: <span class="text-white font-bold">${data.mac}</span> &rarr; Static IP: <span class="text-teal-300 font-bold">${data.ip}</span> (${deviceName})</div>
+                        <div class="text-xs text-gray-300 font-mono">MAC: <span class="text-white font-bold">${data.mac}</span> &rarr; Static IP: <span class="text-teal-300 font-bold">${data.ip}</span> (${escapeHtml(deviceName)})</div>
                     </div>
                 `;
             }
