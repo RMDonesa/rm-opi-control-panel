@@ -1270,7 +1270,7 @@ def nas_health_check():
             results[name] = "offline"
         finally:
             sock.close()
-    return jsonify(_cache_set('nas_health', {"status": "success", "data": results}, 15))
+    return jsonify(_cache_set('nas_health', {"status": "success", "data": results, "smb_url": f"smb://{nas_ip}"}, 15))
 
 @app.route('/nas_status')
 def nas_status():
@@ -5096,7 +5096,7 @@ def get_daily_wifi_codes():
     if os.path.exists(DAILY_CODES_FILE):
         try:
             with open(DAILY_CODES_FILE, 'r') as f:
-                return jsonify({"status": "success", "data": json.load(f)})
+                return jsonify({"status": "success", "data": json.load(f), "login_url": f"http://{MT_HOST}/login"})
         except Exception as e:
             return jsonify({"status": "error", "message": str(e)}), 500
     return jsonify({"status": "success", "data": {"guest": "No Code", "helper": "No Code", "updated": "N/A"}})

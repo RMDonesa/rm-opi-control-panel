@@ -177,8 +177,10 @@ class TestHeaders(Base):
     def test_security_headers_and_no_open_cors(self):
         r = self.client.get("/", base_url="https://opi.rmdonesa.com")
         for name in ("Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options",
-                     "X-Content-Type-Options", "Referrer-Policy"):
+                     "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"):
             self.assertIn(name, r.headers)
+        # "same-origin" would cut off the Google sign-in popup.
+        self.assertEqual(r.headers["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
         self.assertNotIn("Access-Control-Allow-Origin", r.headers)
         self.assertEqual(self.client.get("/load_devices").headers["Cache-Control"], "no-store")
 
