@@ -3464,10 +3464,10 @@ function updateDashboardGlance() {
     .then(res => {
         if (res.status !== 'success') return;
 
-        // 0. Show emergency stop banner on Home only while a siren is active
+        // 0. The stop button is always on Home; it turns solid red while a siren is active
         const alarmStopBtn = document.getElementById('member-alarm-stop');
         if (alarmStopBtn && typeof res.emergency_running === 'boolean') {
-            alarmStopBtn.hidden = !res.emergency_running;
+            alarmStopBtn.classList.toggle('is-live', res.emergency_running);
         }
 
         // 1. Render Solar & Battery Estimation
@@ -4848,13 +4848,15 @@ function testEarthquakeTrigger() {
 }
 
 function testFireTrigger() {
+    if (!confirm('Play the real fire siren now? It lasts about a minute. Use Stop to end it early.')) return;
     fetch('/api/webhook/smoke_alarm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ room: 'Console UI' })
     })
     .then(r => r.json())
-    .then(data => console.log("Fire test triggered:", data));
+    .then(data => { if (data.status !== 'processing') alert('Siren test did not start: ' + data.message); })
+    .catch(() => alert('Network Error'));
 }
 
 function pollEmergencyStatus() {

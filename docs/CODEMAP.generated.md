@@ -4,24 +4,24 @@ Made by `python3 scripts/codemap.py`. Line numbers are exact as of the last run.
 Use it with grep: `grep -n solar docs/CODEMAP.generated.md`, then read only that line range in the source.
 Feature-level map: `docs/CODEMAP.md`.
 
-## access_control.py (251 lines)
+## access_control.py (250 lines)
 
 **Other top-level functions**
 
-- 128 `level_for()`
-- 135 `same_origin()`
-- 146 `_token_ok()`
-- 156 `_grace_group()`
-- 164 `_home_page_origin()`
-- 176 `_log_grace()`
-- 184 `_deny()`
-- 188 `_check_device()`
-- 209 `check_access()`
-- 229 `add_security_headers()`
-- 248 `init_app()`
+- 127 `level_for()`
+- 134 `same_origin()`
+- 145 `_token_ok()`
+- 155 `_grace_group()`
+- 163 `_home_page_origin()`
+- 175 `_log_grace()`
+- 183 `_deny()`
+- 187 `_check_device()`
+- 208 `check_access()`
+- 228 `add_security_headers()`
+- 247 `init_app()`
 
 
-## app.py (6523 lines)
+## app.py (6525 lines)
 
 **Sections**
 
@@ -40,15 +40,15 @@ Feature-level map: `docs/CODEMAP.md`.
 | 3358-3393 | BUNDLED TELEMETRY GLANCE ENDPOINT (Consolidates Member & Live Telemetry) |
 | 3395-4813 | 11. DITO TELEMETRY & PERSISTENT ROLLING DATA ENGINE |
 | 4815-4906 | EARTHQUAKE EMERGENCY ALARM INTERFACE & CONTROLS |
-| 4908-5067 | 10.5 TUYA SMOKE ALARM LOCAL DAEMON (DUAL MULTI-ROOM) |
-| 5069-5081 | 12. MIKROTIK HOTSPOT SYNC DATA EXPORT ENDPOINT |
-| 5083-5097 | 12.5 DAILY WI-FI CODE DELIVERY & DASHBOARD ROUTES |
-| 5099-5221 | 12.6 REDTOP BOARDER VOUCHER GENERATOR & CONSUMER API |
-| 5223-5267 | REDTOP MIKROTIK AUDIT RECONCILER (via Paramiko SSH) |
-| 5269-5366 | 14. JELLYFIN/immich login |
-| 5368-5553 | 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE |
-| 5555-6217 | 14. APPLICATION ENTRYPOINT (Thread Initialization Sync) |
-| 6219-6523 | 3D PRINTERS SAFETY RULES API |
+| 4908-5069 | 10.5 TUYA SMOKE ALARM LOCAL DAEMON (DUAL MULTI-ROOM) |
+| 5071-5083 | 12. MIKROTIK HOTSPOT SYNC DATA EXPORT ENDPOINT |
+| 5085-5099 | 12.5 DAILY WI-FI CODE DELIVERY & DASHBOARD ROUTES |
+| 5101-5223 | 12.6 REDTOP BOARDER VOUCHER GENERATOR & CONSUMER API |
+| 5225-5269 | REDTOP MIKROTIK AUDIT RECONCILER (via Paramiko SSH) |
+| 5271-5368 | 14. JELLYFIN/immich login |
+| 5370-5555 | 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE |
+| 5557-6219 | 14. APPLICATION ENTRYPOINT (Thread Initialization Sync) |
+| 6221-6525 | 3D PRINTERS SAFETY RULES API |
 
 **Routes**
 
@@ -163,33 +163,33 @@ Feature-level map: `docs/CODEMAP.md`.
 | 4836 | `/api/earthquake/settings` | GET,POST | `handle_eq_settings` |
 | 4846 | `/api/stop_earthquake` | POST | `stop_earthquake_alert` |
 | 4857 | `/api/webhook/earthquake` | POST | `earthquake_emergency_fixed_time` |
-| 5005 | `/api/webhook/smoke_alarm` | POST | `smoke_alarm_webhook` |
-| 5063 | `/api/emergency_status` | GET | `get_emergency_status` |
-| 5071 | `/api/sync/local_users` | GET | `get_sync_local_users` |
-| 5087 | `/api/get_daily_wifi_codes` | GET | `get_daily_wifi_codes` |
-| 5121 | `/api/vouchers/generate` | POST | `api_generate_vouchers` |
-| 5182 | `/api/vouchers/consume` | GET,POST | `api_consume_voucher` |
-| 5213 | `/api/guestvoucher` | GET | `get_guest_voucher` |
-| 5225 | `/api/mikrotik/redtop_active_codes` | GET | `get_redtop_mikrotik_active_codes` |
-| 5284 | `/api/jellyfin/quick_connect` | POST | `jellyfin_quick_connect` |
-| 5359 | `/launch/immich` | GET | `launch_immich_seamless` |
-| 5363 | `/launch/jellyfin` | GET | `launch_jellyfin_seamless` |
-| 5393 | `/api/camera/stream` | GET | `camera_stream` |
-| 5397 | `/api/camera/snapshot` | GET | `camera_snapshot` |
-| 5436 | `/api/camera/timelapse` | POST | `manage_timelapse` |
-| 5494 | `/api/camera/timelapse_status` | GET | `timelapse_status` |
-| 5533 | `/api/camera/download/<path:filename>` | GET | `download_3drecord` |
-| 5539 | `/api/camera/delete` | POST | `delete_3drecords` |
-| 6032 | `/api/printers/obico-mode` | POST | `api_printers_obico_mode` |
-| 6043 | `/api/printers/power-on` | POST | `api_printers_power_on` |
-| 6059 | `/api/printers/power-off` | POST | `api_printers_power_off` |
-| 6092 | `/api/printers/camera/<printer_key>` | GET | `api_printer_camera_frame` |
-| 6144 | `/api/printers/status` | GET | `api_printers_status` |
-| 6184 | `/api/printers/toggle-monitoring` | POST | `api_printers_toggle_monitoring` |
-| 6195 | `/api/printers/settings` | POST | `api_printers_settings` |
-| 6221 | `/api/printers/rules` | GET,POST | `api_printer_rules` |
-| 6259 | `/api/mikrotik/init_globals` | GET,POST | `api_mikrotik_init_globals` |
-| 6491 | `/nas/lifepo4_shutdown` | GET,POST | `nas_lifepo4_shutdown_route` |
+| 5036 | `/api/webhook/smoke_alarm` | POST | `smoke_alarm_webhook` |
+| 5065 | `/api/emergency_status` | GET | `get_emergency_status` |
+| 5073 | `/api/sync/local_users` | GET | `get_sync_local_users` |
+| 5089 | `/api/get_daily_wifi_codes` | GET | `get_daily_wifi_codes` |
+| 5123 | `/api/vouchers/generate` | POST | `api_generate_vouchers` |
+| 5184 | `/api/vouchers/consume` | GET,POST | `api_consume_voucher` |
+| 5215 | `/api/guestvoucher` | GET | `get_guest_voucher` |
+| 5227 | `/api/mikrotik/redtop_active_codes` | GET | `get_redtop_mikrotik_active_codes` |
+| 5286 | `/api/jellyfin/quick_connect` | POST | `jellyfin_quick_connect` |
+| 5361 | `/launch/immich` | GET | `launch_immich_seamless` |
+| 5365 | `/launch/jellyfin` | GET | `launch_jellyfin_seamless` |
+| 5395 | `/api/camera/stream` | GET | `camera_stream` |
+| 5399 | `/api/camera/snapshot` | GET | `camera_snapshot` |
+| 5438 | `/api/camera/timelapse` | POST | `manage_timelapse` |
+| 5496 | `/api/camera/timelapse_status` | GET | `timelapse_status` |
+| 5535 | `/api/camera/download/<path:filename>` | GET | `download_3drecord` |
+| 5541 | `/api/camera/delete` | POST | `delete_3drecords` |
+| 6034 | `/api/printers/obico-mode` | POST | `api_printers_obico_mode` |
+| 6045 | `/api/printers/power-on` | POST | `api_printers_power_on` |
+| 6061 | `/api/printers/power-off` | POST | `api_printers_power_off` |
+| 6094 | `/api/printers/camera/<printer_key>` | GET | `api_printer_camera_frame` |
+| 6146 | `/api/printers/status` | GET | `api_printers_status` |
+| 6186 | `/api/printers/toggle-monitoring` | POST | `api_printers_toggle_monitoring` |
+| 6197 | `/api/printers/settings` | POST | `api_printers_settings` |
+| 6223 | `/api/printers/rules` | GET,POST | `api_printer_rules` |
+| 6261 | `/api/mikrotik/init_globals` | GET,POST | `api_mikrotik_init_globals` |
+| 6493 | `/nas/lifepo4_shutdown` | GET,POST | `nas_lifepo4_shutdown_route` |
 
 **Other top-level functions**
 
@@ -280,27 +280,28 @@ Feature-level map: `docs/CODEMAP.md`.
 - 4823 `load_eq_settings()`
 - 4832 `save_eq_settings()`
 - 4926 `run_fire_sequence()`
-- 4977 `smoke_alarm_local_thread()`
-- 5103 `load_boarder_vouchers()`
-- 5113 `save_boarder_vouchers()`
-- 5381 `gen_tapo_stream()`
-- 5412 `is_ffmpeg_running()`
-- 5430 `scheduled_timelapse_stop()`
-- 5604 `save_printer_settings()`
-- 5615 `_fmt_duration_hms()`
-- 5624 `_fmt_est_finish()`
-- 5633 `_trigger_tuya_poweroff()`
-- 5646 `_elegoo_mqtt_worker()`
-- 5847 `_printer_monitor_worker()`
-- 6008 `_obico_alert()`
-- 6299 `_flush_ram_on_exit()`
-- 6318 `_flush_jw_ram_on_exit()`
-- 6327 `_sigterm_handler()`
-- 6335 `_sync_jw_breaker_hardware_state()`
-- 6365 `_seed_jw_from_log_and_start_watchdog()`
-- 6424 `load_nas_lifepo4_shutdown()`
-- 6443 `save_nas_lifepo4_shutdown()`
-- 6448 `_evaluate_nas_lifepo4_shutdown()`
+- 4978 `smoke_alarm_local_thread()`
+- 5006 `smoke_alert_is_real()`
+- 5105 `load_boarder_vouchers()`
+- 5115 `save_boarder_vouchers()`
+- 5383 `gen_tapo_stream()`
+- 5414 `is_ffmpeg_running()`
+- 5432 `scheduled_timelapse_stop()`
+- 5606 `save_printer_settings()`
+- 5617 `_fmt_duration_hms()`
+- 5626 `_fmt_est_finish()`
+- 5635 `_trigger_tuya_poweroff()`
+- 5648 `_elegoo_mqtt_worker()`
+- 5849 `_printer_monitor_worker()`
+- 6010 `_obico_alert()`
+- 6301 `_flush_ram_on_exit()`
+- 6320 `_flush_jw_ram_on_exit()`
+- 6329 `_sigterm_handler()`
+- 6337 `_sync_jw_breaker_hardware_state()`
+- 6367 `_seed_jw_from_log_and_start_watchdog()`
+- 6426 `load_nas_lifepo4_shutdown()`
+- 6445 `save_nas_lifepo4_shutdown()`
+- 6450 `_evaluate_nas_lifepo4_shutdown()`
 
 **Background threads started**
 
@@ -320,13 +321,14 @@ Feature-level map: `docs/CODEMAP.md`.
 - 4716 thread `run_tts`
 - 4794 thread `run_sfx_player`
 - 4904 thread `run_siren_sequence`
-- 4999 thread `run_fire_sequence`
-- 5060 thread `hybrid_verify_and_trigger`
-- 6004 thread `_printer_monitor_worker`
-- 6005 thread `_elegoo_mqtt_worker`
-- 6416 thread `_jw_stale_watchdog`
-- 6506 thread `monitor_fan`
-- 6519 thread `monitor_fan`
+- 5000 thread `run_fire_sequence`
+- 5044 thread `lambda`
+- 5062 thread `hybrid_verify_and_trigger`
+- 6006 thread `_printer_monitor_worker`
+- 6007 thread `_elegoo_mqtt_worker`
+- 6418 thread `_jw_stale_watchdog`
+- 6508 thread `monitor_fan`
+- 6521 thread `monitor_fan`
 
 
 ## auth_sessions.py (94 lines)
@@ -813,6 +815,13 @@ Feature-level map: `docs/CODEMAP.md`.
 - 29 `read()`
 
 
+## tests/test_smoke_alarm.py (92 lines)
+
+**Other top-level functions**
+
+- 20 `status()`
+
+
 ## tests/test_solar_alarms.py (143 lines)
 
 
@@ -936,8 +945,8 @@ Feature-level map: `docs/CODEMAP.md`.
 
 | File | Lines | Page title |
 | --- | --- | --- |
-| `access_control.py` | 251 |  |
-| `app.py` | 6523 |  |
+| `access_control.py` | 250 |  |
+| `app.py` | 6525 |  |
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
 | `backup_to_nas.sh` | 113 |  |
@@ -987,7 +996,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/app_setup.css` | 74 |  |
 | `static/css/christmas.css` | 57 |  |
 | `static/css/custom.css` | 265 |  |
-| `static/css/home.css` | 423 |  |
+| `static/css/home.css` | 426 |  |
 | `static/css/motion.css` | 73 |  |
 | `static/css/nav.css` | 106 |  |
 | `static/css/pages.css` | 147 |  |
@@ -1005,7 +1014,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/nav.js` | 49 |  |
 | `static/js/obico_power.js` | 77 |  |
 | `static/js/powerline.js` | 132 |  |
-| `static/js/scripts.js` | 6207 |  |
+| `static/js/scripts.js` | 6209 |  |
 | `static/js/solar_alarms.js` | 96 |  |
 | `static/js/solar_health.js` | 238 |  |
 | `static/js/spotify_hub.js` | 270 |  |
@@ -1023,6 +1032,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_goodwe_local.py` | 68 |  |
 | `tests/test_obico_power.py` | 153 |  |
 | `tests/test_secret_fields.py` | 167 |  |
+| `tests/test_smoke_alarm.py` | 92 |  |
 | `tests/test_solar_alarms.py` | 143 |  |
 | `tests/test_solar_api.py` | 69 |  |
 | `tests/test_solar_health.py` | 114 |  |
@@ -1322,7 +1332,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 114 `applyTheme()`
 
 
-## static/js/scripts.js (6207 lines)
+## static/js/scripts.js (6209 lines)
 
 **Sections**
 
@@ -1350,13 +1360,13 @@ Feature-level map: `docs/CODEMAP.md`.
 - 3454 section: UNIFIED GLANCE TELEMETRY WORKER
 - 3933 section: 20. GOODWE SOLAR GRAPH
 - 4635 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
-- 4881 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
-- 5447 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
-- 5624 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
-- 5719 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
-- 6001 section: URL Hash Tab Router & Refresh Persistence
-- 6022 section: James Watt Ideal Diode Discharge Control
-- 6143 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
+- 4883 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
+- 5449 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
+- 5626 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
+- 5721 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
+- 6003 section: URL Hash Tab Router & Refresh Persistence
+- 6024 section: James Watt Ideal Diode Discharge Control
+- 6145 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
 
 **Functions**
 
@@ -1525,45 +1535,45 @@ Feature-level map: `docs/CODEMAP.md`.
 - 4837 `stopEarthquakeAlarm()`
 - 4844 `testEarthquakeTrigger()`
 - 4850 `testFireTrigger()`
-- 4860 `pollEmergencyStatus()`
-- 5119 `showHotlineDetails()`
-- 5195 `backToHotlineCategories()`
-- 5203 `confirmDial()`
-- 5209 `triggerMenuNudge()`
-- 5217 `setupMenuNudgeCancellation()`
-- 5223 `killAnimation()`
-- 5238 `setupSwipeTabNavigation()`
-- 5248 `navigateTabs()`
-- 5296 `isZoomed()`
-- 5297 `swipeBlocked()`
-- 5367 `submitTvQuickConnect()`
-- 5406 `initSwipeHint()`
-- 5428 `dismissSwipeHint()`
-- 5452 `initCam3dTab()`
-- 5477 `teardownCam3dTab()`
-- 5490 `checkCam3dStatus()`
-- 5538 `triggerCam3dTimelapse()`
-- 5568 `renderVideoList()`
-- 5594 `toggleSelectAllVideos()`
-- 5598 `deleteSelectedVideos()`
-- 5628 `initPrinterTelemetry()`
-- 5635 `togglePrinterMonitoring()`
-- 5649 `powerOffPrinter()`
-- 5678 `powerOnPrinter()`
-- 5721 `populatePrinterDropdownsFromCctvCache()`
-- 5755 `fetchPrinterStatus()`
-- 5927 `savePrinterRule()`
-- 6003 `initHashTabRouter()`
-- 6024 `updateJwDischargeBadge()`
-- 6036 `initJwDischargeUI()`
-- 6058 `saveJwDischargeConfig()`
-- 6068 `jwDischargeAction()`
-- 6104 `changeCctvStreamMode()`
-- 6114 `forceAutoplayCctvIframe()`
-- 6118 `kickVideo()`
-- 6147 `togglePrinterCamera()`
-- 6170 `pullFrame()`
-- 6199 `switchElegooCamSource()`
+- 4862 `pollEmergencyStatus()`
+- 5121 `showHotlineDetails()`
+- 5197 `backToHotlineCategories()`
+- 5205 `confirmDial()`
+- 5211 `triggerMenuNudge()`
+- 5219 `setupMenuNudgeCancellation()`
+- 5225 `killAnimation()`
+- 5240 `setupSwipeTabNavigation()`
+- 5250 `navigateTabs()`
+- 5298 `isZoomed()`
+- 5299 `swipeBlocked()`
+- 5369 `submitTvQuickConnect()`
+- 5408 `initSwipeHint()`
+- 5430 `dismissSwipeHint()`
+- 5454 `initCam3dTab()`
+- 5479 `teardownCam3dTab()`
+- 5492 `checkCam3dStatus()`
+- 5540 `triggerCam3dTimelapse()`
+- 5570 `renderVideoList()`
+- 5596 `toggleSelectAllVideos()`
+- 5600 `deleteSelectedVideos()`
+- 5630 `initPrinterTelemetry()`
+- 5637 `togglePrinterMonitoring()`
+- 5651 `powerOffPrinter()`
+- 5680 `powerOnPrinter()`
+- 5723 `populatePrinterDropdownsFromCctvCache()`
+- 5757 `fetchPrinterStatus()`
+- 5929 `savePrinterRule()`
+- 6005 `initHashTabRouter()`
+- 6026 `updateJwDischargeBadge()`
+- 6038 `initJwDischargeUI()`
+- 6060 `saveJwDischargeConfig()`
+- 6070 `jwDischargeAction()`
+- 6106 `changeCctvStreamMode()`
+- 6116 `forceAutoplayCctvIframe()`
+- 6120 `kickVideo()`
+- 6149 `togglePrinterCamera()`
+- 6172 `pullFrame()`
+- 6201 `switchElegooCamSource()`
 
 **Warning, defined more than once (the last one wins):** `setTxt`
 

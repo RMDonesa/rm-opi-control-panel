@@ -4923,7 +4923,7 @@ SMOKE_ALARMS = [
     }
 ]
 
-def run_fire_sequence(room_name):
+def run_fire_sequence(room_name, test=False):
     """Executes the perfectly timed Sandwiched Fire Alarm Sequence"""
     global IS_EARTHQUAKE_RUNNING, EARTHQUAKE_LOCK
     
@@ -4949,7 +4949,8 @@ def run_fire_sequence(room_name):
             
         # STEP 2: The Sandwiched Voice Warning
         if IS_EARTHQUAKE_RUNNING:
-            text = f"Emergency. Smoke detected in the {room_name}. Please evacuate immediately."
+            text = ("This is a test of the fire alarm. There is no emergency." if test else
+                    f"Emergency. Smoke detected in the {room_name}. Please evacuate immediately.")
             try:
                 tts = gTTS(text=text, lang='en', tld='com')
                 tts.save("/tmp/fire_notify.mp3")
@@ -5002,11 +5003,46 @@ def smoke_alarm_local_thread():
             
         time.sleep(1) 
 
+def smoke_alert_is_real(dev_id, ip, room):
+    """True if the detector reports smoke. Detectors also wake up for routine battery checks."""
+    # --- ATTEMPT 1: INSTANT CLOUD VERIFICATION ---
+    try:
+        cloud = tinytuya.Cloud(
+            apiRegion="us",
+            apiKey=os.environ.get("TUYA_API_KEY"),
+            apiSecret=os.environ.get("TUYA_API_SECRET")
+        )
+        status = cloud.getstatus(dev_id)
+        # tinytuya returns errors (expired plan, quota, no token) as a normal reply without readings.
+        readings = [i["value"] for i in status["result"] if str(i["code"]) in ('1', 'smoke_sensor_status')]
+        if not readings:
+            raise ValueError("no smoke reading in the reply")
+        if "alarm" in readings:
+            logger.warning(f"[EMERGENCY] Instant Cloud: Smoke verified in {room}!")
+            return True
+        logger.info(f"[ROUTINE] Instant Cloud: {room} battery check ignored.")
+        return False
+    except Exception as e:
+        logger.error(f"[NETWORK ERROR] No usable Tuya answer for {room}: {e!r}. Falling back to 14s offline test.")
+
+    # --- ATTEMPT 2: OFFLINE FAIL-SAFE (a routine check drops off Wi-Fi, a real alarm stays on) ---
+    time.sleep(14)
+    if os.system(f"ping -c 1 -W 1 {ip} > /dev/null 2>&1") == 0:
+        logger.warning(f"[EMERGENCY] Offline Fallback: {room} STILL online after 14s. Triggering sirens!")
+        return True
+    logger.info(f"[ROUTINE] Offline Fallback: {room} dropped off. Battery check ignored.")
+    return False
+
 @app.route('/api/webhook/smoke_alarm', methods=['POST'])
 def smoke_alarm_webhook():
     """Hybrid Trigger: Instant Cloud check, with a 14s Offline fallback."""
     data = request.get_json(silent=True) or {}
     room = data.get("room", "Unknown")
+
+    # "Test Fire" button on the Alerts tab: plays the real siren, signed-in admins only.
+    if room == "Console UI" and session.get('user_role') == 'admin':
+        threading.Thread(target=lambda: run_fire_sequence(room, test=True), daemon=True).start()
+        return jsonify({"status": "processing", "message": "Fire siren test started"}), 200
 
     device_map = {
         "Sala": {"id": os.environ.get("SMOKE_SALA_ID", ""), "ip": os.environ.get("SMOKE_SALA_IP", "")},
@@ -5020,42 +5056,8 @@ def smoke_alarm_webhook():
     ip = device_map[room]["ip"]
 
     def hybrid_verify_and_trigger():
-        # --- ATTEMPT 1: INSTANT CLOUD VERIFICATION ---
-        try:
-            cloud = tinytuya.Cloud(
-                apiRegion="us", 
-                apiKey=os.environ.get("TUYA_API_KEY"), 
-                apiSecret=os.environ.get("TUYA_API_SECRET")
-            )
-            status = cloud.getstatus(dev_id)
-            
-            is_alarming = False
-            if status and 'result' in status:
-                for item in status['result']:
-                    if str(item['code']) in ['1', 'smoke_sensor_status'] and item['value'] == 'alarm':
-                        is_alarming = True
-                        break
-                        
-            if is_alarming:
-                logger.warning(f"[EMERGENCY] Instant Cloud: Smoke verified in {room}!")
-                run_fire_sequence(room)
-                return
-            else:
-                logger.info(f"[ROUTINE] Instant Cloud: {room} battery check ignored.")
-                return
-                
-        except Exception as e:
-            logger.error(f"[NETWORK ERROR] Cloud unreachable for {room}: {e}. Falling back to 14s offline test.")
-            
-        # --- ATTEMPT 2: OFFLINE FAIL-SAFE (Only runs if internet is dead) ---
-        time.sleep(14)
-        response = os.system(f"ping -c 1 -W 1 {ip} > /dev/null 2>&1")
-        
-        if response == 0:
-            logger.warning(f"[EMERGENCY] Offline Fallback: {room} STILL online after 14s. Triggering sirens!")
+        if smoke_alert_is_real(dev_id, ip, room):
             run_fire_sequence(room)
-        else:
-            logger.info(f"[ROUTINE] Offline Fallback: {room} dropped off. Battery check ignored.")
 
     threading.Thread(target=hybrid_verify_and_trigger, daemon=True).start()
     return jsonify({"status": "processing", "message": f"Hybrid verification started for {room}"}), 200
