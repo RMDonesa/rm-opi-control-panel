@@ -4,21 +4,21 @@ Made by `python3 scripts/codemap.py`. Line numbers are exact as of the last run.
 Use it with grep: `grep -n solar docs/CODEMAP.generated.md`, then read only that line range in the source.
 Feature-level map: `docs/CODEMAP.md`.
 
-## access_control.py (250 lines)
+## access_control.py (251 lines)
 
 **Other top-level functions**
 
-- 127 `level_for()`
-- 134 `same_origin()`
-- 145 `_token_ok()`
-- 155 `_grace_group()`
-- 163 `_home_page_origin()`
-- 175 `_log_grace()`
-- 183 `_deny()`
-- 187 `_check_device()`
-- 208 `check_access()`
-- 228 `add_security_headers()`
-- 247 `init_app()`
+- 128 `level_for()`
+- 135 `same_origin()`
+- 146 `_token_ok()`
+- 156 `_grace_group()`
+- 164 `_home_page_origin()`
+- 176 `_log_grace()`
+- 184 `_deny()`
+- 188 `_check_device()`
+- 209 `check_access()`
+- 229 `add_security_headers()`
+- 248 `init_app()`
 
 
 ## app.py (6523 lines)
@@ -781,7 +781,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 27 `load()`
 
 
-## tests/test_access_control.py (179 lines)
+## tests/test_access_control.py (187 lines)
 
 **Other top-level functions**
 
@@ -805,12 +805,12 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_obico_power.py (153 lines)
 
 
-## tests/test_secret_fields.py (166 lines)
+## tests/test_secret_fields.py (167 lines)
 
 **Other top-level functions**
 
-- 23 `write()`
-- 28 `read()`
+- 24 `write()`
+- 29 `read()`
 
 
 ## tests/test_solar_alarms.py (143 lines)
@@ -936,7 +936,7 @@ Feature-level map: `docs/CODEMAP.md`.
 
 | File | Lines | Page title |
 | --- | --- | --- |
-| `access_control.py` | 250 |  |
+| `access_control.py` | 251 |  |
 | `app.py` | 6523 |  |
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
@@ -1017,12 +1017,12 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/cctv_mse.test.js` | 49 |  |
 | `tests/christmas.test.js` | 22 |  |
 | `tests/printers_tab.test.js` | 43 |  |
-| `tests/test_access_control.py` | 179 |  |
+| `tests/test_access_control.py` | 187 |  |
 | `tests/test_cctv_alarm.py` | 343 |  |
 | `tests/test_elegoo_mqtt.py` | 109 |  |
 | `tests/test_goodwe_local.py` | 68 |  |
 | `tests/test_obico_power.py` | 153 |  |
-| `tests/test_secret_fields.py` | 166 |  |
+| `tests/test_secret_fields.py` | 167 |  |
 | `tests/test_solar_alarms.py` | 143 |  |
 | `tests/test_solar_api.py` | 69 |  |
 | `tests/test_solar_health.py` | 114 |  |

@@ -6178,8 +6178,8 @@ def api_printers_status():
             "tuya_devices": tuya_list
         })
     except Exception as err:
-        import traceback
-        return jsonify({"status": "error", "message": str(err), "trace": traceback.format_exc()}), 200
+        logger.exception("printer status failed")
+        return jsonify({"status": "error", "message": str(err)}), 200
 
 @app.route('/api/printers/toggle-monitoring', methods=['POST'])
 def api_printers_toggle_monitoring():

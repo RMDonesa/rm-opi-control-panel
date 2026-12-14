@@ -11,6 +11,7 @@ Devices cannot sign in with Google, so each group sends its own secret in a head
 | `BMS` | Battery ESP32 | `/bms/update` | None for now: its source code is lost, so `BMS` stays in `DEVICE_TOKEN_GRACE` (see below) |
 | `SYNC` | Redtop OPi (offline now) | `/api/sync/local_users` | Same `DEVICE_TOKEN_SYNC` in its `.env`, plus the new `hotspot_sync.py` |
 | `NAS_WEB` | Redtop pages on the NAS: voucher generator and viewer | `/api/vouchers/*`, `/api/guestvoucher`, `/api/mikrotik/redtop_active_codes` | PHP sends the header. The generator calls from the browser today, so it needs a small PHP page in between: a token in page JavaScript is public |
+| `PRINTERS` | Obico bridge on the Pi: `/opt/obico-cc2/elegoo_moonraker_bridge.py` | `/api/printers/status` | Add the header, then restart `elegoo-obico-bridge` |
 
 MikroTik example (address and query as they are now):
 `/tool fetch url="http://10.0.100.40:5000/api/isp_status?active=pldt" http-method=post http-header-field="X-Device-Token: $OpiToken" output=none`
@@ -34,7 +35,7 @@ but any device on the home network can send false readings, and those readings c
   after deploying, restart the ESP32 and check that battery readings come back.
 
 ## Steps
-1. On the Pi, add the six `DEVICE_TOKEN_*` values and the full `DEVICE_TOKEN_GRACE` line to `.env` (see
+1. On the Pi, add the seven `DEVICE_TOKEN_*` values and the full `DEVICE_TOKEN_GRACE` line to `.env` (see
    `.env.example`). Make each secret with `openssl rand -hex 24`.
 2. Deploy in the daytime with nothing printing or charging. This is a rebuild (new modules), and restarting the app
    switches all the Pi's relays off.

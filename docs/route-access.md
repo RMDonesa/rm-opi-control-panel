@@ -100,7 +100,7 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/camera/timelapse` | POST | UI | login |
 | `/api/camera/timelapse_status` | GET | UI | open |
 | `/api/camera/download/<path:filename>` | GET | UI | login |
-| `/api/printers/status` | GET | UI | open |
+| `/api/printers/status` | GET | UI; Obico bridge on the Pi (`PRINTERS` token) | open |
 | `/api/printers/camera/<printer_key>` | GET | UI | open |
 
 ## Admin

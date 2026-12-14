@@ -98,8 +98,9 @@ POLICY.update(dict.fromkeys((
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
 ), ADMIN))
 
-# Which device groups may call each DEVICE route.
+# Which device groups may call each DEVICE route. Any other route here keeps its login level too.
 GROUPS = {
+    "/api/printers/status": ("PRINTERS",),  # Obico bridge on the Pi, every half second
     "/bms/update": ("BMS",),
     "/command": ("MIKROTIK",),
     "/api/isp_status": ("MIKROTIK",),
@@ -122,7 +123,6 @@ _PROXY_HEADERS = ("X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host", "X
                   "X-Real-IP", "Forwarded", "Via", "CF-Connecting-IP", "CF-Ray")
 _grace_logged = {}
 log = logging.getLogger(__name__)
-
 
 def level_for(rule, method):
     entry = POLICY.get(rule, ADMIN)
@@ -210,7 +210,7 @@ def check_access():
         return None  # no such route: Flask answers 404 or 405
     rule = request.url_rule.rule
     level = level_for(rule, request.method)
-    if level == DEVICE:
+    if level == DEVICE or (rule in GROUPS and not session.get("user_role")):
         return _check_device(rule)
     if level != PUBLIC:
         role = session.get("user_role")

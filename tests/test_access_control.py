@@ -81,7 +81,8 @@ class TestEveryRoute(Base):
         self.assertEqual({r for r, v in ac.POLICY.items() if v == ac.PUBLIC}, PUBLIC)
 
     def test_device_routes_have_groups(self):
-        self.assertEqual({r for r, v in ac.POLICY.items() if v == ac.DEVICE}, set(ac.GROUPS))
+        self.assertEqual({r for r, v in ac.POLICY.items() if v == ac.DEVICE},
+                         set(ac.GROUPS) - {"/api/printers/status"})
 
     def test_members_stop_at_admin_routes(self):
         self.sign_in("member")
@@ -121,7 +122,7 @@ class TestDevices(Base):
         for rule, groups in ac.GROUPS.items():
             self.env(**{"DEVICE_TOKEN_" + g: TOKEN for g in groups})
             method = "GET" if rule in ("/api/sync/local_users", "/api/guestvoucher",
-                                       "/api/get_guest_codes", "/api/mikrotik/redtop_active_codes") else "POST"
+                                       "/api/get_guest_codes", "/api/mikrotik/redtop_active_codes", "/api/printers/status") else "POST"
             with self.subTest(route=rule):
                 self.assertEqual(self.call(method, rule, headers={ac.DEVICE_HEADER: TOKEN}).status_code, 200)
                 self.assertEqual(self.call(method, rule, headers={ac.DEVICE_HEADER: "wrong"}).status_code, 401)
@@ -146,6 +147,13 @@ class TestDevices(Base):
         for h in ac._PROXY_HEADERS:
             r = self.client.post("/api/webhook/smoke_alarm", headers={h: "10.0.100.5"})
             self.assertEqual(r.status_code, 401, h)
+
+    def test_printer_bridge_reads_status_only(self):
+        self.grace("PRINTERS")
+        self.assertEqual(self.client.get("/api/printers/status").status_code, 200)
+        self.assertEqual(self.client.get("/api/printers/status", headers={"CF-Ray": "x"}).status_code, 401)
+        for url in ("/api/printers/power-on", "/api/printers/power-off", "/api/printers/rules"):
+            self.assertEqual(self.client.post(url).status_code, 401)
 
     def test_get_stops_after_grace(self):
         self.env(DEVICE_TOKEN_MIKROTIK=TOKEN)
