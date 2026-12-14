@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
@@ -542,7 +542,7 @@
         </div>
         <div>
             <label class="text-[10px] text-gray-500 uppercase">Orange Pi Server IP:Port</label>
-            <input type="text" id="jw-server-ip" placeholder="10.0.100.40:5000" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-yellow-400 font-mono">
+            <input type="text" id="jw-server-ip" placeholder="IP address:port" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-yellow-400 font-mono">
         </div>
         <div>
             <label class="text-[10px] text-gray-500 uppercase">Device MAC Address (BMS ESP32)</label>
@@ -1411,7 +1411,6 @@
               <h3 id="pr-title-snapmaker-u1" class="pr-card__title">Snapmaker U1</h3>
               <span id="badge-snapmaker-u1">Offline</span>
             </div>
-            <span class="pr-card__host">10.0.100.85:7125</span>
           </div>
           <div class="pr-power">
             <button type="button" id="btn-poweron-snapmaker-u1" onclick="powerOnPrinter('snapmaker_u1')" class="bg-emerald-600">Turn On</button>
@@ -1536,7 +1535,6 @@
               <h3 id="pr-title-elegoo-cc2" class="pr-card__title">Elegoo CC2</h3>
               <span id="badge-elegoo-cc2">Offline</span>
             </div>
-            <span class="pr-card__host">10.0.100.82:1883</span>
           </div>
           <div class="pr-power">
             <button type="button" id="btn-poweron-elegoo-cc2" onclick="powerOnPrinter('elegoo_cc2')" class="bg-emerald-600">Turn On</button>
@@ -1655,7 +1653,7 @@
       <div class="pr-cam3d__head">
         <div>
           <h3 id="pr-cam3d-title">Tapo C100 Timelapse</h3>
-          <p class="pr-cam3d__sub">CC2 external stream &middot; 10.0.100.91</p>
+          <p class="pr-cam3d__sub">CC2 external stream</p>
         </div>
 
         <!-- Recording Indicator Badge -->
@@ -2035,7 +2033,7 @@
 <div id="enroll-devices-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-5xl mx-auto">
   <div class="flex flex-col items-center mb-6 text-center">
     <h2 class="text-2xl font-bold text-teal-300 mb-2">Main Hotspot IoT Enrollment</h2>
-    <p class="text-xs text-gray-400 max-w-2xl">Pair your IoT device directly to the <span class="text-white font-mono font-bold">Main Open Hotspot Wi-Fi</span>. Click Start Scan to lock a baseline and isolate new IoT MACs (static IP <span class="text-teal-300 font-mono">10.0.100.50–149</span>).</p>
+    <p class="text-xs text-gray-400 max-w-2xl">Pair your IoT device directly to the <span class="text-white font-mono font-bold">Main Open Hotspot Wi-Fi</span>. Click Start Scan to lock a baseline and isolate new IoT MACs (static IP <span class="text-teal-300 font-mono">.50 to .149</span>).</p>
   </div>
 
   <div class="flex flex-wrap justify-center gap-4 mb-6">
