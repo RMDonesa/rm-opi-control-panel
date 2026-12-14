@@ -233,6 +233,11 @@ def add_security_headers(response):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Content-Security-Policy",
                  "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'")
+    # Google sign-in opens a popup that must still be able to answer this page.
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+    # The Spotify voice search needs the microphone; nothing uses the rest.
+    h.setdefault("Permissions-Policy",
+                 "microphone=(self), camera=(), geolocation=(), payment=(), usb=()")
     if request.is_secure:
         h.setdefault("Strict-Transport-Security", "max-age=31536000")
     rule = request.url_rule.rule if request.url_rule else ""

@@ -774,14 +774,14 @@ function loadDevices(force) {
             "Unraid GUI":  "https://nas.rmdonesa.com",
             "Nginx Proxy": "https://dns.rmdonesa.com",
             "Jellyfin":    "https://media.rmdonesa.com",
-            "Immich":      "https://photos.rmdonesa.com",
-            "SMB Shares":  "smb://10.0.100.5" 
+            "Immich":      "https://photos.rmdonesa.com"
         };
 
         fetch('/nas/health')
         .then(r => r.json())
         .then(res => {
             if(res.status === 'success') {
+                serviceUrls["SMB Shares"] = res.smb_url;
                 container.innerHTML = ''; 
                 for (const [name, status] of Object.entries(res.data)) {
                     const colorClass = status === 'online' 
@@ -2496,6 +2496,7 @@ function runDashboardInitialization() {
 // ==========================================
 let currentShareUrl = "";
 let currentShareCode = "";
+let hotspotLoginUrl = "";  // sent with the codes: this file is public, so no home addresses here
 
 async function loadDashWifiCodes() {
     if (!isTabVisible('wifi-codes-tab')) return;
@@ -2506,6 +2507,7 @@ async function loadDashWifiCodes() {
         
         if (result.status === 'success' && result.data) {
             const data = result.data;
+            hotspotLoginUrl = result.login_url || "";
             const guestEl = document.getElementById('dash-code-guest');
             const helperEl = document.getElementById('dash-code-helper');
             const updatedEl = document.getElementById('dash-codes-updated');
@@ -2527,7 +2529,7 @@ function copyDashCode(elementId) {
     // Direct public landing URL to send to family/visitors
     currentShareUrl = `https://rmdonesa.com/RMP/code.php?username=${code}`;
     // Local router direct auth string for QR scanning
-    const rawRouterUrl = `http://10.0.100.1/login?username=${code}`;
+    const rawRouterUrl = `${hotspotLoginUrl}?username=${code}`;
 
     // Render fresh high-correction QR
     const qrContainer = document.getElementById('qrcode-container');
@@ -2664,7 +2666,7 @@ function loadNetworkSettings() {
             passEl.value = '';
             passEl.placeholder = data.has_password ? 'Saved. Type to change' : 'Not set';
         }
-        if (ipEl) ipEl.value = data.server_ip || '10.0.100.40:5000';
+        if (ipEl) ipEl.value = data.server_ip || '';
         if (macEl) macEl.value = data.mac || '';
     })
     .catch(err => console.error("Could not load network settings:", err));
@@ -3883,7 +3885,7 @@ function confirmHotspotEnroll(mac, fallbackName) {
         deviceName = fallbackName;
     }
 
-    if (!confirm(`Enroll ${mac} as "${deviceName}"?\n\nThis will assign a static IP (10.0.100.50–149), apply the IOT-Devices CAKE queue, and bypass the Hotspot captive portal immediately.`)) {
+    if (!confirm(`Enroll ${mac} as "${deviceName}"?\n\nThis will assign a static IP (.50 to .149), apply the IOT-Devices CAKE queue, and bypass the Hotspot captive portal immediately.`)) {
         return;
     }
 
