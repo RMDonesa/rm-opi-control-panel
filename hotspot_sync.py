@@ -196,7 +196,8 @@ def stage_consolidate():
     peer_users = []
     try:
         url = f"http://{PEER_IP}:{PEER_PORT}/api/sync/local_users"
-        res = requests.get(url, timeout=PEER_TIMEOUT)
+        res = requests.get(url, timeout=PEER_TIMEOUT,
+                           headers={"X-Device-Token": os.environ.get("DEVICE_TOKEN_SYNC", "")})
         if res.status_code == 200:
             peer_users = res.json()
             logger.info(f"Retrieved {len(peer_users)} users from peer ({PEER_IP}).")

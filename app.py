@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import gzip
+import hmac
 import json
 import csv
 import base64
@@ -29,7 +30,7 @@ import fastdotcom
 from gtts import gTTS
 import cv2
 import numpy as np
-from flask import Flask, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
+from flask import Flask, g, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -42,6 +43,8 @@ from librouteros import connect
 # Custom module imports
 from net_monitor import load_net_monitor_config, save_net_monitor_config, start_net_monitor
 import jw_charge
+import access_control
+import safe_fields
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import tts_engine
 import tts_phrases
@@ -167,10 +170,7 @@ def _gzip_static_file(rel_path):
 
 
 @app.after_request
-def add_cors_headers(response):
-    response.headers['Access-Control-Allow-Origin'] = '*'
-    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS, PUT, DELETE'
-    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With'
+def compress_response(response):
     if (
         response.status_code == 200
         and response.direct_passthrough
@@ -267,6 +267,10 @@ def enforce_auth_session():
         session.permanent = True
     elif not auth_sessions.is_active(sid):
         session.clear()
+
+# Deny by default (see access_control.py). Must stay between the two checks around it: it needs
+# the validated session above, and the real Host header that the fallback below overwrites.
+access_control.init_app(app)
 
 @app.before_request
 def enforce_proxy_host_fallback():
@@ -702,9 +706,9 @@ def load_devices():
             json.dump([], f)
     with open(DEVICES_FILE, 'r') as f:
         devices = json.load(f)
-    return jsonify(devices)
+    return jsonify(safe_fields.without_keys(devices))
 
-@app.route('/run_wizard', methods=['GET'])
+@app.route('/run_wizard', methods=['POST'])
 def run_wizard():
     if session.get('user_role') != 'admin':
         return jsonify({'status': 'error', 'message': 'Access Denied: Admin authorization required'}), 403
@@ -712,23 +716,26 @@ def run_wizard():
         api_key = os.environ.get("TUYA_API_KEY")
         api_secret = os.environ.get("TUYA_API_SECRET")
         region = "us"  
-        cmd = f"python3 -m tinytuya wizard -key {api_key} -secret {api_secret} -region {region} -device scan -device-file {DEVICES_FILE} -y"
-        logger.debug(f"Running command: {cmd}")
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+        # No shell, and nothing from the wizard goes to the log or browser: its output lists the keys.
+        result = subprocess.run(["python3", "-m", "tinytuya", "wizard", "-key", api_key or "", "-secret", api_secret or "",
+                                 "-region", region, "-device", "scan", "-device-file", DEVICES_FILE, "-y"],
+                                capture_output=True, text=True)
         if result.returncode != 0:
-            return jsonify({'status': 'error', 'message': result.stderr}), 500
-        return jsonify({'status': 'success', 'message': 'Wizard completed and saved to devices.json', 'output': result.stdout})
+            return jsonify({'status': 'error', 'message': f'Wizard failed (exit code {result.returncode}).'}), 500
+        return jsonify({'status': 'success', 'message': 'Wizard completed and saved to devices.json'})
     except Exception as e:
-        logger.exception("Exception running wizard")
-        return jsonify({'status': 'error', 'message': str(e)}), 500
+        logger.error(f"Exception running wizard: {type(e).__name__}")
+        return jsonify({'status': 'error', 'message': 'Wizard could not start.'}), 500
 
 @app.route('/send_tuya_command', methods=['POST'])
 def send_tuya_command():
-    data = request.get_json(silent=True)
+    data = request.get_json(silent=True) or {}
     device_id = data.get('device_id')
     dps = data.get('dps', {})
-    if not device_id or not dps:
+    if not device_id or not isinstance(dps, dict) or not dps:
         return jsonify({'message': 'Missing device_id or dps'}), 400
+    if session.get('user_role') != 'admin' and not safe_fields.member_may_switch(load_app_settings(), device_id, dps):
+        return jsonify({'message': 'This device is not assigned to your account'}), 403
     with open(DEVICES_FILE) as f:
         devices = json.load(f)
     device = next((d for d in devices if d['id'] == device_id), None)
@@ -740,17 +747,23 @@ def send_tuya_command():
         dev.set_status(val, int(dp_str))
     return jsonify({'message': f'Set {dps} OK'})
 
-@app.route('/command', methods=['GET'])
+@app.route('/command', methods=['GET', 'POST'])
 def handle_command():
     try:
-        device_id = request.args.get('device_id')
-        local_key = request.args.get('local_key')
-        device_ip = request.args.get('device_ip')
-        dp = int(request.args.get('dp'))
-        state = request.args.get('state').lower() == 'true'
+        data = request.get_json(silent=True) or request.values
+        device_id = data.get('device_id')
+        dp = int(data.get('dp'))
+        state = str(data.get('state')).lower() == 'true'
+        with open(DEVICES_FILE) as f:  # address and key come from our own file, never the caller
+            saved = next((d for d in json.load(f) if d.get('id') == device_id), None) or {}
+        local_key, device_ip = saved.get('key'), saved.get('ip')
+        # A router script without a token yet must still prove it knows the key, as it always had to.
+        if g.get('no_token') and not (local_key and hmac.compare_digest(
+                str(data.get('local_key') or '').encode(), local_key.encode())):
+            return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
 
         if not all([device_id, local_key, device_ip]):
-            return jsonify({'status': 'error', 'message': 'Missing parameters'}), 400
+            return jsonify({'status': 'error', 'message': 'Unknown device'}), 404
 
         # High-speed pre-check: verify device port 6668 is open on the LAN
         try:
@@ -832,13 +845,13 @@ def get_cpu_temp():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-@app.route('/control_relay', methods=['GET'])
+@app.route('/control_relay', methods=['POST'])
 def control_relay():
     if session.get('user_role') != 'admin':
         return jsonify({'status': 'error', 'message': 'Access Denied: Admin authorization required'}), 403
     try:
-        relay = int(request.args.get('relay'))
-        turn = request.args.get('turn').lower()
+        relay = int(request.values.get('relay'))
+        turn = request.values.get('turn').lower()
         if relay not in relay_pins:
             return jsonify(success=False, error="Invalid relay number"), 400
         pin = relay_pins[relay]
@@ -1073,11 +1086,13 @@ def handle_app_settings():
     if request.method == 'POST':
         try:
             new_settings = request.get_json(silent=True)
-            save_app_settings(new_settings)
+            if not isinstance(new_settings, dict):
+                return jsonify({"status": "error", "message": "Invalid settings"}), 400
+            save_app_settings(safe_fields.settings_without_keys(new_settings))
             return jsonify({"status": "success", "message": "Settings saved successfully."})
         except Exception as e:
             return jsonify({"status": "error", "message": str(e)}), 500
-    return jsonify(load_app_settings())
+    return jsonify(safe_fields.settings_without_keys(load_app_settings()))
 
 # --- Spotify on the Nest Hub (logic in spotify_hub.py) ---
 import secrets as _secrets
@@ -1356,11 +1371,17 @@ def get_tuya_gui_devices():
     try:
         with open(TUYA_GUI_FILE) as f: data = json.load(f)
     except FileNotFoundError: data = []
-    return jsonify(data)
+    return jsonify(safe_fields.without_keys(data))
 
 @app.route('/save_tuya_gui_devices', methods=['POST'])
 def save_tuya_gui_devices():
-    with open(TUYA_GUI_FILE, 'w') as f: json.dump(request.get_json(silent=True), f, indent=4)
+    devices = request.get_json(silent=True)
+    if not isinstance(devices, list):
+        return jsonify({"success": False, "message": "Expected a list of devices"}), 400
+    try:
+        with open(TUYA_GUI_FILE) as f: saved = json.load(f)
+    except (OSError, ValueError): saved = []
+    with open(TUYA_GUI_FILE, 'w') as f: json.dump(safe_fields.with_saved_keys(devices, saved), f, indent=4)
     return jsonify({"success": True})
 
 # ==============================================================================
@@ -1522,7 +1543,7 @@ def is_pldt_active():
 # In-memory map of authenticated session/user to local LAN IP
 CLIENT_LAN_IP_MAP = {}
 
-@app.route('/api/stamp_lan_ip', methods=['GET', 'POST'])
+@app.route('/api/stamp_lan_ip', methods=['POST'])
 def api_stamp_lan_ip():
     # Only accept private LAN addresses
     real_ip = request.remote_addr
@@ -1716,9 +1737,9 @@ def download_backup(filename):
 @app.route('/upload_backup_to_mt', methods=['POST'])
 def upload_backup_to_mt():
     try:
-        filename = request.get_json(silent=True).get('filename')
-        local_path = os.path.join(BACKUP_DIR, filename)
-        if not os.path.exists(local_path): return jsonify({"status": "error", "message": "File local mismatch"})
+        filename = (request.get_json(silent=True) or {}).get('filename')
+        local_path = safe_fields.file_inside(BACKUP_DIR, filename)
+        if not local_path: return jsonify({"status": "error", "message": "File local mismatch"})
         ssh = paramiko.SSHClient()
         ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         ssh.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=10)
@@ -2039,10 +2060,8 @@ def _jw_periodic_charge_check(source="watchdog"):
     except Exception as e:
         logger.error(f"[JW CHARGE] Periodic check error: {e}")
 
-@app.route('/jw/flush', methods=['POST', 'GET'])
+@app.route('/jw/flush', methods=['POST'])
 def jw_flush_ram():
-    if request.remote_addr not in ('127.0.0.1', '::1') and session.get('user_role') != 'admin':
-        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
     _flush_jw_ram_on_exit()
     return jsonify({'status': 'success', 'flushed': len(getattr(jw_realtime_update, 'ram_lines', []))})
 
@@ -2253,18 +2272,22 @@ JW_NET_CONFIG_FILE = os.path.join(BASE_DIR, 'solar/jw_config.json')
 
 @app.route('/jw/network_settings', methods=['GET', 'POST'])
 def handle_network_settings():
-    if request.method == 'POST':
-        with open(JW_NET_CONFIG_FILE, 'w') as f: json.dump(request.json, f)
-        return jsonify({"status": "success", "message": "Network config saved"})
+    # The Wi-Fi password is never sent to the browser, only whether one is saved.
     try:
-        with open(JW_NET_CONFIG_FILE, 'r') as f: 
-            data = json.load(f)
-            if "server_ip" not in data:
-                data["server_ip"] = "10.0.100.40:5000"
-            return jsonify(data)
-    except FileNotFoundError: 
-        return jsonify({"ssid": "", "password": "", "mac": "", "server_ip": "10.0.100.40:5000"})
-        
+        with open(JW_NET_CONFIG_FILE, 'r') as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        saved = {"ssid": "", "password": "", "mac": ""}
+    saved.setdefault("server_ip", "10.0.100.40:5000")
+    if request.method == 'POST':
+        new = request.get_json(silent=True)
+        if not isinstance(new, dict):
+            return jsonify({"status": "error", "message": "Invalid network config"}), 400
+        with open(JW_NET_CONFIG_FILE, 'w') as f:
+            json.dump(safe_fields.network_to_save(new, saved), f)
+        return jsonify({"status": "success", "message": "Network config saved"})
+    return jsonify(safe_fields.network_for_browser(saved))
+
 @app.route('/static/<path:filename>')
 def custom_static(filename):
     return send_from_directory(os.path.join(BASE_DIR, 'static'), filename, as_attachment=True)
@@ -3228,7 +3251,8 @@ Thread(target=power_polling_thread, daemon=True).start()
 # --- POWER HTTP ROUTES ---
 @app.route('/power/live', methods=['GET'])
 def power_live():
-    return jsonify(power_state)
+    meters = {i: {k: v for k, v in m.items() if k != "key"} for i, m in list(power_state["meters"].items())}
+    return jsonify({**power_state, "meters": meters})
 
 @app.route('/power/rescan', methods=['POST'])
 def power_rescan():
@@ -3256,12 +3280,12 @@ if not os.path.exists(ISP_FILE):
     with open(ISP_FILE, 'w') as f:
         json.dump({"PLDT": "offline", "DITO": "offline", "Converge": "offline"}, f)
 
-@app.route('/api/isp_status', methods=['GET'])
+@app.route('/api/isp_status', methods=['GET', 'POST'])
 def update_isp():
     global alert_config
-    active_isp = request.args.get('active')
-    isp = request.args.get('isp')
-    status = request.args.get('status')
+    active_isp = request.values.get('active')
+    isp = request.values.get('isp')
+    status = request.values.get('status')
 
     try:
         with open(ISP_FILE, 'r') as f:
@@ -3294,6 +3318,9 @@ def update_isp():
             action_status = "online"
 
     elif isp and status:
+        isp = {"pldt": "PLDT", "dito": "DITO", "converge": "Converge"}.get(isp.lower())
+        if not isp or not status.isalnum() or len(status) > 20:
+            return jsonify({"status": "error", "message": "Unknown ISP or status"}), 400
         current_status[isp] = status
         target_isp = isp
         action_status = status
@@ -5095,11 +5122,16 @@ def save_boarder_vouchers(data):
 def api_generate_vouchers():
     data = request.get_json(silent=True) or {}
     users = data.get("users", [])
-    price = str(data.get("price", "5")).strip()
     target_router = MT_ROUTERS.get("redtop", "10.0.0.1")
 
     if not users:
         return jsonify({"status": "error", "message": "No users provided"}), 400
+    try:  # check everything before saving or sending anything: these go inside router commands
+        price = safe_fields.voucher_text(data.get("price", "5"), 16)
+        users = [{"username": safe_fields.voucher_text(u)} if not isinstance(u, dict) else
+                 {k: safe_fields.voucher_text(v, 200 if k == "comment" else 64) for k, v in u.items()} for u in users]
+    except (ValueError, TypeError) as bad:
+        return jsonify({"status": "error", "message": str(bad)}), 400
 
     # 1. Update Vouchers.json
     vouchers = load_boarder_vouchers()
@@ -5108,16 +5140,13 @@ def api_generate_vouchers():
 
     ssh_commands = []
     for u in users:
-        if isinstance(u, str):
-            uname, pwd, profile, server, comment, uptime, bytes_tot = u.strip(), "", "default", "all", "", "", ""
-        else:
-            uname = str(u.get("username", "")).strip()
-            pwd = u.get("password", "")
-            profile = u.get("profile", "default")
-            server = u.get("server", "all")
-            comment = u.get("comment", "")
-            uptime = u.get("limit_uptime", "")
-            bytes_tot = u.get("limit_bytes_total", "")
+        uname = u.get("username", "")
+        pwd = u.get("password", "")
+        profile = u.get("profile", "default")
+        server = u.get("server", "all")
+        comment = u.get("comment", "")
+        uptime = u.get("limit_uptime", "")
+        bytes_tot = u.get("limit_bytes_total", "")
 
         if uname and uname not in vouchers[price]:
             vouchers[price].append(uname)
@@ -5256,10 +5285,13 @@ JELLYFIN_USER_MAP = {
 def jellyfin_quick_connect():
     data = request.get_json(silent=True) or {}
     code = data.get('code', '').strip().upper()
-    email = data.get('email', '').strip().lower()
+    email = (session.get('user_email') or '').strip().lower()  # never the address the browser sends
 
     if not code or not email:
         return jsonify({'status': 'error', 'message': 'Missing code or email.'})
+
+    if not code.isalnum():
+        return jsonify({'status': 'error', 'message': 'Invalid code.'})
 
     JELLYFIN_URL = "http://10.0.100.6:8096"
     # PASTE YOUR FRESH API KEY HERE:
@@ -6146,8 +6178,8 @@ def api_printers_status():
             "tuya_devices": tuya_list
         })
     except Exception as err:
-        import traceback
-        return jsonify({"status": "error", "message": str(err), "trace": traceback.format_exc()}), 200
+        logger.exception("printer status failed")
+        return jsonify({"status": "error", "message": str(err)}), 200
 
 @app.route('/api/printers/toggle-monitoring', methods=['POST'])
 def api_printers_toggle_monitoring():
@@ -6224,13 +6256,13 @@ def api_printer_rules():
 
     return jsonify({"success": True, "rules": printer_monitor_state["shutdown_rules"]})
 
-@app.route('/api/mikrotik/init_globals', methods=['GET'])
+@app.route('/api/mikrotik/init_globals', methods=['GET', 'POST'])
 def api_mikrotik_init_globals():
     """
     Pushes Tuya credentials and device IDs directly into MikroTik's volatile RAM
     via Paramiko SSH. Never writes secrets to /system script or disk.
     """
-    target = request.args.get("target", "home")
+    target = request.values.get("target", "home")
     target_ip = MT_ROUTERS.get(target, MT_ROUTERS.get("home", MT_HOST))
     
     ros_commands = (
@@ -6459,7 +6491,7 @@ def _evaluate_nas_lifepo4_shutdown(v, soc):
 @app.route('/nas/lifepo4_shutdown', methods=['GET', 'POST'])
 def nas_lifepo4_shutdown_route():
     if request.method == 'POST':
-        if session.get('user_role') not in [None, 'admin']:
+        if session.get('user_role') != 'admin':
             return jsonify({'status': 'error', 'message': 'Admin required'}), 403
         data = request.get_json(silent=True) or {}
         cfg = load_nas_lifepo4_shutdown()

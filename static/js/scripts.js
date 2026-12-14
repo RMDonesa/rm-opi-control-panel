@@ -1,4 +1,32 @@
 
+// Back to the login screen, keeping the tab and camera the user was on.
+let returningToLogin = false;
+function returnToLogin() {
+    if (returningToLogin) return;
+    returningToLogin = true;
+    localStorage.removeItem('loggedIn');
+    localStorage.removeItem('userRole');
+    const cur = _parseHashAndCam();
+    const keepHash = pendingHashTab || cur.tab;
+    const keepCam = pendingFocusCam || cur.cam;
+    if (keepHash) sessionStorage.setItem('pendingHashTab', keepHash);
+    if (keepCam) sessionStorage.setItem('pendingFocusCam', keepCam);
+    const qs = keepCam ? ('?cam=' + encodeURIComponent(keepCam)) : '';
+    // replace() alone does not reload when only the #tab differs, so set the address, then reload.
+    history.replaceState(null, '', '/' + qs + (keepHash ? '#' + keepHash : ''));
+    window.location.reload();
+}
+
+// The server refuses every data request once a login has expired (access_control.py).
+const plainFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+    const res = await plainFetch(...args);
+    if (res.status === 401 && res.headers.get('X-Login-Required') && localStorage.getItem('loggedIn') === 'true') {
+        returnToLogin();
+    }
+    return res;
+};
+
 function getLocalLANIP() {
     return new Promise((resolve) => {
         try {
@@ -136,7 +164,6 @@ async function logout() {
                 id: row.dataset.id,
                 dp: parseInt(row.dataset.dp),
                 ip: row.dataset.ip,
-                key: row.dataset.key,
                 name: nickname
             });
         }
@@ -396,6 +423,7 @@ function fetchCpuTemp() {
 // Each caller gets its own copy, so in-place edits can't leak between features.
 let _tuyaDevicesCache = null;
 function getTuyaDevices(force) {
+    if (localStorage.getItem('userRole') !== 'admin') return Promise.resolve([]); // admin-only list
     const now = Date.now();
     if (force || !_tuyaDevicesCache || now - _tuyaDevicesCache.t > 30000) {
         const p = fetch('/load_devices').then(r => {
@@ -479,7 +507,7 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
     const loader = document.getElementById('device-loading');
     loader.classList.remove('hidden');
     loader.innerText = 'Running wizard...';
-    fetch('/run_wizard')
+    fetch('/run_wizard', { method: 'POST' })
         .then(r => r.json())
         .then(response => {
             alert(response.message || "Wizard complete");
@@ -2206,13 +2234,7 @@ document.addEventListener("DOMContentLoaded", function() {
             localStorage.removeItem('loggedIn');
             localStorage.removeItem('userRole');
             if (savedLogin) {
-                const cur = _parseHashAndCam();
-                const keepHash = pendingHashTab || cur.tab;
-                const keepCam = pendingFocusCam || cur.cam;
-                if (keepHash) sessionStorage.setItem('pendingHashTab', keepHash);
-                if (keepCam) sessionStorage.setItem('pendingFocusCam', keepCam);
-                const qs = keepCam ? ('?cam=' + encodeURIComponent(keepCam)) : '';
-                window.location.replace('/' + qs + (keepHash ? '#' + keepHash : ''));
+                returnToLogin();
                 return;
             } // stop polls started by fast resume
             document.getElementById('login-form').style.display = '';
@@ -2344,7 +2366,7 @@ function runDashboardInitialization() {
                 setTimeout(scheduleIdlePrefetch, 4000);
                 return;
             }
-            syncEnrollmentStateFromRouter();
+            if (role === 'admin') syncEnrollmentStateFromRouter();
             fetch('/jw/settings', { method: 'GET' })
                 .then(r => r.json())
                 .then(data => {
@@ -2368,6 +2390,7 @@ function runDashboardInitialization() {
                 loadInvFanSettings();
                 initJwDischargeUI();
                 loadDevices();
+                loadNasLifepo4Shutdown();
                 updateNasStatus();
                 updateServiceHealth();
                 toggleSafetyMode();
@@ -2619,7 +2642,9 @@ function saveNetworkConfig() {
     })
     .then(r => r.json())
     .then(data => {
-        if(data.status === 'success') alert("✅ Network Config Saved Permanently");
+        if (data.status !== 'success') throw new Error(data.message || 'not saved');
+        alert("✅ Network Config Saved Permanently");
+        loadNetworkSettings();
     })
     .catch(err => alert("Error saving network config: " + err));
 }
@@ -2634,7 +2659,11 @@ function loadNetworkSettings() {
         const macEl = document.getElementById('jw-mac');
 
         if (ssidEl) ssidEl.value = data.ssid || '';
-        if (passEl) passEl.value = data.password || '';
+        // The saved password is never sent here. Leaving the box empty keeps it.
+        if (passEl) {
+            passEl.value = '';
+            passEl.placeholder = data.has_password ? 'Saved. Type to change' : 'Not set';
+        }
         if (ipEl) ipEl.value = data.server_ip || '10.0.100.40:5000';
         if (macEl) macEl.value = data.mac || '';
     })
@@ -2662,7 +2691,6 @@ function populateTuyaSelector() {
             Object.entries(d.mapping).forEach(([dp, info]) => {
                 if (info.type === 'Boolean') {
                     const dpNum = parseInt(dp);
-                    const safeKey = d.key.replace(/"/g, '&quot;'); 
                     
                     const existing = (currentAppSettings.member_tuya_devices || []).find(m => m.id === d.id && m.dp === dpNum);
                     const isChecked = existing ? 'checked' : '';
@@ -2670,7 +2698,7 @@ function populateTuyaSelector() {
 
                     container.innerHTML += `
                         <div class="flex items-center gap-3 bg-gray-800 p-3 rounded border ${existing ? 'border-teal-500' : 'border-gray-700'} tuya-select-row" 
-                             data-id="${d.id}" data-dp="${dpNum}" data-ip="${d.ip}" data-key="${safeKey}">
+                             data-id="${d.id}" data-dp="${dpNum}" data-ip="${d.ip}">
                             <input type="checkbox" class="tuya-cb w-5 h-5 accent-teal-500 cursor-pointer" ${isChecked}>
                             <div class="flex-1">
                                 <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">${d.name} (Switch ${dpNum})</p>
@@ -2795,7 +2823,6 @@ saveAppSettings = function() {
                 id: row.dataset.id,
                 dp: parseInt(row.dataset.dp),
                 ip: row.dataset.ip,
-                key: row.dataset.key,
                 name: row.querySelector('.tuya-nickname').value.trim() || 'Unnamed Switch'
             });
         }
@@ -3064,15 +3091,15 @@ function renderMemberTuyaGrid() {
             <div class="bg-gray-900 p-4 rounded-xl flex flex-col items-center shadow-md border border-gray-700">
                 <span class="text-teal-300 font-bold mb-3 text-center tracking-wide uppercase text-sm">${d.name}</span>
                 <div class="flex gap-2 w-full">
-                    <button onclick="toggleMemberTuya('${d.ip}', '${d.id}', '${encodeURIComponent(d.key)}', ${d.dp}, true)" class="flex-1 bg-green-600 hover:bg-green-500 text-white py-2 rounded font-bold shadow active:scale-95 transition-transform">ON</button>
-                    <button onclick="toggleMemberTuya('${d.ip}', '${d.id}', '${encodeURIComponent(d.key)}', ${d.dp}, false)" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-2 rounded font-bold shadow active:scale-95 transition-transform">OFF</button>
+                    <button onclick="toggleMemberTuya('${d.id}', ${d.dp}, true)" class="flex-1 bg-green-600 hover:bg-green-500 text-white py-2 rounded font-bold shadow active:scale-95 transition-transform">ON</button>
+                    <button onclick="toggleMemberTuya('${d.id}', ${d.dp}, false)" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-2 rounded font-bold shadow active:scale-95 transition-transform">OFF</button>
                 </div>
             </div>
         `;
     });
 }
 
-function toggleMemberTuya(ip, id, keyEncoded, dp, state) {
+function toggleMemberTuya(id, dp, state) {
     fetch('/send_tuya_command', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3653,7 +3680,7 @@ function toggleFilteredDevicesDrawer() {
 }
 
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !enrollIsScanning && !enrollStopPending) {
+    if (!document.hidden && !enrollIsScanning && !enrollStopPending && localStorage.getItem('userRole') === 'admin') {
         syncEnrollmentStateFromRouter();
     }
 });
