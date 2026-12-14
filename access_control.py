@@ -102,6 +102,7 @@ POLICY.update(dict.fromkeys((
 GROUPS = {
     "/api/printers/status": ("PRINTERS",),  # Obico bridge on the Pi, every half second
     "/bms/update": ("BMS",),
+    "/jw/network_settings": ("BMS",),  # the handler allows only GET with a real token
     "/command": ("MIKROTIK",),
     "/api/isp_status": ("MIKROTIK",),
     "/api/mikrotik/init_globals": ("MIKROTIK",),

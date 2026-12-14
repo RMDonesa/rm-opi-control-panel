@@ -2273,6 +2273,10 @@ JW_NET_CONFIG_FILE = os.path.join(BASE_DIR, 'solar/jw_config.json')
 @app.route('/jw/network_settings', methods=['GET', 'POST'])
 def handle_network_settings():
     # The Wi-Fi password is never sent to the browser, only whether one is saved.
+    # The battery ESP32 reads it when it starts: home network only, and always with its token.
+    esp32 = not session.get('user_role')
+    if esp32 and (request.method != 'GET' or g.get('no_token') or request.headers.get('X-Forwarded-For')):
+        return jsonify({"status": "error", "message": "Unauthorized"}), 401
     try:
         with open(JW_NET_CONFIG_FILE, 'r') as f:
             saved = json.load(f)
@@ -2286,7 +2290,7 @@ def handle_network_settings():
         with open(JW_NET_CONFIG_FILE, 'w') as f:
             json.dump(safe_fields.network_to_save(new, saved), f)
         return jsonify({"status": "success", "message": "Network config saved"})
-    return jsonify(safe_fields.network_for_browser(saved))
+    return jsonify(saved if esp32 else safe_fields.network_for_browser(saved))
 
 @app.route('/static/<path:filename>')
 def custom_static(filename):
