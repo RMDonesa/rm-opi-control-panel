@@ -3607,6 +3607,7 @@ function toggleHotspotProfile() {
 
 let showFilteredDevicesOpen = false;
 let enrollCountdownInterval = null;
+let hotspotScanInterval = null;
 let enrollEndsAtEpoch = 0;
 let enrollStopPending = false;
 let enrollIsScanning = false;
