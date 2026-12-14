@@ -1,0 +1,17 @@
+# ntfy on the NAS: /mnt/cache_drive/appdata/ntfy/etc/server.yml. No secrets in here.
+base-url: "https://ntfy.rmdonesa.com"
+listen-http: ":80"
+behind-proxy: true
+cache-file: "/var/lib/ntfy/cache.db"
+cache-duration: "72h"
+attachment-cache-dir: "/var/lib/ntfy/attachments"
+attachment-file-size-limit: "3M"
+attachment-total-size-limit: "500M"
+attachment-expiry-duration: "24h"
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+enable-signup: false
+enable-login: true
+enable-reservations: false
+# iPhone wake-up signal only; the alert text stays on this server.
+upstream-base-url: "https://ntfy.sh"

@@ -5,6 +5,7 @@
     { id: 'tts', label: 'OPi TTS' },
     { id: 'pushover', label: 'Pushover' },
     { id: 'telegram', label: 'Telegram' },
+    { id: 'ntfy', label: 'ntfy' },
   ];
   let pollTimer = null, staleTimer = null, lastOkTs = 0, lastData = null;
   let drawerOpen = false, formDirty = false;
@@ -210,7 +211,10 @@
       const tg = data.channels.telegram
         ? '<span class="ca-hint ca-hint--ok">● Telegram ready</span>'
         : '<span class="ca-hint ca-hint--warn">● Telegram: add TELEGRAM_BOT_TOKEN &amp; CCTV_TELEGRAM_CHAT_ID in .env</span>';
-      hints.innerHTML = po + tg;
+      const nt = data.channels.ntfy
+        ? '<span class="ca-hint ca-hint--ok">● ntfy ready</span>'
+        : '<span class="ca-hint ca-hint--warn">● ntfy: run scripts/ntfy_setup.sh</span>';
+      hints.innerHTML = po + tg + nt;
     }
 
     const voiceSel = $('ca-tts-voice');
@@ -256,7 +260,7 @@
     }
 
     ['ca-filter-mode', 'ca-cooldown', 'ca-tts-voice', 'ca-tts-template', 'ca-bypass-mute',
-      'ca-add-sched-btn', 'ca-save-btn', 'ca-test-tts-btn', 'ca-test-pushover-btn', 'ca-test-telegram-btn'].forEach((id) => {
+      'ca-add-sched-btn', 'ca-save-btn', 'ca-test-tts-btn', 'ca-test-pushover-btn', 'ca-test-telegram-btn', 'ca-test-ntfy-btn'].forEach((id) => {
       if ($(id)) $(id).disabled = !isAdmin;
     });
   }
@@ -370,7 +374,7 @@
   }
 
   async function testCctvAlarmChannel(method) {
-    const label = method === 'telegram' ? 'Telegram' : method === 'pushover' ? 'Pushover' : 'Pi speaker TTS';
+    const label = method === 'telegram' ? 'Telegram' : method === 'ntfy' ? 'ntfy' : method === 'pushover' ? 'Pushover' : 'Pi speaker TTS';
     setFeedback('Sending ' + label + ' test...', false);
     try {
       const row = document.querySelector('#ca-cam-list .ca-cam-row');

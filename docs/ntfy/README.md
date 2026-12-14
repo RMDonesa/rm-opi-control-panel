@@ -1,0 +1,24 @@
+# ntfy phone alerts
+
+- Server: container `ntfy` on the NAS, port 8095. Settings `server.yml` (copy in this folder) at
+  `/mnt/cache_drive/appdata/ntfy/etc/`; Unraid template `my-ntfy.xml`. Data (logins, stored alerts): `../data/`.
+- Public: `https://ntfy.rmdonesa.com`, Cloudflare tunnel `OrangePi-Web` straight to port 8095. Do not put Cloudflare
+  Access in front of it: the phone apps cannot pass that login. ntfy itself refuses anyone without a login.
+- Logins: run `bash scripts/ntfy_setup.sh` on the Mac. Then recreate the panel container (a restart does not re-read `.env`).
+
+| Login | Can read | Can send |
+| --- | --- | --- |
+| `rey` (admin) | everything | everything |
+| `family` | `earthquake`, `fire`, `cctv` | nothing |
+| `opi-panel` | nothing | all six topics |
+
+Topics: `isp`, `solar`, `earthquake`, `fire`, `other`, `cctv`.
+
+## Phone
+1. Install the ntfy app. In its settings set the default server to `https://ntfy.rmdonesa.com` and add your login.
+2. Subscribe to each topic by name. Each topic can have its own sound or be muted in the app.
+3. Earthquake and fire come as priority 5. On the phone, allow ntfy to break through Do Not Disturb / Focus.
+
+## Change who receives what
+On the NAS: `docker exec ntfy ntfy access family isp read-only` (or `deny` to remove). `docker exec ntfy ntfy access` lists it.
+Another person: `docker exec -it ntfy ntfy user add NAME`, then give topics the same way.

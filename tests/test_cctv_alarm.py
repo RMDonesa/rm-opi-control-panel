@@ -338,5 +338,19 @@ class TestCctvAlarmManager(unittest.TestCase):
             self.assertNotIn(admin_key, member_view)
 
 
+class TestNtfyMethod(unittest.TestCase):
+    def test_alarm_and_test_button_use_ntfy(self):
+        sent = []
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = cctv_alarm.CctvAlarmManager(
+                config_path=os.path.join(tmp, "c.json"), say_fn=lambda *a, **k: None,
+                ntfy_fn=lambda title, text, cam_id=None: (sent.append((title, cam_id)), (len(sent) < 3, "down"))[1])
+            mgr._dispatch_remote("cam_54", "Person", ["ntfy"])
+            mgr.trigger_test("cam_49", "ntfy")
+            self.assertEqual(sent, [("CCTV Alert", "cam_54"), ("CCTV Alert (Test)", "cam_49")])
+            with self.assertRaises(RuntimeError):
+                mgr.trigger_test("cam_49", "ntfy")
+
+
 if __name__ == "__main__":
     unittest.main()

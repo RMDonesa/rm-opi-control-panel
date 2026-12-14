@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>ntfy</Name>
+  <Repository>binwiederhier/ntfy:v2.38.4</Repository>
+  <Registry>https://hub.docker.com/r/binwiederhier/ntfy</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://ntfy.sh</Project>
+  <Overview>Phone alerts for the RM OPi Control Panel. Login required.</Overview>
+  <Category>Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:80]</WebUI>
+  <Icon>https://raw.githubusercontent.com/binwiederhier/ntfy/main/web/public/static/images/ntfy.png</Icon>
+  <ExtraParams>--user 99:100 --restart unless-stopped --memory=256m</ExtraParams>
+  <PostArgs>serve</PostArgs>
+  <Config Name="Port" Target="80" Default="8095" Mode="tcp" Type="Port" Display="always" Required="true" Mask="false">8095</Config>
+  <Config Name="Config" Target="/etc/ntfy" Default="/mnt/cache_drive/appdata/ntfy/etc" Mode="rw" Type="Path" Display="always" Required="true" Mask="false">/mnt/cache_drive/appdata/ntfy/etc</Config>
+  <Config Name="Data" Target="/var/lib/ntfy" Default="/mnt/cache_drive/appdata/ntfy/data" Mode="rw" Type="Path" Display="always" Required="true" Mask="false">/mnt/cache_drive/appdata/ntfy/data</Config>
+</Container>
