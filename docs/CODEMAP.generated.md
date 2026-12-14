@@ -807,7 +807,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_obico_power.py (153 lines)
 
 
-## tests/test_secret_fields.py (182 lines)
+## tests/test_secret_fields.py (183 lines)
 
 **Other top-level functions**
 
@@ -1031,7 +1031,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_elegoo_mqtt.py` | 109 |  |
 | `tests/test_goodwe_local.py` | 68 |  |
 | `tests/test_obico_power.py` | 153 |  |
-| `tests/test_secret_fields.py` | 182 |  |
+| `tests/test_secret_fields.py` | 183 |  |
 | `tests/test_smoke_alarm.py` | 92 |  |
 | `tests/test_solar_alarms.py` | 143 |  |
 | `tests/test_solar_api.py` | 69 |  |
