@@ -3464,10 +3464,10 @@ function updateDashboardGlance() {
     .then(res => {
         if (res.status !== 'success') return;
 
-        // 0. The stop button is always on Home; it turns solid red while a siren is active
+        // 0. Show the stop button on Home only while a siren is active (it is always on the Alerts tab)
         const alarmStopBtn = document.getElementById('member-alarm-stop');
         if (alarmStopBtn && typeof res.emergency_running === 'boolean') {
-            alarmStopBtn.classList.toggle('is-live', res.emergency_running);
+            alarmStopBtn.hidden = !res.emergency_running;
         }
 
         // 1. Render Solar & Battery Estimation

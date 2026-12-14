@@ -82,7 +82,7 @@ class TestEveryRoute(Base):
 
     def test_device_routes_have_groups(self):
         self.assertEqual({r for r, v in ac.POLICY.items() if v == ac.DEVICE},
-                         set(ac.GROUPS) - {"/api/printers/status"})
+                         set(ac.GROUPS) - {"/api/printers/status", "/jw/network_settings"})
 
     def test_members_stop_at_admin_routes(self):
         self.sign_in("member")
@@ -122,7 +122,8 @@ class TestDevices(Base):
         for rule, groups in ac.GROUPS.items():
             self.env(**{"DEVICE_TOKEN_" + g: TOKEN for g in groups})
             method = "GET" if rule in ("/api/sync/local_users", "/api/guestvoucher",
-                                       "/api/get_guest_codes", "/api/mikrotik/redtop_active_codes", "/api/printers/status") else "POST"
+                                       "/api/get_guest_codes", "/api/mikrotik/redtop_active_codes", "/api/printers/status",
+                                       "/jw/network_settings") else "POST"
             with self.subTest(route=rule):
                 self.assertEqual(self.call(method, rule, headers={ac.DEVICE_HEADER: TOKEN}).status_code, 200)
                 self.assertEqual(self.call(method, rule, headers={ac.DEVICE_HEADER: "wrong"}).status_code, 401)

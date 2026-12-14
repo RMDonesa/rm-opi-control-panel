@@ -82,6 +82,22 @@ class TestSecrets(unittest.TestCase):
         self.post("/jw/network_settings", {"ssid": "home2", "password": NEW_WIFI})
         self.assertEqual(read(opi.JW_NET_CONFIG_FILE)["password"], NEW_WIFI)
 
+    def test_only_the_esp32_token_reads_the_wifi_password(self):
+        write(opi.JW_NET_CONFIG_FILE, {"ssid": "home", "password": OLD_WIFI, "mac": "aa"})
+        url, esp = "/jw/network_settings", app.test_client()
+        token = uuid.uuid4().hex
+        header = {"X-Device-Token": token}
+        grace = ",".join(access_control.GROUPS["/bms/update"])
+        with mock.patch.dict(os.environ, DEVICE_TOKEN_BMS=token, DEVICE_TOKEN_GRACE=grace):
+            self.assertEqual(esp.get(url, headers=header).get_json()["password"], OLD_WIFI)
+            self.assertEqual(esp.get(url).status_code, 401)  # grace never opens this one
+            self.assertEqual(esp.post(url, json={"ssid": "x"}, headers=header).status_code, 401)
+            self.assertEqual(esp.get(url, headers={**header, "X-Forwarded-For": "1.2.3.4"}).status_code, 401)
+            self.assertNotIn(OLD_WIFI, self.client.get(url).get_data(as_text=True))
+            self.sign_in("member")
+            self.assertEqual(self.client.get(url, headers=header).status_code, 403)
+        self.assertEqual(read(opi.JW_NET_CONFIG_FILE)["ssid"], "home")
+
     def test_members_switch_only_their_devices(self):
         self.sign_in("member")
         with mock.patch.object(opi.tinytuya, "OutletDevice") as dev:

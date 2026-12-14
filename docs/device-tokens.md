@@ -8,7 +8,7 @@ Devices cannot sign in with Google, so each group sends its own secret in a head
 | `SMOKE` | Home MikroTik smoke script (confirm it is the sender) | `/api/webhook/smoke_alarm` | Add the header |
 | `EARTHQUAKE` | MacroDroid phone | `/api/webhook/earthquake` | HTTP Request action: add the header |
 | `MIKROTIK` | Home MikroTik ISP script, hotspot login script and router reboot scripts | `/command` (then drop `local_key` and `device_ip` from the URL), `/api/isp_status`, `/api/vouchers/consume`, `/api/mikrotik/init_globals` | Add the header, and change GET to POST |
-| `BMS` | Battery ESP32 | `/bms/update` | None for now: its source code is lost, so `BMS` stays in `DEVICE_TOKEN_GRACE` (see below) |
+| `BMS` | Battery ESP32 | `/bms/update`, `/jw/network_settings` (GET) | Add the header to both calls in the firmware (see below) |
 | `SYNC` | Redtop OPi (offline now) | `/api/sync/local_users` | Same `DEVICE_TOKEN_SYNC` in its `.env`, plus the new `hotspot_sync.py` |
 | `NAS_WEB` | Redtop pages on the NAS: voucher generator and viewer | `/api/vouchers/*`, `/api/guestvoucher`, `/api/mikrotik/redtop_active_codes` | PHP sends the header. The generator calls from the browser today, so it needs a small PHP page in between: a token in page JavaScript is public |
 | `PRINTERS` | Obico bridge on the Pi: `/opt/obico-cc2/elegoo_moonraker_bridge.py` | `/api/printers/status` | Add the header, then restart `elegoo-obico-bridge` |
@@ -26,13 +26,12 @@ Pi count. Anything that came through the proxy, so all internet traffic, always 
 Each tokenless call is logged once an hour per caller in `logs/error.logs`: `[ACCESS] no token yet: ...`.
 Until a group leaves the list, any device on the home network can call its routes, as it can today.
 
-## Battery ESP32 stays without a token
-Keep `BMS` in `DEVICE_TOKEN_GRACE` until the ESP32 gets new firmware. The internet still cannot reach `/bms/update`,
-but any device on the home network can send false readings, and those readings control charging and discharging.
-
-- **Do not change the Wi-Fi password it uses** before it can be reflashed. It may be fixed in the firmware.
-- It is not known whether it reads `/jw/network_settings` when it starts. That route now needs an admin login, so
-  after deploying, restart the ESP32 and check that battery readings come back.
+## Battery ESP32
+It calls `/bms/update` for readings, and `/jw/network_settings` once when it starts. Both need the header
+`http.addHeader("X-Device-Token", ...)` after `http.begin(...)`. The second always needs the token, grace list or not,
+because it returns the Wi-Fi password; without it the ESP32 uses the values built into its firmware.
+Keep `BMS` in `DEVICE_TOKEN_GRACE` until the new firmware is seen sending the token. When the Wi-Fi password changes,
+change it in the firmware too: after a restart the ESP32 must join Wi-Fi before it can ask the Pi for anything.
 
 ## Steps
 1. On the Pi, add the seven `DEVICE_TOKEN_*` values and the full `DEVICE_TOKEN_GRACE` line to `.env` (see
