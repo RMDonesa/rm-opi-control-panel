@@ -1,21 +1,23 @@
 # Session Handoff
 - **Date:** 2026-12-15
-- **Current branch:** `feat/alert-routing` (same as `main` `9a24c24` plus this handoff). Merged, pushed, live on the Pi.
+- **Current branch:** `main` (`729d541`, includes alert routing and the phrases-admin-only merge). Alert routing is live on the Pi.
 - **Last AI used:** Claude Code desktop (Opus 5.5)
 - **Completed & verified:**
-  - Alerts tab "Where alerts go" table (`#aroute-card`): 14 alerts in 4 groups (Solar and battery, Internet, Emergency, System), each with TTS / Pushover / Telegram / ntfy boxes and ntfy Family / Admin only. Saves on change; per-alert Test button.
-  - Rules agreed with the user: only ntfy has an audience. Pushover always goes to the admin; Telegram and TTS go to everyone. "Admin only" posts to ntfy topic `admin`.
-  - Earthquake/fire: the siren always sounds (TTS box locked). The boxes only choose phones.
-  - Alerts never saved start from the old voice switches (`config/alert_settings.json`) and ntfy switches, so behavior is unchanged until a box is changed. The old switch lists were removed from the UI.
-  - 256 Python tests + 21 JS tests pass (new cases in `tests/test_ntfy_hooks.py`). UI checked in a stubbed mock at 375px and 1280px: toggles, admin switch, locked TTS, no console errors.
-  - Deploy: `docker compose up -d flask-dashboard` (dashboard only). Container up, no errors, page/JS 200, `/api/alert_routes` 401 without login.
-  - NAS: `opi-panel` now has write-only access to ntfy topic `admin` (also added to `scripts/ntfy_setup.sh`).
-- **Files modified:** `alert_routes.py` (new), `ntfy_alerts.py` (`topic=` param, `ADMIN_TOPIC`), `app.py` (object `route`; `solar_notice`, `temperature_push`, `_solar_alarm_channels`, ISP, earthquake, smoke, `_obico_alert` use it), `access_control.py`, `docker/docker-compose.yml`, `static/js/alert_routes.js`, `static/css/alert_routes.css`, `static/js/scripts.js`, `templates/index.html`, `scripts/ntfy_setup.sh`, `docs/ntfy/README.md`, `docs/CODEMAP*.md`, `tests/test_ntfy_hooks.py`.
+  - Alerts tab "Where alerts go" table (`#aroute-card`), deployed earlier this session: 14 alerts in 4 groups, each with TTS / Pushover / Telegram / ntfy boxes plus an ntfy Family / Admin only choice (Admin only posts to topic `admin`). 256 Python + 21 JS tests pass.
+  - CCTV "ntfy test is silent": the panel and server were fine (messages and photos were in ntfy's cache). The phone had a wrong login (an email address saved as the username), and too many failed logins had locked it out (error 42909).
+  - NAS ntfy fixes (no repo change):
+    - Deleted the stray `NAME` user.
+    - Restarted ntfy once to clear the lockout.
+    - Debug logging was turned on, then off (config matches the old backup).
+    - Login `rey` had been deleted from the web UI (DELETE /v1/account). The user recreated it as admin with their own password, and it now logs in and receives messages.
+  - Logins now: `rey` (admin), `family`, `papa`, `med-app`, `opi-panel` (write-only to the six topics + `admin`).
+- **Files modified:** `HANDOFF.md` only (since the last handoff).
 - **Not verified / risks:**
-  - The table has not been opened logged in on the live site, and no test alert has reached a real phone.
-  - Pushover/Telegram for alerts that never used them before (e.g. peak sun) are untested live.
-  - `config/alert_routes.json` only exists after the first save; the first save writes every alert, freezing the start values.
-  - The ntfy card's per-topic switches are no longer used by house alerts (CCTV keeps its own methods).
-- **Current bug / blocker:** none.
-- **Exact next step:** user subscribes to topic `admin` in the ntfy app, sets one alert to Admin only on the Alerts tab and presses Test; confirm it reaches only the admin phone.
-- **Suggested model for next step:** none needed for the phone test; Sonnet 5.5 for any UI tweaks. Med-reminder phase 3 (see `docs/med-reminder/SPEC.md` §6.1) still waits on papa's phone test: Opus 5.5.
+  - Messages arrive on the phone but do not pop up. I gave the user the device settings to check; whether that fixed it is unconfirmed.
+  - No Admin only test has reached a real phone yet, and the `admin` topic subscription is unconfirmed.
+  - The ntfy web UI lets a user delete their own account; that is how `rey` was lost.
+- **Current bug / blocker:** urgent ntfy alerts show up as quiet messages with no banner. Most likely the phone's notification settings, not the server.
+- **Exact next step:**
+  - Ask the user which device it is (iPhone, Android or browser) and whether the settings fixed the pop-up.
+  - Then press Test on the Earthquake row (Admin only) on the Alerts tab and confirm it pops up.
+- **Suggested model for next step:** Sonnet 5.5. Use Opus 5.5 only if the server-side iOS path (upstream ntfy.sh poll) needs debugging.
