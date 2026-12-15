@@ -12,7 +12,7 @@
   - Not tried yet: a family member's phone, or signing in away from home.
   - Cloudflare Access for movies deleted; a zone cache rule now stops Cloudflare caching movies files (would skip the gate).
   - `10.0.100.5:8085` (NAS nginx) still serves movies on the LAN without login.
-  - Homebrew nginx was installed on the Mac for testing (`brew uninstall nginx` to remove).
+  - Two docs commits (`f0194ee` and the handoffs) are on local `main`, not pushed.
 - **Current bug / blocker:** none.
 - **Exact next step:** test movies on a phone on mobile data (not home Wi-Fi): tile → Google sign-in → player.
 - **Suggested model for next step:** Sonnet 5.5.
