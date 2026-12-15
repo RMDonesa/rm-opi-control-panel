@@ -40,6 +40,8 @@ def replan(path):
 
 
 def start(path, notifier):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+
     def loop():
         log.info("reminder worker started")
         while True:
