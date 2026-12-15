@@ -53,6 +53,6 @@
 - Still open on the LAN without login: MediaMTX `10.0.100.5:8888` and go2rtc `:1984` directly (not through NPM).
 
 ## Movies behind dashboard sign-in (2026-12-15)
-- NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask.
+- NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask and after copying [`docs/npm/movies-http-top.conf`](npm/movies-http-top.conf) to NPM's `data/nginx/custom/http_top.conf` (cache zone; a "yes" is cached 60 s, so logout locks movies within a minute).
 - Not signed in → `opi.rmdonesa.com/movies/go`: whitelisted login gets a 2-minute ticket → `movies.rmdonesa.com/_gate/enter` sets a 30-day `movies_pass` cookie; otherwise the "Not allowed" page. Logout or whitelist removal revokes it (code: `movies_gate.py`).
 - Still open on the LAN without login: the NAS nginx directly on `10.0.100.5:8085`.
