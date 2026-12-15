@@ -51,6 +51,7 @@ Search terms are starting points for `grep -n`. ⚠ = controls real hardware: as
 | Who may call what | none | `access_control.py`: every new route must be added to `POLICY` (default: admin only); `safe_fields.py` strips secrets. Lists: `docs/route-access.md`, `docs/device-tokens.md`. Tests: `tests/test_access_control.py`, `tests/test_secret_fields.py` | `returnToLogin` and the `fetch` wrapper at the top | `DEVICE_TOKEN_*` in `.env` |
 | Jellyfin and Immich | setup window `#app-setup` near the end of index.html, `app_setup.css` | §14: `/api/jellyfin/quick_connect`, `/launch/*` | `submitTvQuickConnect`, `launchApp`; `openAppSetup` in `app_setup.js` | — |
 | Movies sign-in gate | home Media tile → `/movies/go`; `templates/movies_denied.html` | `movies_gate.py`: `/movies/go`, `/api/movies_gate/enter`, `/api/movies_auth` (NPM host 10 `auth_request`, config `docs/npm/movies-host10-advanced.conf`) | — | `movies_pass` cookie (signed sid+email) |
+| Search engines kept out | all pages | `/robots.txt` (Disallow all) in app.py; `X-Robots-Tag: noindex, nofollow, noarchive` in `access_control.add_security_headers` | — | — |
 
 ## Rules when changing code
 - A new Flask route goes in the matching app.py section. A new UI tab is a `<div id="<name>-tab" class="tab hidden ...">`, plus a menu entry and a `showTab` hook.
