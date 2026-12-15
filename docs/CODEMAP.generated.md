@@ -786,6 +786,114 @@ Feature-level map: `docs/CODEMAP.md`.
 ## docker/patch_pwa.py (84 lines)
 
 
+## med_reminder/__init__.py (1 lines)
+
+
+## med_reminder/app.py (226 lines)
+
+**Other top-level functions**
+
+- 20 `create_app()`
+
+
+## med_reminder/db.py (104 lines)
+
+**Other top-level functions**
+
+- 65 `connect()`
+- 82 `init()`
+- 94 `now_iso()`
+- 99 `log_event()`
+
+
+## med_reminder/engine.py (210 lines)
+
+**Other top-level functions**
+
+- 24 `iso()`
+- 28 `plan_day()`
+- 66 `tick()`
+- 82 `_advance()`
+- 100 `_send()`
+- 127 `group_meds()`
+- 134 `_clear()`
+- 140 `act()`
+- 169 `act_dose()`
+- 180 `mark_dose()`
+- 193 `close_if_done()`
+- 208 `local_now()`
+
+
+## med_reminder/meds.py (149 lines)
+
+**Other top-level functions**
+
+- 21 `_num()`
+- 37 `_iso()`
+- 50 `parse_form()`
+- 91 `save()`
+- 114 `set_active()`
+- 119 `load_all()`
+- 129 `display_name()`
+- 136 `form_values()`
+
+
+## med_reminder/notify.py (104 lines)
+
+**Other top-level functions**
+
+- 49 `new_token()`
+- 56 `use_token()`
+- 65 `dose_line()`
+- 72 `build_message()`
+
+
+## med_reminder/now.py (121 lines)
+
+**Other top-level functions**
+
+- 17 `_conn()`
+- 21 `_notifier()`
+- 25 `_now()`
+- 30 `_patient_or_403()`
+- 42 `api_act()`
+- 54 `page()`
+- 75 `group_action()`
+- 83 `dose_action()`
+- 90 `_prn_status()`
+- 106 `prn_log()`
+
+
+## med_reminder/schedule.py (148 lines)
+
+**Other top-level functions**
+
+- 43 `parse_hhmm()`
+- 51 `at()`
+- 56 `preset_schedules()`
+- 81 `_active_on()`
+- 89 `expand_day()`
+- 107 `_times()`
+- 122 `group_slots()`
+- 137 `doses_per_day()`
+- 144 `default_cutoff_min()`
+
+
+## med_reminder/worker.py (56 lines)
+
+**Other top-level functions**
+
+- 18 `now_link()`
+- 24 `_now()`
+- 29 `run_once()`
+- 34 `replan()`
+- 42 `start()`
+
+**Background threads started**
+
+- 53 thread `loop`
+
+
 ## py/make_backup.py (185 lines)
 
 **Other top-level functions**
@@ -820,6 +928,23 @@ Feature-level map: `docs/CODEMAP.md`.
 
 
 ## tests/test_goodwe_local.py (68 lines)
+
+
+## tests/test_med_admin.py (100 lines)
+
+
+## tests/test_med_engine.py (215 lines)
+
+**Other top-level functions**
+
+- 39 `at()`
+
+
+## tests/test_med_schedule.py (100 lines)
+
+**Other top-level functions**
+
+- 14 `med()`
 
 
 ## tests/test_no_private_ips.py (19 lines)
@@ -1018,6 +1143,23 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tuya_power.py` | 36 |  |
 | `docker/get-docker.sh` | 817 |  |
 | `docker/patch_pwa.py` | 84 |  |
+| `med_reminder/__init__.py` | 1 |  |
+| `med_reminder/app.py` | 226 |  |
+| `med_reminder/db.py` | 104 |  |
+| `med_reminder/engine.py` | 210 |  |
+| `med_reminder/meds.py` | 149 |  |
+| `med_reminder/notify.py` | 104 |  |
+| `med_reminder/now.py` | 121 |  |
+| `med_reminder/schedule.py` | 148 |  |
+| `med_reminder/worker.py` | 56 |  |
+| `med_reminder/static/med.css` | 107 |  |
+| `med_reminder/templates/admin.html` | 63 |  |
+| `med_reminder/templates/base.html` | 27 | {% block title %}Medicines{% endblock %} |
+| `med_reminder/templates/login.html` | 11 |  |
+| `med_reminder/templates/med_form.html` | 99 |  |
+| `med_reminder/templates/med_review.html` | 34 |  |
+| `med_reminder/templates/now.html` | 75 |  |
+| `med_reminder/templates/settings.html` | 31 |  |
 | `py/make_backup.py` | 185 |  |
 | `static/input.css` | 2 |  |
 | `static/sw.js` | 43 |  |
@@ -1064,6 +1206,9 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_cctv_alarm.py` | 357 |  |
 | `tests/test_elegoo_mqtt.py` | 109 |  |
 | `tests/test_goodwe_local.py` | 68 |  |
+| `tests/test_med_admin.py` | 100 |  |
+| `tests/test_med_engine.py` | 215 |  |
+| `tests/test_med_schedule.py` | 100 |  |
 | `tests/test_no_private_ips.py` | 19 |  |
 | `tests/test_ntfy_alerts.py` | 139 |  |
 | `tests/test_ntfy_hooks.py` | 127 |  |
@@ -1081,6 +1226,15 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_spotify_idle.py` | 102 |  |
 | `tests/test_spotify_wake.py` | 183 |  |
 | `tests/test_tts_engine.py` | 167 |  |
+
+
+## med_reminder/templates/admin.html (63 lines)
+
+
+## med_reminder/templates/med_form.html (99 lines)
+
+
+## med_reminder/templates/now.html (75 lines)
 
 
 ## templates/index.html (2405 lines)
