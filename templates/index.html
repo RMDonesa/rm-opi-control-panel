@@ -1,4 +1,14 @@
 <!DOCTYPE html>
+{# Voice dropdown options, from tts_engine.TTS_VOICES (the only voice list). #}
+{% macro voice_options() -%}
+{% for gid, glabel in tts_voice_groups or [] %}
+    <optgroup label="{{ glabel }}">
+    {%- for v in tts_voices if v.group == gid %}
+        <option value="{{ v.id }}">{{ v.short }}</option>
+    {%- endfor %}
+    </optgroup>
+{% endfor %}
+{%- endmacro %}
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -799,16 +809,7 @@
                 <span id="alert-cache-status" class="text-xs font-mono text-gray-400">Cache: --</span>
             </div>
             <select id="alert-voice" onchange="syncVoiceDropdowns(this.value)" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
-                <optgroup label="Multilingual (English + Taglish)">
-                    <option value="en-US-AvaMultilingualNeural">Ava — Warm Female (Default)</option>
-                    <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
-                    <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
-                    <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
-                </optgroup>
-                <optgroup label="Filipino (Tagalog)">
-                    <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
-                    <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
-                </optgroup>
+{{ voice_options() }}
             </select>
             <div>
                 <div class="flex items-center justify-between mb-1">
@@ -995,17 +996,8 @@
                 <div>
                     <label for="tts-voice" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Voice (English / Taglish / Tagalog)</label>
                     <select id="tts-voice" onchange="onSpeakVoicePick()" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
-                        <optgroup label="Multilingual (English + Taglish)">
-                            <option value="en-US-AvaMultilingualNeural">Ava — Warm Female</option>
-                            <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
-                            <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
-                            <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
-                        </optgroup>
-                        <optgroup label="Filipino (Tagalog)">
-                            <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
-                            <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
-                        </optgroup>
-                    </select>
+{{ voice_options() }}
+            </select>
                 </div>
                 <div>
                     <div class="flex items-center justify-between mb-1">
@@ -1090,17 +1082,8 @@
             <div>
                 <label for="tts-phrase-voice" class="block text-xs font-bold text-gray-400 uppercase mb-1">Voice</label>
                 <select id="tts-phrase-voice" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none">
-                    <optgroup label="Multilingual (English + Taglish)">
-                        <option value="en-US-AvaMultilingualNeural">Ava — Warm Female</option>
-                        <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
-                        <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
-                        <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
-                    </optgroup>
-                    <optgroup label="Filipino (Tagalog)">
-                        <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
-                        <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
-                    </optgroup>
-                </select>
+{{ voice_options() }}
+            </select>
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
