@@ -81,6 +81,8 @@ services:
       - TZ=Asia/Manila
       - MED_PORT=5055
       - MED_DB_PATH=/app/data/med.db
+      - MED_WORKER=1
+      - MED_PUBLIC_URL=https://med.rmdonesa.com
     volumes:
       - /home/orangepi/flask/med_reminder:/app/med_reminder:ro
       - /home/orangepi/flask/data/med:/app/data

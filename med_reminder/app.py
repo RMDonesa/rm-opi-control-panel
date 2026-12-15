@@ -1,23 +1,23 @@
-"""Medication reminder web app (phase 1: prescriptions, meal times, schedule preview).
+"""Medication reminder web app: admin pages here, patient pages in now.py.
 
 Run: gunicorn -w 1 -b 0.0.0.0:$MED_PORT "med_reminder.app:create_app()"
-Secrets come from the environment (.env): MED_ADMIN_PASSWORD, MED_SECRET_KEY.
+Secrets come from the environment (.env): MED_ADMIN_PASSWORD, MED_SECRET_KEY, MED_NTFY_TOKEN.
 """
 import hmac
 import os
 import secrets
 from datetime import datetime, timedelta
-from functools import wraps
 from zoneinfo import ZoneInfo
 
 from flask import (Flask, abort, flash, redirect, render_template, request, session,
                    url_for)
 
-from . import db, meds
+from . import db, meds, notify, worker
+from .now import bp as now_bp
 from .schedule import MEAL_RULES, PRESETS, default_cutoff_min, expand_day, group_slots
 
 
-def create_app(db_path=None, password=None):
+def create_app(db_path=None, password=None, notifier=None):
     app = Flask(__name__)
     app.secret_key = os.environ.get("MED_SECRET_KEY") or secrets.token_hex(32)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
@@ -27,6 +27,12 @@ def create_app(db_path=None, password=None):
     if admin_pw == "changeme":
         admin_pw = ""  # the .env.example placeholder never works as a password
     db.init(path)
+    notifier = notifier or notify.Ntfy()
+    app.config["MED_DB"] = path
+    app.extensions["med_notifier"] = notifier
+    app.register_blueprint(now_bp)
+    if os.environ.get("MED_WORKER") == "1":
+        worker.start(path, notifier)
 
     def conn():
         return db.connect(path)
@@ -39,11 +45,13 @@ def create_app(db_path=None, password=None):
 
     @app.before_request
     def guard():
-        if request.method == "POST":
+        if request.method == "POST" and request.endpoint != "now.api_act":
             sent = request.form.get("csrf", "")
             if not hmac.compare_digest(sent, session.get("csrf", "-")):
                 abort(400, "Form expired. Go back, reload and try again.")
-        if request.endpoint not in ("login", "healthz", "static") and not session.get("admin"):
+        public = ("login", "healthz", "static")
+        if request.endpoint not in public and not (request.endpoint or "").startswith("now.") \
+                and not session.get("admin"):
             return redirect(url_for("login"))
 
     @app.context_processor
@@ -156,6 +164,7 @@ def create_app(db_path=None, password=None):
             return _form_page(_values_from_form(), errors, med_id), 422
         with conn() as c:
             meds.save(c, p["id"], med, schedules, med_id)
+        worker.replan(path)
         flash(f"Saved {meds.display_name(med)}.")
         return redirect(url_for("admin"))
 
@@ -163,6 +172,7 @@ def create_app(db_path=None, password=None):
     def med_toggle(med_id, action):
         with conn() as c:
             meds.set_active(c, med_id, action == "resume")
+        worker.replan(path)
         return redirect(url_for("admin"))
 
     @app.route("/admin/settings", methods=["GET", "POST"])
@@ -181,10 +191,35 @@ def create_app(db_path=None, password=None):
                     flash("Times must look like 07:30.")
                     return redirect(url_for("settings"))
                 name = request.form.get("name", "").strip() or p["name"]
-                c.execute("UPDATE patient SET name=? WHERE id=?", (name, p["id"]))
+                topic = request.form.get("ntfy_topic", "").strip() or None
+                c.execute("UPDATE patient SET name=?, ntfy_topic=?, caregiver_topic=? WHERE id=?",
+                          (name, topic, request.form.get("caregiver_topic", "").strip() or None,
+                           p["id"]))
                 db.log_event(c, "settings_saved")
                 flash("Saved. Every medicine tied to a meal follows the new times.")
-                return redirect(url_for("admin"))
-        return render_template("settings.html", patient=p, anchors=anchors)
+                replan = True
+            else:
+                replan = False
+                link = worker.now_link(c) or url_for("now.page", k=p["now_key"], _external=True)
+        if replan:
+            worker.replan(path)
+            return redirect(url_for("admin"))
+        return render_template("settings.html", patient=p, anchors=anchors, now_link=link)
+
+    @app.route("/admin/test-ntfy", methods=["POST"])
+    def test_ntfy():
+        with conn() as c:
+            p = patient(c)
+            link = worker.now_link(c)
+        if not p["ntfy_topic"]:
+            flash("Set the patient's ntfy topic first.")
+        else:
+            msg = {"topic": p["ntfy_topic"], "title": "💊 Test from Medicines",
+                   "message": "If every phone shows this, reminders will reach him.", "tags": ["pill"]}
+            if link:
+                msg["click"] = link
+            ok = notifier.publish(msg)
+            flash("Test sent." if ok else "Sending failed: check MED_NTFY_URL and MED_NTFY_TOKEN.")
+        return redirect(url_for("settings"))
 
     return app

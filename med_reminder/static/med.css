@@ -88,3 +88,19 @@ button.link { border: 0; padding: 0; min-height: auto; color: var(--accent); fon
   .review { grid-template-columns: 170px 1fr; column-gap: var(--gap); }
   .review dt { margin-top: 8px; } .review dd { margin-top: 8px; }
 }
+
+/* Now page: big, simple, readable at arm's length. */
+.now-time { margin: 0 0 8px; }
+.card.due { border: 2px solid var(--accent); }
+.dose-card { border-top: 1px solid var(--line); padding: 12px 0; }
+.dose-card h2 { margin: 0; }
+.big { font-size: 1.3rem; font-weight: 700; margin: 6px 0 10px; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btns form { margin: 0; }
+.big-btn { min-height: 56px; padding: 10px 22px; font-size: 1.1rem; }
+.dose-list { list-style: none; padding: 0; margin: 8px 0; }
+.dose-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.dose-list li.taken b { color: var(--accent); }
+.dose-list li.skipped b, .dose-list li.missed b { color: var(--danger); }
+.linkbox { word-break: break-all; font-size: .9rem; }

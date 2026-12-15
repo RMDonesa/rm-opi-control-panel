@@ -12,7 +12,8 @@
     <a class="brand" href="{{ url_for('admin') }}">💊 Medicines</a>
     {% if session.admin %}
     <nav>
-      <a href="{{ url_for('settings') }}">Meal times</a>
+      <a href="{{ url_for('now.page') }}">Now</a>
+      <a href="{{ url_for('settings') }}">Settings</a>
       <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Log out</button></form>
     </nav>
     {% endif %}

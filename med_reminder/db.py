@@ -4,6 +4,7 @@ One connection per call; rows come back as sqlite3.Row. Rows are never deleted:
 old medications get active=0 so the dose history stays complete.
 """
 import os
+import secrets
 import sqlite3
 from contextlib import contextmanager
 
@@ -19,7 +20,7 @@ DEFAULT_ANCHORS = [
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS patient (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, ntfy_topic TEXT, caregiver_topic TEXT,
-  tz TEXT NOT NULL DEFAULT 'Asia/Manila', quiet_start TEXT, quiet_end TEXT);
+  tz TEXT NOT NULL DEFAULT 'Asia/Manila', quiet_start TEXT, quiet_end TEXT, now_key TEXT);
 CREATE TABLE IF NOT EXISTS anchor (
   id INTEGER PRIMARY KEY, patient_id INTEGER NOT NULL REFERENCES patient(id),
   key TEXT NOT NULL, label TEXT NOT NULL, time TEXT NOT NULL,
@@ -43,7 +44,8 @@ CREATE TABLE IF NOT EXISTS schedule (
   days_mask INTEGER NOT NULL DEFAULT 127);
 CREATE TABLE IF NOT EXISTS dose_group (
   id INTEGER PRIMARY KEY, patient_id INTEGER NOT NULL REFERENCES patient(id),
-  slot_key TEXT NOT NULL, due_at TEXT NOT NULL, phase TEXT NOT NULL, seq_id TEXT,
+  slot_key TEXT NOT NULL, meal_rule TEXT NOT NULL DEFAULT 'none', label TEXT,
+  due_at TEXT NOT NULL, remind_at TEXT NOT NULL, phase TEXT NOT NULL, seq_id TEXT,
   nag_count INTEGER NOT NULL DEFAULT 0, next_action_at TEXT, ate_at TEXT, closed_at TEXT);
 CREATE TABLE IF NOT EXISTS dose (
   id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES dose_group(id),
@@ -81,10 +83,16 @@ def init(path=None):
     with connect(path) as conn:
         conn.executescript(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM patient").fetchone()[0] == 0:
-            pid = conn.execute("INSERT INTO patient (name) VALUES ('Patient')").lastrowid
+            pid = conn.execute("INSERT INTO patient (name, now_key) VALUES ('Patient', ?)",
+                               (secrets.token_urlsafe(18),)).lastrowid
             conn.executemany(
                 "INSERT INTO anchor (patient_id, key, label, time) VALUES (?,?,?,?)",
                 [(pid, k, label, t) for k, label, t in DEFAULT_ANCHORS])
+
+
+def now_iso(dt):
+    """Times are stored as local (patient time zone) ISO strings to the second."""
+    return dt.replace(microsecond=0, tzinfo=None).isoformat()
 
 
 def log_event(conn, kind, detail="", medication_id=None, dose_id=None, group_id=None):

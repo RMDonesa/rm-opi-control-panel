@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Now · Medicines{% endblock %}
+{% macro post(url, label, cls='') %}<form method="post" action="{{ url }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="{{ cls }}">{{ label }}</button></form>{% endmacro %}
+{% block body %}
+<meta http-equiv="refresh" content="60">
+<p class="muted now-time">{{ now.strftime('%a %d %b, %H:%M') }} · updates every minute</p>
+
+<section class="card {{ 'due' if due else '' }}">
+  <h1>{{ 'Do this now' if due else 'Nothing due right now ✓' }}</h1>
+  {% for x in due %}{% set g = x.g %}
+  <article class="dose-card">
+    <h2>{{ g.label }}</h2>
+    {% if g.phase == 'waiting_meal' %}
+      <p class="big">🍽️ Have you eaten?</p>
+      <div class="btns">{{ post(url_for('now.group_action', gid=g.id, action='ate'), 'I ate ✓', 'primary big-btn') }}
+        {{ post(url_for('now.group_action', gid=g.id, action='snooze'), 'Snooze 15m', 'big-btn') }}</div>
+    {% elif g.phase == 'waiting_offset' %}
+      <p class="big">⏳ Take these at {{ g.next_action_at[11:16] }}</p>
+    {% else %}
+      <p class="big">💊 Take now{% if g.meal_rule == 'before' %}, before eating{% endif %}</p>
+    {% endif %}
+    <ul class="dose-list">
+      {% for m in x.meds %}
+      <li class="{{ m.dose_state }}">
+        <span>{{ line(m) }}</span>
+        {% if m.dose_state in ('scheduled', 'due') and g.phase == 'waiting_take' %}
+        <div class="btns">{{ post(url_for('now.dose_action', dose_id=m.dose_id, state='taken'), 'Taken', 'primary') }}
+          {{ post(url_for('now.dose_action', dose_id=m.dose_id, state='skipped'), 'Skip') }}</div>
+        {% elif m.dose_state not in ('scheduled', 'due') %}<b>{{ m.dose_state }}</b>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if g.phase == 'waiting_take' and x.meds|length > 1 %}
+      <div class="btns">{{ post(url_for('now.group_action', gid=g.id, action='took'), 'Took all ✓', 'primary big-btn') }}</div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+{% if nxt %}
+<section class="card">
+  <h2>Later today</h2>
+  <ol class="timeline">
+    {% for x in nxt %}<li><time>{{ x.g.remind_at[11:16] }}</time><div><strong>{{ x.g.label }}</strong>
+      <ul>{% for m in x.meds %}<li>{{ line(m) }}</li>{% endfor %}</ul></div></li>{% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+{% if prn %}
+<section class="card">
+  <h2>As needed</h2>
+  <ul class="dose-list">
+    {% for m in prn %}{% set st = prn_info[m.id] %}
+    <li><span>{{ line(m) }}<br><small class="muted">
+      {% if st.last %}last at {{ st.last }} · {{ st.count }} in 24 h{% else %}none in 24 h{% endif %}</small></span>
+      {% if st.next_ok %}<b>wait until {{ st.next_ok.strftime('%H:%M') }}</b>
+      {% else %}{{ post(url_for('now.prn_log', med_id=m.id), 'Took one') }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if done %}
+<section class="card">
+  <h2>Done today</h2>
+  <ul class="dose-list">
+    {% for x in done %}{% for m in x.meds %}
+    <li class="{{ m.dose_state }}"><span>{{ x.g.label }}: {{ line(m) }}</span><b>{{ m.dose_state }}</b></li>
+    {% endfor %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
