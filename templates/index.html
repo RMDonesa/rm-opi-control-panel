@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="/static/css/printers.css?v=2" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
+  <link rel="stylesheet" href="/static/css/alert_routes.css?v=1" />
   <link rel="stylesheet" href="/static/css/tts_speak.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
@@ -53,6 +54,7 @@
   <script src="/static/js/solar_health.js?v=1" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
+  <script src="/static/js/alert_routes.js?v=1" defer></script>
   <script src="/static/js/tts_speak.js?v=1" defer></script>
   <script src="/static/js/spotify_player.js?v=5" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
@@ -766,43 +768,18 @@
 <!-- 8. ALERTS TAB -->
 
 <div id="alerts-tab" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
-    <h2 class="text-2xl font-bold text-teal-300 mb-6 text-center">Voice Notification Settings</h2>
-    
-    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
-        <!-- Alert Toggles -->
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Solar Insufficient (>100W Discharge)</span>
-            <input type="checkbox" id="alert-discharge" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Low Battery (25% and dropping)</span>
-            <input type="checkbox" id="alert-soc" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Battery Fully Charged (100%)</span>
-            <input type="checkbox" id="alert-full" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">ISP Failover / Restored</span>
-            <input type="checkbox" id="alert-isp" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Inverter Overload (>7kW)</span>
-            <input type="checkbox" id="alert-overload" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Inverter Alarms (Telegram, Pushover, voice)</span>
-            <input type="checkbox" id="alert-inverter" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Peak Sun Milestone (>5kW)</span>
-            <input type="checkbox" id="alert-peaksun" class="w-6 h-6 accent-teal-500">
-        </label>
-        <label class="flex items-center justify-between cursor-pointer p-3 hover:bg-gray-800 rounded">
-            <span class="text-white font-bold">Sunset / End of Generation</span>
-            <input type="checkbox" id="alert-sunset" class="w-6 h-6 accent-teal-500">
-        </label>
+    <h2 class="text-2xl font-bold text-teal-300 mb-6 text-center">Alerts</h2>
 
+    <!-- Where each alert goes (alert_routes.js) -->
+    <section id="aroute-card" class="aroute" aria-labelledby="aroute-title">
+        <div class="aroute__head"><h3 id="aroute-title">Where alerts go</h3></div>
+        <p class="aroute__note">Tick where each alert is sent. TTS speaks in the house, Pushover goes to the admin, Telegram to the family chat. ntfy can go to the family or to the admin only. Changes save right away. Camera alerts are set in the CCTV tab.</p>
+        <div id="aroute-list"></div>
+        <p id="aroute-feedback" class="aroute__feedback" role="status"></p>
+    </section>
+
+    <h3 class="text-lg font-bold text-teal-300 mb-3">Voice settings</h3>
+    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
         <div class="pt-4 border-t border-gray-700 space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <label for="alert-voice" class="text-white font-bold">Alert Voice (English / Taglish / Tagalog)</label>
@@ -883,12 +860,7 @@
     <!-- Phone notifications (ntfy_alerts.js) -->
     <section id="ntfy-card" class="ntfy" aria-labelledby="ntfy-title">
         <div class="ntfy__head"><h3 id="ntfy-title">Phone notifications (ntfy)</h3><span id="ntfy-state" class="ntfy__state" role="status">Checking...</span></div>
-        <p class="ntfy__note">Separate from the voice switches above. Changes save right away. Camera alerts are set in the CCTV tab.</p>
-        <div class="ntfy__row"><label><input type="checkbox" data-ntfy="isp" disabled><span>ISP<small>Failover, restored, all lines down</small></span></label><button type="button" data-ntfy-test="isp" aria-label="Test ISP" disabled>Test</button></div>
-        <div class="ntfy__row"><label><input type="checkbox" data-ntfy="solar" disabled><span>Solar and battery<small>Low or full battery, overload, heat, inverter alarms</small></span></label><button type="button" data-ntfy-test="solar" aria-label="Test Solar and battery" disabled>Test</button></div>
-        <div class="ntfy__row"><label><input type="checkbox" data-ntfy="earthquake" disabled><span>Earthquake<small>Urgent</small></span></label><button type="button" data-ntfy-test="earthquake" aria-label="Test Earthquake" disabled>Test</button></div>
-        <div class="ntfy__row"><label><input type="checkbox" data-ntfy="fire" disabled><span>Fire and smoke<small>Urgent. Siren tests are not sent</small></span></label><button type="button" data-ntfy-test="fire" aria-label="Test Fire and smoke" disabled>Test</button></div>
-        <div class="ntfy__row"><label><input type="checkbox" data-ntfy="other" disabled><span>Other<small>3D printers, Orange Pi temperature</small></span></label><button type="button" data-ntfy-test="other" aria-label="Test Other" disabled>Test</button></div>
+        <p class="ntfy__note">Which alerts use ntfy is set in "Where alerts go" above. Family phones subscribe to <code>isp</code>, <code>solar</code>, <code>earthquake</code>, <code>fire</code>, <code>other</code> and <code>cctv</code>. The admin phone also subscribes to <code>admin</code> for admin-only alerts.</p>
         <p id="ntfy-feedback" class="ntfy__feedback" role="status"></p>
     </section>
 

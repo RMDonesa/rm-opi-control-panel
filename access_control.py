@@ -91,6 +91,7 @@ POLICY.update(dict.fromkeys((
     "/api/stamp_lan_ip", "/api/hotspot/status", "/api/hotspot/enroll/start",
     "/api/hotspot/enroll/stop", "/api/hotspot/enroll/candidates", "/api/hotspot/enroll/confirm",
     "/api/dito/settings", "/api/earthquake/settings", "/api/alerts/test", "/api/ntfy", "/api/ntfy/test",
+    "/api/alert_routes", "/api/alert_routes/test",
     "/api/tts/phrases/<phrase_id>", "/api/cctv_alarm/arm", "/api/cctv_alarm/config",
     "/api/cctv_alarm/test", "/api/camera/delete", "/api/printers/obico-mode",
     "/api/printers/power-on", "/api/printers/power-off", "/api/printers/toggle-monitoring",

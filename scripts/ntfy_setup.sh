@@ -37,7 +37,8 @@ unset admin_pw family_pw REPLY_PW
 ntfy_cmd access --reset "$FAMILY" >/dev/null 2>&1
 for topic in isp solar earthquake fire other cctv; do ntfy_cmd access "$FAMILY" "$topic" read-only >/dev/null 2>&1; done
 ntfy_cmd access --reset "$PANEL" >/dev/null 2>&1
-for topic in isp solar earthquake fire other cctv; do ntfy_cmd access "$PANEL" "$topic" write-only >/dev/null 2>&1; done
+# admin: admin-only alerts (alert_routes.py); only the admin login reads it
+for topic in isp solar earthquake fire other cctv admin; do ntfy_cmd access "$PANEL" "$topic" write-only >/dev/null 2>&1; done
 
 # Changing the panel's password does not remove old tokens, so remove them first.
 for old in $(ntfy_cmd token list "$PANEL" 2>&1 | grep -oE 'tk_[a-z0-9]+' || true); do

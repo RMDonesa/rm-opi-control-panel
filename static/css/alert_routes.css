@@ -1,0 +1,34 @@
+/* "Where alerts go" table on the Alerts tab (alert_routes.js). Mobile first; boxes wrap under the name. */
+.aroute { margin-bottom: 24px; padding: 18px; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--panel-2); color: var(--ink); }
+.aroute__head h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.aroute__note { margin: 6px 0 4px; font-size: .8125rem; color: var(--ink-2); }
+.aroute__group h4 { margin: 18px 0 4px; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.aroute__group ul { margin: 0; padding: 0; list-style: none; }
+.aroute__row { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); }
+.aroute__name { grid-column: 1; font-weight: 600; min-width: 0; }
+.aroute__name small { display: block; font-weight: 400; font-size: .8125rem; color: var(--ink-2); }
+.aroute__test { grid-column: 2; grid-row: 1; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--ground); color: var(--ink); font-weight: 600; }
+.aroute__test:disabled { opacity: .5; }
+.aroute__opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.aroute__chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.aroute__aud { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (min-width: 560px) { .aroute__chips { display: flex; flex-wrap: wrap; width: auto; } }
+
+/* Channel boxes as chips: the whole chip is the tap target (44px tall). */
+.aroute__chip, .aroute__seg { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--ground); font-size: .875rem; font-weight: 600; cursor: pointer; user-select: none; }
+.aroute__chip input { width: 18px; height: 18px; margin: 0; accent-color: var(--line-network); }
+.aroute__chip:has(input:checked) { border-color: var(--line-network); }
+.aroute__chip:has(input:disabled), .aroute__seg:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+.aroute__chip:has(input:focus-visible), .aroute__seg:has(input:focus-visible) { outline: 2px solid var(--line-network); outline-offset: 2px; }
+
+/* Family / Admin only: a two-part switch that only applies to ntfy. */
+.aroute__aud { gap: 0; }
+.aroute__aud::before { content: "ntfy to"; align-self: center; margin-right: 8px; font-size: .8125rem; color: var(--ink-2); }
+.aroute__seg { border-radius: 0; }
+.aroute__seg:first-of-type { border-radius: 999px 0 0 999px; }
+.aroute__seg:last-of-type { border-radius: 0 999px 999px 0; border-left: 0; }
+.aroute__seg input { position: absolute; opacity: 0; pointer-events: none; }
+.aroute__seg:has(input:checked) { background: var(--line-network); border-color: var(--line-network); color: #fff; }
+
+.aroute__feedback { min-height: 1.3em; margin: 10px 0 0; font-size: .8125rem; color: var(--ink-2); }
+.aroute__feedback[data-level="bad"] { color: var(--bad); }

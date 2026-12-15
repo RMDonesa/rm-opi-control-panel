@@ -17,6 +17,7 @@ bp = Blueprint("ntfy_alerts", __name__)
 
 SWITCHES = ("isp", "solar", "earthquake", "fire", "other")  # Alerts tab
 TOPICS = SWITCHES + ("cctv",)                               # cctv is switched on the CCTV tab
+ADMIN_TOPIC = "admin"  # admin-only alerts of any category (alert_routes.py); only the admin login reads it
 NAMES = {"isp": "ISP", "solar": "Solar and battery", "earthquake": "Earthquake", "fire": "Fire and smoke",
          "other": "Other", "cctv": "CCTV"}
 # ntfy turns these tags into the emoji shown before the title, on iPhone and Android.
@@ -66,10 +67,12 @@ class Ntfy:
             os.replace(temp, self.path)
         return merged
 
-    def send(self, category, title, message, priority=3, tags="", click="", photo=None):
-        """Send now, ignoring the switches. Returns (ok, detail) and never raises."""
+    def send(self, category, title, message, priority=3, tags="", click="", photo=None, topic=None):
+        """Send now, ignoring the switches. `topic`: post there instead (the category still picks the emoji).
+        Returns (ok, detail) and never raises."""
         url, token = self._env()
-        if category not in TOPICS:
+        topic = topic or category
+        if category not in TOPICS or topic not in TOPICS + (ADMIN_TOPIC,):
             return False, "Unknown category"
         if not url or not token:
             return False, "Set NTFY_URL and NTFY_TOKEN in .env"
@@ -86,19 +89,19 @@ class Ntfy:
             if attempt:
                 time.sleep(RETRY_SECS)
             try:
-                resp = requests.put(f"{url}/{category}", params=params, data=photo or b"",
+                resp = requests.put(f"{url}/{topic}", params=params, data=photo or b"",
                                     headers={"Authorization": f"Bearer {token}"}, timeout=TIMEOUT)
                 if resp.ok:
                     return True, "Sent"
                 info = f"ntfy HTTP {resp.status_code}"
             except Exception as exc:
                 info = f"ntfy not reachable ({type(exc).__name__})"
-        logger.error("[NTFY] %s alert not sent: %s", category, info)
+        logger.error("[NTFY] %s alert not sent: %s", topic, info)
         return False, info
 
-    def _run(self, category, key, every, args, kwargs):
+    def _run(self, category, key, every, args, kwargs, switched=True):
         try:
-            if not self.configured() or not self.settings().get(category, True):
+            if not self.configured() or (switched and not self.settings().get(category, True)):
                 return
             if every:
                 with self._lock:
@@ -120,7 +123,9 @@ class Ntfy:
 
     def repeat(self, category, title, message, stopped=lambda: False, times=REPEATS, gap=REPEAT_GAP, **kwargs):
         """Urgent alert, sent `times` times `gap` seconds apart (an iPhone sounds once per alert).
-        Stops early once stopped() is true. Background, never raises."""
+        Stops early once stopped() is true. Background, never raises. With `topic` (from alert_routes.py)
+        the old category switch is not checked: the alert route already chose ntfy."""
+        switched = "topic" not in kwargs
         def run():
             for n in range(1, times + 1):
                 if n > 1:
@@ -128,7 +133,7 @@ class Ntfy:
                     if stopped():
                         return
                 text = message if n == 1 else f"{message}\nReminder {n} of {times}."
-                self._run(category, None, 0, (title, text), {"priority": URGENT, **kwargs})
+                self._run(category, None, 0, (title, text), {"priority": URGENT, **kwargs}, switched)
         try:
             threading.Thread(target=run, daemon=True).start()
         except Exception as exc:
