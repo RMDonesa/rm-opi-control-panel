@@ -1757,10 +1757,16 @@ function renderSavedTtsPhrases(phrases) {
     const container = document.getElementById('saved-phrases-container');
     if (!container) return;
     container.innerHTML = '';
+    // Only admins may add or delete phrases; members just play them.
+    const isAdmin = localStorage.getItem('userRole') === 'admin';
+    const addBtn = document.getElementById('btn-add-tts-phrase');
+    if (addBtn) addBtn.classList.toggle('hidden', !isAdmin);
     if (!phrases.length) {
         const empty = document.createElement('p');
         empty.className = 'text-xs text-gray-500 col-span-full';
-        empty.textContent = 'No saved phrases yet. Click "Add Phrase" to cache one for instant playback.';
+        empty.textContent = isAdmin
+            ? 'No saved phrases yet. Click "Add Phrase" to cache one for instant playback.'
+            : 'No saved phrases yet.';
         container.appendChild(empty);
         return;
     }
@@ -1792,7 +1798,7 @@ function renderSavedTtsPhrases(phrases) {
         delBtn.onclick = () => deleteSavedTtsPhrase(p.id, p.label || p.text);
 
         row.appendChild(playBtn);
-        row.appendChild(delBtn);
+        if (isAdmin) row.appendChild(delBtn);
         container.appendChild(row);
     });
 }

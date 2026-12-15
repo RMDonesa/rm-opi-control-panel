@@ -4632,6 +4632,8 @@ def tts_cache_endpoint():
 @app.route('/api/tts/phrases', methods=['GET', 'POST'])
 def tts_phrases_endpoint():
     if request.method == 'POST':
+        if session.get('user_role') != 'admin':
+            return jsonify({"status": "error", "message": "Admin only"}), 403
         payload = request.get_json(silent=True) or {}
         settings = load_alert_settings()
         text = (payload.get("text") or "").strip()
@@ -4676,6 +4678,8 @@ def play_tts_phrase_endpoint(phrase_id):
 
 @app.route('/api/tts/phrases/<phrase_id>', methods=['DELETE'])
 def delete_tts_phrase_endpoint(phrase_id):
+    if session.get('user_role') != 'admin':
+        return jsonify({"status": "error", "message": "Admin only"}), 403
     deleted = tts_phrases.delete_phrase(TTS_PHRASES_FILE, TTS_PHRASES_AUDIO_DIR, phrase_id)
     if not deleted:
         return jsonify({"status": "error", "message": "Phrase not found"}), 404
