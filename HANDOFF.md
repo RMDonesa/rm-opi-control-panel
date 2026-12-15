@@ -1,21 +1,21 @@
 # Session Handoff
 - **Date:** 2026-12-15
-- **Current branch:** `feat/med-reminder` (only this handoff commit is ahead). All code is merged to `main` (`d9cad21`), pushed, and live on the Pi.
+- **Current branch:** `feat/alert-routing` (same as `main` `9a24c24` plus this handoff). Merged, pushed, live on the Pi.
 - **Last AI used:** Claude Code desktop (Opus 5.5)
 - **Completed & verified:**
-  - Medication reminder, phases 1–2 (spec: `docs/med-reminder/SPEC.md`; deploy + Huawei phone steps: `docs/med-reminder/DEPLOY.md`).
-    Separate container `med_reminder` on the Pi, port 5055, public `https://med.rmdonesa.com` (tunnel `OrangePi-Web` route + DNS CNAME added with the cf CLI).
-  - 28 unit tests pass (`tests/test_med_*.py`, run with a venv that has Flask). Local preview: add medicine → review → save; Now page via `?k=` link; "I ate" → wait → "Took all" flow.
-  - Live: `/healthz` 200, worker log `reminder worker started`, day planned in DB, ntfy token authenticates as `med-app`.
-  - `bash scripts/med_setup.sh` was run: ntfy login `papa` created, `MED_*` written to the Pi `.env`, topics set in the app (patient `med-f42f35`, caregiver `med-caregiver`).
-  - ntfy access: `family` and `papa` read all six house topics; `papa` also reads `med-f42f35`; `med-app` writes `med-*` (`docs/ntfy/README.md`).
-  - Incident: the first setup run used `rey` and changed rey's ntfy password; the user restored it. The script now refuses existing logins.
-- **Files modified:** `med_reminder/*` (new), `tests/test_med_*.py`, `docker/docker-compose.yml` (service `med-reminder`), `.env.example`, `scripts/med_setup.sh` (new), `scripts/ntfy_setup.sh`, `docs/med-reminder/*`, `docs/ntfy/README.md`, `docs/CODEMAP.md`.
+  - Alerts tab "Where alerts go" table (`#aroute-card`): 14 alerts in 4 groups (Solar and battery, Internet, Emergency, System), each with TTS / Pushover / Telegram / ntfy boxes and ntfy Family / Admin only. Saves on change; per-alert Test button.
+  - Rules agreed with the user: only ntfy has an audience. Pushover always goes to the admin; Telegram and TTS go to everyone. "Admin only" posts to ntfy topic `admin`.
+  - Earthquake/fire: the siren always sounds (TTS box locked). The boxes only choose phones.
+  - Alerts never saved start from the old voice switches (`config/alert_settings.json`) and ntfy switches, so behavior is unchanged until a box is changed. The old switch lists were removed from the UI.
+  - 256 Python tests + 21 JS tests pass (new cases in `tests/test_ntfy_hooks.py`). UI checked in a stubbed mock at 375px and 1280px: toggles, admin switch, locked TTS, no console errors.
+  - Deploy: `docker compose up -d flask-dashboard` (dashboard only). Container up, no errors, page/JS 200, `/api/alert_routes` 401 without login.
+  - NAS: `opi-panel` now has write-only access to ntfy topic `admin` (also added to `scripts/ntfy_setup.sh`).
+- **Files modified:** `alert_routes.py` (new), `ntfy_alerts.py` (`topic=` param, `ADMIN_TOPIC`), `app.py` (object `route`; `solar_notice`, `temperature_push`, `_solar_alarm_channels`, ISP, earthquake, smoke, `_obico_alert` use it), `access_control.py`, `docker/docker-compose.yml`, `static/js/alert_routes.js`, `static/css/alert_routes.css`, `static/js/scripts.js`, `templates/index.html`, `scripts/ntfy_setup.sh`, `docs/ntfy/README.md`, `docs/CODEMAP*.md`, `tests/test_ntfy_hooks.py`.
 - **Not verified / risks:**
-  - No real notification has reached a phone yet. Buttons, clearing on every phone, and Huawei background delivery (no GMS) are untested.
-  - No real medicines entered; the patient name in the app is still "Patient".
-  - `/admin` relies on the app's password login (no Cloudflare Access).
-  - Phase 2 repeats an unanswered reminder up to 8 times, then stops silently: no missed-dose state and no caregiver alert yet (phase 3).
-- **Current bug / blocker:** none. Waiting for the user to set up papa's phone (login `papa`, subscribe `med-f42f35`, Instant delivery, Huawei battery settings).
-- **Exact next step:** after a test from `/admin/settings` reaches papa's phone, build phase 3 (SPEC §6.1): priority ladder, caregiver alert at +45 min to `med-caregiver`, missed cutoff with "skip, do not double up", heartbeat watchdog, 21:00 summary.
-- **Suggested model for next step:** Opus 5.5 (engine logic); phone testing needs no model.
+  - The table has not been opened logged in on the live site, and no test alert has reached a real phone.
+  - Pushover/Telegram for alerts that never used them before (e.g. peak sun) are untested live.
+  - `config/alert_routes.json` only exists after the first save; the first save writes every alert, freezing the start values.
+  - The ntfy card's per-topic switches are no longer used by house alerts (CCTV keeps its own methods).
+- **Current bug / blocker:** none.
+- **Exact next step:** user subscribes to topic `admin` in the ntfy app, sets one alert to Admin only on the Alerts tab and presses Test; confirm it reaches only the admin phone.
+- **Suggested model for next step:** none needed for the phone test; Sonnet 5.5 for any UI tweaks. Med-reminder phase 3 (see `docs/med-reminder/SPEC.md` §6.1) still waits on papa's phone test: Opus 5.5.
