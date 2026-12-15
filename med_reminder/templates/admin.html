@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="card">
+  <div class="row-between">
+    <h1>{{ patient.name }}'s medicines</h1>
+    <a class="button primary" href="{{ url_for('med_new') }}">+ Add medicine</a>
+  </div>
+  {% if not meds %}
+  <p class="empty">No medicines yet. Add the first one from the doctor's prescription.</p>
+  {% endif %}
+  <ul class="meds">
+    {% for m in meds %}
+    <li class="med {{ '' if m.active else 'stopped' }}">
+      <div>
+        <strong>{{ m.generic_name }}{% if m.strength %} {{ m.strength }}{% endif %}</strong>
+        {% if m.nickname %}<span class="nick">“{{ m.nickname }}”</span>{% endif %}
+        {% if m.brand_name %}<span class="muted">({{ m.brand_name }})</span>{% endif %}
+        <div class="muted">
+          {{ m.dose_qty|qty }} {{ m.dose_unit }} ·
+          {{ PRESETS[m.frequency][0] }}
+          {% if m.meal_rule != 'none' %} · {{ MEAL_RULES[m.meal_rule] }}{% endif %}
+          {% if m.end_date %} · until {{ m.end_date }}{% endif %}
+          {% if not m.active %} · <b>stopped</b>{% endif %}
+        </div>
+        {% if m.instructions_verbatim %}<div class="rx">“{{ m.instructions_verbatim }}”</div>{% endif %}
+      </div>
+      <div class="actions">
+        <a class="button" href="{{ url_for('med_edit', med_id=m.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('med_toggle', med_id=m.id, action='stop' if m.active else 'resume') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button>{{ 'Stop' if m.active else 'Resume' }}</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Today's reminders ({{ today.strftime('%a %d %b') }})</h2>
+  <p class="hint">Preview only: notifications start in phase 2. Medicines due within 15 minutes with the same meal rule share one reminder.</p>
+  {% if not groups %}<p class="empty">Nothing scheduled today.</p>{% endif %}
+  <ol class="timeline">
+    {% for g in groups %}
+    {% set first = g[0] %}
+    <li>
+      <time>{{ first.remind_at.strftime('%H:%M') }}</time>
+      <div>
+        <strong>{{ labels.get(first.slot_key, first.slot_key) }}</strong>
+        {% if first.meal_rule == 'after' %}<span class="tag">asks “Have you eaten?” first</span>
+        {% elif first.meal_rule == 'before' %}<span class="tag">before the meal</span>{% endif %}
+        <ul>
+          {% for s in g %}{% set m = by_id[s.medication_id] %}
+          <li>{{ name_of(m) }} × {{ m.dose_qty|qty }} {{ m.dose_unit }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}

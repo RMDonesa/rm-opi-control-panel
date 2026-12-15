@@ -67,3 +67,20 @@ services:
       - /home/orangepi/flask/templates:/home/orangepi/flask/templates
       - /home/orangepi/flask/static:/home/orangepi/flask/static
       - /home/orangepi/flask/backup:/home/orangepi/flask/backup
+
+  # Medication reminder (docs/med-reminder/SPEC.md). Separate container on purpose.
+  med-reminder:
+    build:
+      context: ../med_reminder
+      dockerfile: Dockerfile
+    container_name: med_reminder
+    restart: always
+    network_mode: host
+    env_file: ../.env
+    environment:
+      - TZ=Asia/Manila
+      - MED_PORT=5055
+      - MED_DB_PATH=/app/data/med.db
+    volumes:
+      - /home/orangepi/flask/med_reminder:/app/med_reminder:ro
+      - /home/orangepi/flask/data/med:/app/data

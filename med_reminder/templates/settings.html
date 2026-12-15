@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Meal times · Medicines{% endblock %}
+{% block body %}
+<form method="post" class="card narrow">
+  <h1>Patient and meal times</h1>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Patient name <input name="name" value="{{ patient.name }}" required></label>
+  <p class="hint">Medicines tied to a meal or bedtime follow these times. Set them to his real routine.</p>
+  {% for a in anchors %}
+  <label>{{ a.label }} <input type="time" name="anchor_{{ a.key }}" value="{{ a.time }}" required></label>
+  {% endfor %}
+  <button class="primary">Save</button>
+</form>
+{% endblock %}
