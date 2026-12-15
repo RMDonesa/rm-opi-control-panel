@@ -28,8 +28,18 @@ ask() { # prompt -> REPLY_PW
 }
 
 read -rp "ntfy login name for the patient's phones [patient]: " PATIENT
-PATIENT=${PATIENT:-patient}
-[[ "$PATIENT" =~ ^[a-z0-9_-]+$ ]] || { echo "Use lowercase letters, digits, - or _." >&2; exit 1; }
+PATIENT=$(printf '%s' "${PATIENT:-patient}" | tr '[:upper:]' '[:lower:]')
+[[ "$PATIENT" =~ ^[a-z0-9_-]+$ ]] || { echo "Use letters, digits, - or _ (no spaces)." >&2; exit 1; }
+# Never take over an existing login: that would change its password and log its phones out.
+case "$PATIENT" in
+  rey|family|opi-panel|"$APP")
+    echo "'$PATIENT' is already used by another ntfy login. Pick the patient's own name, e.g. tatay." >&2
+    exit 1 ;;
+esac
+if ntfy_cmd user list 2>&1 | grep -qE "^user $PATIENT( |$)"; then
+  read -rp "ntfy login '$PATIENT' already exists. Reset its password and topics? [y/N] " yn
+  [[ "$yn" =~ ^[Yy]$ ]] || { echo "Stopped; nothing changed."; exit 1; }
+fi
 TOPIC=${TOPIC:-med-$(openssl rand -hex 3)}
 CARE=${CARE:-med-caregiver}
 
