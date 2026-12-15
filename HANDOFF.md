@@ -10,10 +10,10 @@
 - **Files modified:** `movies_gate.py` (new), `templates/movies_denied.html` (new), `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/css/home.css`, `docs/npm/movies-host10-advanced.conf` + `movies-http-top.conf` (new), `docs/SETUP.md`, `docs/CODEMAP*.md`, `tests/test_movies_gate.py`, `tests/test_access_control.py`. Website: `movies/player/index.html`.
 - **Not verified / risks:**
   - Not tried yet: a family member's phone, or signing in away from home.
-  - Cloudflare Access still guards movies away from home, so you sign in twice there.
+  - Cloudflare Access for movies deleted; a zone cache rule now stops Cloudflare caching movies files (would skip the gate).
   - `10.0.100.5:8085` (NAS nginx) still serves movies on the LAN without login.
   - Homebrew nginx was installed on the Mac for testing (`brew uninstall nginx` to remove).
 - **Current bug / blocker:** none.
-- **Exact next step:** ask the user whether to delete the Cloudflare Access app for `movies.rmdonesa.com` (security change; needs their yes), then test on a phone away from home.
+- **Exact next step:** test movies on a phone on mobile data (not home Wi-Fi): tile → Google sign-in → player.
 - **Suggested model for next step:** Sonnet 5.5.
 - Earlier open item (ntfy urgent alerts not popping up on the phone) is unchanged: see git history of this file (`4e8127b`).
