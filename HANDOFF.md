@@ -1,23 +1,19 @@
 # Session Handoff
 - **Date:** 2026-12-15
-- **Current branch:** `main` (`729d541`, includes alert routing and the phrases-admin-only merge). Alert routing is live on the Pi.
+- **Current branch:** `main` (merge of `feat/movies-gate`, deployed to the Pi). Website repo: PR RMDonesa/rmdonesa-website#44 merged and deployed.
 - **Last AI used:** Claude Code desktop (Opus 5.5)
 - **Completed & verified:**
-  - Alerts tab "Where alerts go" table (`#aroute-card`), deployed earlier this session: 14 alerts in 4 groups, each with TTS / Pushover / Telegram / ntfy boxes plus an ntfy Family / Admin only choice (Admin only posts to topic `admin`). 256 Python + 21 JS tests pass.
-  - CCTV "ntfy test is silent": the panel and server were fine (messages and photos were in ntfy's cache). The phone had a wrong login (an email address saved as the username), and too many failed logins had locked it out (error 42909).
-  - NAS ntfy fixes (no repo change):
-    - Deleted the stray `NAME` user.
-    - Restarted ntfy once to clear the lockout.
-    - Debug logging was turned on, then off (config matches the old backup).
-    - Login `rey` had been deleted from the web UI (DELETE /v1/account). The user recreated it as admin with their own password, and it now logs in and receives messages.
-  - Logins now: `rey` (admin), `family`, `papa`, `med-app`, `opi-panel` (write-only to the six topics + `admin`).
-- **Files modified:** `HANDOFF.md` only (since the last handoff).
+  - Movies tile back on the home page (`/movies/go`, new tab). movies.rmdonesa.com now uses the dashboard Google login (`movies_gate.py`): NPM host 10 `auth_request` → `/api/movies_auth`; a signed 2-minute ticket → `movies.rmdonesa.com/_gate/enter` sets a 30-day `movies_pass` cookie (sid + email). Logout or whitelist removal locks it within 60 s (NPM caches a "yes" 60 s, zone in NPM `data/nginx/custom/http_top.conf`). Signed out → "Not allowed" page (`templates/movies_denied.html`).
+  - Movies player: removed the broken "Close Player" (it reloaded itself and alerted "No video playback reference code detected."); no code → `/` silently.
+  - Tests: 264 Python + 21 JS pass. Playwright end-to-end 15/15 against local real nginx running the exact host 10 config (tile 375/desktop/dark, cookie flags, deep link keeps `?code`, stranger denied, logout locks, cache = 1 Pi check per page load).
+  - Live: signed-out requests (also `tmdb-config.js`) → 302 to `/movies/go` (403 page); forged ticket/cookie rejected; `/_movies_auth` 404 from outside; signed-in browser goes straight to player and list. No new NPM errors.
+- **Files modified:** `movies_gate.py` (new), `templates/movies_denied.html` (new), `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/css/home.css`, `docs/npm/movies-host10-advanced.conf` + `movies-http-top.conf` (new), `docs/SETUP.md`, `docs/CODEMAP*.md`, `tests/test_movies_gate.py`, `tests/test_access_control.py`. Website: `movies/player/index.html`.
 - **Not verified / risks:**
-  - Messages arrive on the phone but do not pop up. I gave the user the device settings to check; whether that fixed it is unconfirmed.
-  - No Admin only test has reached a real phone yet, and the `admin` topic subscription is unconfirmed.
-  - The ntfy web UI lets a user delete their own account; that is how `rey` was lost.
-- **Current bug / blocker:** urgent ntfy alerts show up as quiet messages with no banner. Most likely the phone's notification settings, not the server.
-- **Exact next step:**
-  - Ask the user which device it is (iPhone, Android or browser) and whether the settings fixed the pop-up.
-  - Then press Test on the Earthquake row (Admin only) on the Alerts tab and confirm it pops up.
-- **Suggested model for next step:** Sonnet 5.5. Use Opus 5.5 only if the server-side iOS path (upstream ntfy.sh poll) needs debugging.
+  - Not tried yet: a family member's phone, or signing in away from home.
+  - Cloudflare Access still guards movies away from home, so you sign in twice there.
+  - `10.0.100.5:8085` (NAS nginx) still serves movies on the LAN without login.
+  - Homebrew nginx was installed on the Mac for testing (`brew uninstall nginx` to remove).
+- **Current bug / blocker:** none.
+- **Exact next step:** ask the user whether to delete the Cloudflare Access app for `movies.rmdonesa.com` (security change; needs their yes), then test on a phone away from home.
+- **Suggested model for next step:** Sonnet 5.5.
+- Earlier open item (ntfy urgent alerts not popping up on the phone) is unchanged: see git history of this file (`4e8127b`).
