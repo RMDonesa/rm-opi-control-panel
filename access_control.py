@@ -33,6 +33,9 @@ POLICY = {
     "/logout": PUBLIC,
     "/static/<path:filename>": PUBLIC,
     "/api/cctv_auth": PUBLIC,  # answers 204 or 401 itself, for nginx auth_request
+    "/api/movies_auth": PUBLIC,  # same, for movies.rmdonesa.com (movies_gate.py)
+    "/movies/go": PUBLIC,  # signed in: ticket to movies; else the "not allowed" page
+    "/api/movies_gate/enter": PUBLIC,  # checks a signed 2-minute ticket itself
     # --- devices ---
     "/bms/update": DEVICE,
     "/command": DEVICE,  # MikroTik router reboot plugs

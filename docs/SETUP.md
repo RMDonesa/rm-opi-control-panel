@@ -51,3 +51,8 @@
 - NPM host 8 `/cctv/` (MediaMTX), `/cctv-ws` (go2rtc) and `/onvif-api/` use nginx `auth_request` to Flask `/api/cctv_auth` (204 signed in, 401 not). Flask's own `/cctv/` proxy checks the session too.
 - The host 8 Advanced config lives in [`docs/npm/opi-host8-advanced.conf`](npm/opi-host8-advanced.conf); paste it in the NPM UI (never edit `8.conf`). Deploy Flask first.
 - Still open on the LAN without login: MediaMTX `10.0.100.5:8888` and go2rtc `:1984` directly (not through NPM).
+
+## Movies behind dashboard sign-in (2026-12-15)
+- NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask.
+- Not signed in → `opi.rmdonesa.com/movies/go`: whitelisted login gets a 2-minute ticket → `movies.rmdonesa.com/_gate/enter` sets a 30-day `movies_pass` cookie; otherwise the "Not allowed" page. Logout or whitelist removal revokes it (code: `movies_gate.py`).
+- Still open on the LAN without login: the NAS nginx directly on `10.0.100.5:8085`.

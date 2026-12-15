@@ -53,6 +53,7 @@ import cctv_alarm
 import obico_power
 import ntfy_alerts
 import alert_routes
+import movies_gate
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -2376,6 +2377,9 @@ Thread(target=solar_watchdog_thread, daemon=True).start()
 
 # Phone alerts (ntfy on the NAS). Its switches are separate from the voice switches.
 ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
+# movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
+movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
+
 # Per-alert channels (TTS, Pushover, Telegram, ntfy family/admin), set on the Alerts tab. See alert_routes.py.
 # Lambdas: these senders are defined further down this file.
 route = alert_routes.setup(
