@@ -7,6 +7,7 @@ import os
 import secrets
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime
 
 DEFAULT_PATH = os.environ.get("MED_DB_PATH", "data/med/med.db")
 
@@ -96,6 +97,7 @@ def now_iso(dt):
 
 
 def log_event(conn, kind, detail="", medication_id=None, dose_id=None, group_id=None):
+    """`at` is local time like every other timestamp (the container runs with TZ set)."""
     conn.execute(
-        "INSERT INTO event (kind, detail, medication_id, dose_id, group_id) VALUES (?,?,?,?,?)",
-        (kind, detail, medication_id, dose_id, group_id))
+        "INSERT INTO event (at, kind, detail, medication_id, dose_id, group_id) VALUES (?,?,?,?,?,?)",
+        (now_iso(datetime.now()), kind, detail, medication_id, dose_id, group_id))
