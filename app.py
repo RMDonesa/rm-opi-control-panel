@@ -52,6 +52,7 @@ import nas_backup_status
 import cctv_alarm
 import obico_power
 import ntfy_alerts
+import alert_routes
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -2375,37 +2376,31 @@ Thread(target=solar_watchdog_thread, daemon=True).start()
 
 # Phone alerts (ntfy on the NAS). Its switches are separate from the voice switches.
 ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
+# Per-alert channels (TTS, Pushover, Telegram, ntfy family/admin), set on the Alerts tab. See alert_routes.py.
+# Lambdas: these senders are defined further down this file.
+route = alert_routes.setup(
+    app, os.path.join(BASE_DIR, 'config/alert_routes.json'),
+    say=lambda text: say(text),
+    pushover=lambda *a, **k: send_pushover_notification(*a, **k),
+    telegram=lambda *a, **k: send_telegram_notification(*a, **k),
+    ntfy=ntfy,
+    old_voice=lambda key: alert_config.get(key, True),
+)
 SOLAR_TAB_URL = "https://opi.rmdonesa.com/#solar-tab"
 
-def solar_notice(switch, spoken, title, phone=True, priority=3, key=None, every=0):
-    """Speak if the voice switch is on; send to ntfy if its Solar switch is on."""
-    if alert_config.get(switch, True):
-        say(spoken)
-    if phone:
-        ntfy.notify("solar", title, spoken, priority=priority, key=key, every=every, click=SOLAR_TAB_URL)
+def solar_notice(alert, spoken, title, phone=True, priority=3, key=None, every=0):
+    """Send a solar event wherever its route on the Alerts tab says."""
+    route.send(alert, title, spoken, spoken=spoken, phones=phone, priority=priority, key=key, every=every,
+               link=SOLAR_TAB_URL)
 
-def temperature_push(title, message, priority=0, sound="pushover"):
-    ntfy.notify("solar", title, message, priority=5 if priority else 4, click=SOLAR_TAB_URL)
-    return send_pushover_notification(title, message, priority=priority, sound=sound)
-
-SOLAR_TAB_LINK = ("https://opi.rmdonesa.com/#solar-tab", "\u2600\ufe0f Open Solar tab")
+def temperature_push(alert, title, message, spoken, priority=0, sound="pushover"):
+    route.send(alert, title, message, spoken=spoken, priority=5 if priority else 4, push_priority=priority,
+               sound=sound, link=SOLAR_TAB_URL)
 
 def _solar_alarm_channels(title, message, spoken, urgent):
-    """Alert senders for solar_alarms.py. 'Inverter Alarms' controls all but ntfy, which has its own switch.
-    Telegram shares the CCTV chat."""
-    phone = {}
-    if ntfy.configured() and ntfy.settings()["solar"]:
-        phone["ntfy"] = lambda: ntfy.send("solar", title, message, priority=4 if urgent else 3, click=SOLAR_TAB_URL)
-    if not alert_config.get("inverter_alarm", True):
-        return phone
-    senders = {
-        **phone,
-        "Pushover": lambda: send_pushover_notification(title, message, priority=1 if urgent else 0),
-        "Telegram": lambda: send_telegram_notification(title, message, link=SOLAR_TAB_LINK),
-    }
-    if spoken:
-        senders["Voice"] = lambda: (say(spoken), (True, "Sent"))[1]
-    return senders
+    """Alert senders for solar_alarms.py, as ticked for 'Inverter alarms' on the Alerts tab."""
+    return route.senders("inverter_alarm", title, message, spoken=spoken, priority=4 if urgent else 3,
+                         push_priority=1 if urgent else 0, link=SOLAR_TAB_URL)
 
 # Live readings: inverter on the LAN first, SEMS+ cloud second (solar_source.py)
 _sems_cloud = DirectSEMS(system_id=os.environ.get("SEMS_SYSTEM_ID"), account=os.environ.get("SEMS_ACCOUNT"),
@@ -2586,9 +2581,8 @@ def solar_polling_thread():
                     if not pi_temp_notified:
                         if not is_first_run:
                             pi_text = f"Alert. Orange Pi temperature is high at {int(current_cpu_temp)} degrees."
-                            if alert_config.get("pi_thermal", True):
-                                say(pi_text)
-                            ntfy.notify("other", "Orange Pi is hot", pi_text, priority=4, key="pi_temp", every=1800)
+                            route.send("pi_thermal", "Orange Pi is hot", pi_text, spoken=pi_text, priority=4,
+                                       key="pi_temp", every=1800)
                         pi_temp_notified = True
                 else:
                     pi_temp_notified = False
@@ -2601,23 +2595,25 @@ def solar_polling_thread():
                         inv_crit_fired = True
                         inv_warn_fired = True  # Suppress lower tier
                         temperature_push(
+                            "inverter_temp",
                             "🚨 CRITICAL: Inverter Overheat",
                             f"Inverter Core Temperature reached {inv_temp:.1f}°C!",
+                            f"Warning! Inverter temperature is critical at {int(inv_temp)} degrees!",
                             priority=1,
                             sound="siren"
                         )
-                        say(f"Warning! Inverter temperature is critical at {int(inv_temp)} degrees!")
                 # Level 1: Warning (>= 55°C)
                 elif inv_temp >= 55.0:
                     if not inv_warn_fired and not inv_crit_fired:
                         inv_warn_fired = True
                         temperature_push(
+                            "inverter_temp",
                             "⚠️ Inverter High Temp Warning",
                             f"Inverter Core Temperature reached {inv_temp:.1f}°C.",
+                            f"Notice. Inverter temperature is elevated at {int(inv_temp)} degrees.",
                             priority=0,
                             sound="intermission"
                         )
-                        say(f"Notice. Inverter temperature is elevated at {int(inv_temp)} degrees.")
                 # Hysteresis Reset
                 if inv_temp <= 62.0:
                     inv_crit_fired = False
@@ -2632,23 +2628,25 @@ def solar_polling_thread():
                         bms_crit_fired = True
                         bms_warn_fired = True
                         temperature_push(
+                            "battery_temp",
                             "🚨 CRITICAL: Battery Temp High",
                             f"BMS Battery Temperature reached {bms_temp:.1f}°C!",
+                            f"Warning! Solar battery temperature is critical at {int(bms_temp)} degrees!",
                             priority=1,
                             sound="siren"
                         )
-                        say(f"Warning! Solar battery temperature is critical at {int(bms_temp)} degrees!")
                 # Level 1: Warning (>= 45°C)
                 elif bms_temp >= 45.0:
                     if not bms_warn_fired and not bms_crit_fired:
                         bms_warn_fired = True
                         temperature_push(
+                            "battery_temp",
                             "⚠️ Battery High Temp Warning",
                             f"BMS Battery Temperature reached {bms_temp:.1f}°C.",
+                            f"Notice. Solar battery temperature is elevated at {int(bms_temp)} degrees.",
                             priority=0,
                             sound="intermission"
                         )
-                        say(f"Notice. Solar battery temperature is elevated at {int(bms_temp)} degrees.")
                 # Hysteresis Reset
                 if bms_temp <= 49.0:
                     bms_crit_fired = False
@@ -3378,11 +3376,9 @@ def update_isp():
             None: "All internet connections are offline.",
         }.get(new_primary)
     if notice:
-        if alert_config.get("isp_failover", True):
-            say(notice)
-        ntfy.notify("isp", "Internet: " + (f"now on {new_primary}" if new_primary else "all lines down"), notice,
-                    click="https://opi.rmdonesa.com/#member-panel-tab",
-                    priority=3 if new_primary == "PLDT" else 4)
+        route.send("isp_failover", "Internet: " + (f"now on {new_primary}" if new_primary else "all lines down"),
+                   notice, spoken=notice, link="https://opi.rmdonesa.com/#member-panel-tab",
+                   priority=3 if new_primary == "PLDT" else 4)
 
     return jsonify({"status": "success", "active": new_primary, "data": current_status})
 
@@ -4956,8 +4952,9 @@ def earthquake_emergency_fixed_time():
             logger.info("[EMERGENCY] Alarm completed.")
 
     threading.Thread(target=run_siren_sequence, daemon=True).start()
-    ntfy.repeat("earthquake", "EARTHQUAKE at home", "Drop, cover and hold on. Go outside when the shaking stops.",
-                stopped=lambda: EMERGENCY_STOPPED_AT > now, tags="rotating_light")
+    # Phones only: the siren above always sounds. Channels are chosen on the Alerts tab.
+    route.send("earthquake", "EARTHQUAKE at home", "Drop, cover and hold on. Go outside when the shaking stops.",
+               repeat_until=lambda: EMERGENCY_STOPPED_AT > now, priority=5, sound="siren", tags="rotating_light")
     return jsonify({"status": "success", "message": "Earthquake alarm initiated."}), 200
 
 # ==============================================================================
@@ -5115,8 +5112,9 @@ def smoke_alarm_webhook():
         if smoke_alert_is_real(dev_id, ip, room):
             # Background send: the siren below starts at once, whatever ntfy does.
             started = time.time()
-            ntfy.repeat("fire", f"FIRE: {room}", f"Smoke detected in the {room}. Evacuate now.",
-                        stopped=lambda: EMERGENCY_STOPPED_AT > started, tags="rotating_light")
+            route.send("fire", f"FIRE: {room}", f"Smoke detected in the {room}. Evacuate now.",
+                       repeat_until=lambda: EMERGENCY_STOPPED_AT > started, priority=5, sound="siren",
+                       tags="rotating_light")
             run_fire_sequence(room)
 
     threading.Thread(target=hybrid_verify_and_trigger, daemon=True).start()
@@ -6068,19 +6066,7 @@ threading.Thread(target=_elegoo_mqtt_worker, daemon=True).start()
 
 # Obico (failure detection on the NAS) runs only while a printer is on; see obico_power.py
 def _obico_alert(title, message):
-    ntfy.notify("other", title, message)
-    token, cid = get_cctv_telegram_config()
-    cid = _MIGRATED_TELEGRAM_CHAT_IDS.get(cid, cid)
-    if not _is_env_configured(token) or not _is_env_configured(cid):
-        logger.error("[ObicoPower] Telegram is not configured, alert not sent")
-        return
-    try:
-        resp = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                             json={"chat_id": cid, "text": f"\u26a0\ufe0f {title}\n{message}"}, timeout=12)
-        if not resp.ok:
-            logger.error(f"[ObicoPower] Telegram alert failed: HTTP {resp.status_code}")
-    except requests.RequestException as e:
-        logger.error(f"[ObicoPower] Telegram alert failed: {type(e).__name__}")  # never log the URL: it holds the token
+    route.send("printer", f"\u26a0\ufe0f {title}", message, spoken=f"{title}. {message}", priority=4)
 
 obico = obico_power.ObicoPower(
     printers_online=lambda: any(p["online"] for p in printer_monitor_state["printers"].values()),
