@@ -28,14 +28,14 @@ ask() { # prompt -> REPLY_PW
 }
 
 ask "Password for '$ADMIN' (sees everything)"; admin_pw=$REPLY_PW
-ask "Password for '$FAMILY' (earthquake, fire, CCTV)"; family_pw=$REPLY_PW
+ask "Password for '$FAMILY' (all house alerts)"; family_pw=$REPLY_PW
 set_user "$ADMIN" admin "$admin_pw"
 set_user "$FAMILY" user "$family_pw"
 set_user "$PANEL" user "$(openssl rand -hex 24)"
 unset admin_pw family_pw REPLY_PW
 
 ntfy_cmd access --reset "$FAMILY" >/dev/null 2>&1
-for topic in earthquake fire cctv; do ntfy_cmd access "$FAMILY" "$topic" read-only >/dev/null 2>&1; done
+for topic in isp solar earthquake fire other cctv; do ntfy_cmd access "$FAMILY" "$topic" read-only >/dev/null 2>&1; done
 ntfy_cmd access --reset "$PANEL" >/dev/null 2>&1
 for topic in isp solar earthquake fire other cctv; do ntfy_cmd access "$PANEL" "$topic" write-only >/dev/null 2>&1; done
 

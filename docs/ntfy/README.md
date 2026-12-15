@@ -9,7 +9,9 @@
 | Login | Can read | Can send |
 | --- | --- | --- |
 | `rey` (admin) | everything | everything |
-| `family` | `earthquake`, `fire`, `cctv` | nothing |
+| `family` | all six topics | nothing |
+| `papa` | all six topics + his medicine topic `med-f42f35` | nothing |
+| `med-app` | nothing | `med-*` topics (medication reminder) |
 | `opi-panel` | nothing | all six topics |
 
 Topics: `isp`, `solar`, `earthquake`, `fire`, `other`, `cctv`.
@@ -29,5 +31,10 @@ Checked 2026-12-15: the server and the wake-up signal worked; the iPhone setting
   Remove the line and send HUP again afterwards.
 
 ## Change who receives what
+The ntfy app keeps **one login per server** on a phone, so a phone that needs house alerts and
+medicine reminders uses one login that can read both (that is why `papa` also reads the house topics).
+The source of truth is the NAS; these scripts set the same rules again on a re-run:
+`scripts/ntfy_setup.sh` (`family`, `opi-panel`) and `scripts/med_setup.sh` (patient, `med-app`).
+Change a script too when you change access by hand, or a later re-run undoes it.
 On the NAS: `docker exec ntfy ntfy access family isp read-only` (or `deny` to remove). `docker exec ntfy ntfy access` lists it.
 Another person: `docker exec -it ntfy ntfy user add NAME`, then give topics the same way.
