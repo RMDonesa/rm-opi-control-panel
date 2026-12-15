@@ -25,9 +25,10 @@
   <link rel="stylesheet" href="/static/css/printers.css?v=2" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
+  <link rel="stylesheet" href="/static/css/tts_speak.css?v=1" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
@@ -42,6 +43,7 @@
   <script src="/static/js/solar_health.js?v=1" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
+  <script src="/static/js/tts_speak.js?v=1" defer></script>
   <script src="/static/js/spotify_player.js?v=5" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -947,77 +949,98 @@
 
 <!-- 10. SPEAKER TAB -->
 
-<div id="tts-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
-    <h2 class="text-2xl font-bold text-teal-300 mb-6 text-center">Text-to-Speech</h2>
-    
-    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
-        
-        <p class="text-xs text-gray-400 uppercase tracking-widest font-bold mb-2">Custom Announcement</p>
-        <textarea id="tts-input" rows="4" class="w-full bg-gray-800 p-4 rounded-lg border border-gray-600 text-white font-mono text-lg focus:border-teal-500 outline-none resize-none" placeholder="Type something for the Pi to say..."></textarea>
-        
+<div id="tts-tab" class="tab hidden bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
+    <h2 class="text-xl sm:text-2xl font-bold text-teal-300 mb-4 text-center">Text-to-Speech</h2>
+
+    <div class="bg-gray-900 p-4 sm:p-5 rounded-lg border border-gray-600 space-y-3">
+
+        <label for="tts-input" class="block text-xs text-gray-400 uppercase tracking-widest font-bold">Custom Announcement</label>
+        <textarea id="tts-input" rows="3" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white text-base sm:text-lg focus:border-teal-500 outline-none resize-none" placeholder="Type something for the Pi to say..."></textarea>
+
         <!-- Hidden Native HTML5 Audio Player Element -->
         <audio id="phone-audio-player" class="hidden"></audio>
 
-        <!-- Voice Selector (Multilingual English/Taglish + Filipino) -->
-        <div class="pt-1 pb-3 border-b border-gray-800">
-            <label for="tts-voice" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Voice (English / Taglish / Tagalog)</label>
-            <div class="flex flex-col sm:flex-row gap-2">
-                <select id="tts-voice" onchange="changeTtsVoice(this.value)" class="flex-1 bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
-                    <optgroup label="Multilingual (English + Taglish)">
-                        <option value="en-US-AvaMultilingualNeural">Ava — Warm Female (Default)</option>
-                        <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
-                        <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
-                        <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
-                    </optgroup>
-                    <optgroup label="Filipino (Tagalog)">
-                        <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
-                        <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
-                    </optgroup>
-                </select>
-                <button type="button" onclick="saveVoiceSetting('tts-voice')" id="btn-save-tts-voice" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow transition-all active:scale-95 whitespace-nowrap">
-                    💾 Save Voice
-                </button>
-            </div>
-            <div class="mt-3">
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</span>
-                    <span id="tts-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
-                </div>
-                <input type="range" id="tts-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="syncRateSliders(this.value)" onchange="changeTtsRate(this.value)">
-                <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
-                    <span>Slower (-25%)</span><span>Normal</span><span>Faster (+20%)</span>
-                </div>
+        <!-- Output target (also used by saved phrases and the soundboard) -->
+        <div class="speak-route">
+            <span class="speak-route__title">Play on</span>
+            <div class="flex items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
+                <span id="sfx-routing-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">💻 THIS DEVICE</span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="sfx-routing-toggle" class="sr-only peer" checked onchange="toggleSfxOutputRoute(this.checked)" aria-label="Play on Pi speaker">
+                    <div class="w-9 h-5 bg-amber-600/40 border border-amber-500/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600 peer-checked:border-blue-500/30"></div>
+                </label>
+                <span class="text-[10px] font-mono font-bold text-blue-400 tracking-wider">🔊 PI SPEAKER</span>
             </div>
         </div>
 
-        <!-- Dedicated TTS Tab Volume Control Slider -->
-        <div class="pt-2 pb-4 border-b border-gray-800">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Device Playback Volume</span>
-                <span id="tts-vol-display" class="text-teal-400 font-mono font-bold text-base">100%</span>
-            </div>
-            <input type="range" id="tts-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="adjustTtsTabVolume(this.value)">
-        </div>
-
-        <!-- UNIVERSAL KILL SWITCH BUTTON ROW -->
-        <div class="w-full">
-            <button onclick="stopAllActiveAudio()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-2.5 px-4 rounded-lg shadow-md transition-all active:scale-95 flex items-center justify-center gap-2 border border-red-500 uppercase text-xs tracking-wider">
-                <span>🛑</span> Stop All Current Audio
+        <!-- Main actions: Stop + Speak -->
+        <div class="speak-actions">
+            <button type="button" onclick="stopAllActiveAudio()" class="speak-stop" aria-label="Stop all current audio">
+                <span>🛑</span> Stop
+            </button>
+            <button type="button" onclick="dispatchTtsAnnouncement()" id="btn-main-tts" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                <span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi</span>
             </button>
         </div>
 
-        <div class="flex justify-end pt-2 pb-4 border-b border-gray-800">
-            <button onclick="dispatchTtsAnnouncement()" id="btn-main-tts" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
-                <span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi Speaker</span>
-            </button>
-        </div>
+        <!-- Adjust voice (collapsed by default; tts_speak.js) -->
+        <details id="speak-voice-panel" class="speak-adjust">
+            <summary>
+                <span class="speak-adjust__title">🎙️ Adjust voice</span>
+                <span id="speak-voice-summary" class="speak-adjust__summary">Loading…</span>
+                <span id="speak-voice-custom" class="speak-adjust__badge hidden">custom</span>
+                <span class="speak-adjust__chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="speak-adjust__body space-y-4">
+                <div>
+                    <label for="tts-voice" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Voice (English / Taglish / Tagalog)</label>
+                    <select id="tts-voice" onchange="onSpeakVoicePick()" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
+                        <optgroup label="Multilingual (English + Taglish)">
+                            <option value="en-US-AvaMultilingualNeural">Ava — Warm Female</option>
+                            <option value="en-US-AndrewMultilingualNeural">Andrew — Warm Male</option>
+                            <option value="en-US-EmmaMultilingualNeural">Emma — Friendly Female</option>
+                            <option value="en-US-BrianMultilingualNeural">Brian — Calm Male</option>
+                        </optgroup>
+                        <optgroup label="Filipino (Tagalog)">
+                            <option value="fil-PH-BlessicaNeural">Blessica — Filipino Female</option>
+                            <option value="fil-PH-AngeloNeural">Angelo — Filipino Male</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="tts-rate" class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</label>
+                        <span id="tts-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
+                    </div>
+                    <input type="range" id="tts-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="onSpeakRatePick(this.value)">
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
+                        <span>Slower</span><span>Normal</span><span>Faster</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="tts-volume" class="text-xs font-bold text-gray-400 uppercase tracking-wider">Pi Speaker Volume <span id="tts-volume-lock" class="hidden normal-case font-normal text-gray-500">(admin only)</span></label>
+                        <span id="tts-vol-display" class="text-teal-400 font-mono font-bold text-xs">100%</span>
+                    </div>
+                    <input type="range" id="tts-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="adjustTtsTabVolume(this.value); updateSpeakSummary()">
+                </div>
+                <p class="text-[11px] text-gray-500">Voice and speed changes here apply to this page only. The default for everyone is set on the Alerts tab (Save Voice).</p>
+                <div class="flex flex-wrap gap-2 justify-end">
+                    <button type="button" onclick="resetSpeakVoice()" class="bg-gray-700 hover:bg-gray-600 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all active:scale-95">↺ Use default</button>
+                    <button type="button" data-speak-admin onclick="saveSpeakAsDefault()" id="btn-save-tts-voice" class="hidden bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">💾 Set as default</button>
+                </div>
+            </div>
+        </details>
+    </div>
 
+    <!-- Below the fold: saved phrases + soundboard -->
+    <div class="mt-4 bg-gray-900 p-4 sm:p-5 rounded-lg border border-gray-600 space-y-3">
         <!-- SAVED PHRASES (INSTANT CACHED ANNOUNCEMENTS) -->
         <div class="pt-2 pb-4 border-b border-gray-800 space-y-3">
             <div class="flex flex-wrap justify-between items-center gap-2">
                 <div>
                     <h3 class="text-teal-400 font-bold text-sm uppercase tracking-wider">Saved Phrases (Instant Cached)</h3>
-                    <p class="text-[11px] text-gray-400">Cached permanently on disk until deleted. Plays using the Pi / Device toggle below.</p>
+                    <p class="text-[11px] text-gray-400">Cached permanently on disk until deleted. Plays on the speaker chosen in “Play on” above.</p>
                 </div>
                 <button type="button" onclick="openAddPhraseModal()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">
                     ➕ Add Phrase
@@ -1034,16 +1057,6 @@
                 <h3 class="text-teal-400 font-bold text-sm uppercase tracking-wider">Dynamic Audio Soundboard</h3>
                 
                 <div class="flex items-center gap-4">
-                    <!-- TARGET ROUTING TOGGLE SWITCH (Defaults to checked/Pi Speaker) -->
-                    <div class="flex items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
-                        <span id="sfx-routing-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">💻 THIS DEVICE</span>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="sfx-routing-toggle" class="sr-only peer" checked onchange="toggleSfxOutputRoute(this.checked)">
-                            <div class="w-9 h-5 bg-amber-600/40 border border-amber-500/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600 peer-checked:border-blue-500/30"></div>
-                        </label>
-                        <span class="text-[10px] font-mono font-bold text-blue-400 tracking-wider">🔊 PI SPEAKER</span>
-                    </div>
-
                     <button onclick="loadDynamicSoundboardButtons()" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-300 text-[11px] px-2.5 py-1 rounded transition-all active:scale-95">🔄 Reload</button>
                 </div>
             </div>

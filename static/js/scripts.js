@@ -1570,7 +1570,7 @@ function sendTTS() {
             // Restore button
             setTimeout(() => {
                 btn.disabled = false;
-                btn.innerHTML = '<span>🔊</span> Speak';
+                btn.innerHTML = '<span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi</span>';
                 btn.classList.remove('opacity-50', 'cursor-not-allowed');
             }, 1000);
         });
@@ -1647,6 +1647,7 @@ function saveVoiceSetting(selectId) {
     const rate = formatRateParam(rateEl ? rateEl.value : 0);
     const btnId = selectId === 'alert-voice' ? 'btn-save-alert-voice' : 'btn-save-tts-voice';
     const btn = document.getElementById(btnId);
+    const btnLabel = btn ? btn.textContent : '';
     syncVoiceDropdowns(val);
     syncRateSliders(rate);
     if (btn) {
@@ -1661,6 +1662,7 @@ function saveVoiceSetting(selectId) {
     .then(r => r.json())
     .then(() => {
         if (btn) btn.textContent = '✅ Saved';
+        if (window.onSpeakDefaultSaved) onSpeakDefaultSaved();
         setTimeout(() => loadAlertCacheStatus(val, rate), 1500);
     })
     .catch(() => {
@@ -1670,7 +1672,7 @@ function saveVoiceSetting(selectId) {
         setTimeout(() => {
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = '💾 Save Voice';
+                btn.textContent = btnLabel;
             }
         }, 1400);
     });
@@ -1947,9 +1949,9 @@ function toggleSfxOutputRoute(isPiChecked) {
             label.classList.add('text-gray-400');
         }
         if (btn) {
-            btn.className = "w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2";
+            btn.className = "w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2";
             if (btnIcon) btnIcon.innerText = "🔊";
-            if (btnLabel) btnLabel.innerText = "Speak on Pi Speaker";
+            if (btnLabel) btnLabel.innerText = "Speak on Pi";
         }
     } else {
         if (label) {
@@ -1957,9 +1959,9 @@ function toggleSfxOutputRoute(isPiChecked) {
             label.classList.add('text-amber-500');
         }
         if (btn) {
-            btn.className = "w-full sm:w-auto bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2";
+            btn.className = "w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2";
             if (btnIcon) btnIcon.innerText = "💻";
-            if (btnLabel) btnLabel.innerText = "Play on this Device";
+            if (btnLabel) btnLabel.innerText = "Play on this device";
         }
     }
     renderSoundboardGrid();
@@ -2064,7 +2066,7 @@ function sendPhoneTTS() {
     })
     .finally(() => {
         btn.disabled = false;
-        btn.innerHTML = '<span>💻</span> Play on this Device';
+        btn.innerHTML = '<span id="btn-main-tts-icon">💻</span> <span id="btn-main-tts-label">Play on this device</span>';
         btn.classList.remove('opacity-50', 'cursor-not-allowed');
     });
 }
@@ -2186,7 +2188,7 @@ document.addEventListener("DOMContentLoaded", function() {
             if (window.MediaSource && !window.Hls) ensureHlsJs().catch(() => {});
             openCctvConsoleWithTimeout();
         },
-        'tts-tab': () => { loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
+        'tts-tab': () => { if (window.loadSpeakDefaults) loadSpeakDefaults(); loadDynamicSoundboardButtons(); loadSavedTtsPhrases(); },
         'enroll-devices-tab': syncEnrollmentStateFromRouter,
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
         'relay-control-tab': updateRelayIndicators,
