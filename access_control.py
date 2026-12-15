@@ -30,6 +30,7 @@ POLICY = {
     # --- no login ---
     "/": PUBLIC,
     "/login": PUBLIC,
+    "/robots.txt": PUBLIC,
     "/logout": PUBLIC,
     "/static/<path:filename>": PUBLIC,
     "/api/cctv_auth": PUBLIC,  # answers 204 or 401 itself, for nginx auth_request
@@ -233,6 +234,8 @@ def check_access():
 def add_security_headers(response):
     h = response.headers
     h.setdefault("X-Content-Type-Options", "nosniff")
+    # Private site: no search engine or AI crawler may index, follow or cache any page.
+    h.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
     h.setdefault("X-Frame-Options", "SAMEORIGIN")
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Content-Security-Policy",

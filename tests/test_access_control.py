@@ -17,7 +17,7 @@ import app_harness  # noqa: E402
 opi, app = app_harness.load()
 import access_control as ac  # noqa: E402
 
-PUBLIC = {"/", "/login", "/logout", "/static/<path:filename>", "/api/cctv_auth",
+PUBLIC = {"/", "/login", "/logout", "/robots.txt", "/static/<path:filename>", "/api/cctv_auth",
           "/api/movies_auth", "/movies/go", "/api/movies_gate/enter"}
 SAME = {"Origin": "http://localhost", "Sec-Fetch-Site": "same-origin"}
 TOKEN = "t" * 40
@@ -185,6 +185,20 @@ class TestHeaders(Base):
         self.assertNotIn("Access-Control-Allow-Origin", r.headers)
         self.assertEqual(self.client.get("/load_devices").headers["Cache-Control"], "no-store")
 
+
+
+class NoIndex(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+
+    def test_every_page_says_noindex(self):
+        for url in ("/", "/robots.txt", "/movies/go", "/load_devices"):
+            self.assertIn("noindex", self.client.get(url).headers.get("X-Robots-Tag", ""), url)
+
+    def test_robots_txt_blocks_all(self):
+        r = self.client.get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Disallow: /", r.get_data(as_text=True))
 
 if __name__ == "__main__":
     unittest.main()

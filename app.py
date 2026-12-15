@@ -651,6 +651,13 @@ def save_app_settings(settings):
 # 4. FLASK ROUTINGS MODULE & WEB HANDLERS (All Dashboard Endpoints Restored)
 # ==============================================================================
 
+@app.route('/robots.txt')
+def robots_txt():
+    """Private dashboard: ask every crawler to stay out (X-Robots-Tag in access_control too)."""
+    resp = make_response("User-agent: *\nDisallow: /\n")
+    resp.mimetype = 'text/plain'
+    return resp
+
 @app.route('/')
 def home():
     fan_settings = load_fan_settings()
