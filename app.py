@@ -653,7 +653,7 @@ def save_app_settings(settings):
 def home():
     fan_settings = load_fan_settings()
     fan_disabled = not fan_settings["fan_enabled"]
-    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC))
+    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC, tts_voices=tts_engine.TTS_VOICES, tts_voice_groups=tts_engine.TTS_VOICE_GROUPS))
     # Never serve the page shell from browser cache/bfcache (Back after logout).
     resp.headers['Cache-Control'] = 'no-store'
     return resp

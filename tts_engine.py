@@ -18,13 +18,29 @@ MAX_CACHE_FILES = 200
 PREWARM_ROUNDS, PREWARM_RETRY_SECS = 10, 120      # the Pi uplink is slow, so one timeout must not end the job
 
 # Curated neural voices suited for English, Taglish, and Tagalog announcements.
+# This is the only voice list: the page dropdowns are rendered from it (index.html `voice_options`).
+TTS_VOICE_GROUPS = [
+    ("multilingual", "Multilingual (English + Taglish)"),
+    ("ph_english", "Philippine English"),
+    ("filipino", "Filipino (Tagalog)"),
+    ("english", "English only"),
+]
+
 TTS_VOICES = [
-    {"id": "en-US-AvaMultilingualNeural", "label": "Ava — Warm Female (English / Taglish)", "group": "multilingual"},
-    {"id": "en-US-AndrewMultilingualNeural", "label": "Andrew — Warm Male (English / Taglish)", "group": "multilingual"},
-    {"id": "en-US-EmmaMultilingualNeural", "label": "Emma — Friendly Female (English / Taglish)", "group": "multilingual"},
-    {"id": "en-US-BrianMultilingualNeural", "label": "Brian — Calm Male (English / Taglish)", "group": "multilingual"},
-    {"id": "fil-PH-BlessicaNeural", "label": "Blessica — Filipino Female (Tagalog)", "group": "filipino"},
-    {"id": "fil-PH-AngeloNeural", "label": "Angelo — Filipino Male (Tagalog)", "group": "filipino"},
+    {"id": "en-US-AvaMultilingualNeural", "label": "Ava — Warm Female (English / Taglish)", "short": "Ava — Warm Female", "group": "multilingual"},
+    {"id": "en-US-AndrewMultilingualNeural", "label": "Andrew — Warm Male (English / Taglish)", "short": "Andrew — Warm Male", "group": "multilingual"},
+    {"id": "en-US-EmmaMultilingualNeural", "label": "Emma — Friendly Female (English / Taglish)", "short": "Emma — Friendly Female", "group": "multilingual"},
+    {"id": "en-US-BrianMultilingualNeural", "label": "Brian — Calm Male (English / Taglish)", "short": "Brian — Calm Male", "group": "multilingual"},
+    {"id": "en-AU-WilliamMultilingualNeural", "label": "William — Friendly Male, Australian (English / Taglish)", "short": "William — Friendly Male (AU)", "group": "multilingual"},
+    {"id": "en-PH-RosaNeural", "label": "Rosa — Filipino-English Female", "short": "Rosa — Filipino-English Female", "group": "ph_english"},
+    {"id": "en-PH-JamesNeural", "label": "James — Filipino-English Male", "short": "James — Filipino-English Male", "group": "ph_english"},
+    {"id": "fil-PH-BlessicaNeural", "label": "Blessica — Filipino Female (Tagalog)", "short": "Blessica — Filipino Female", "group": "filipino"},
+    {"id": "fil-PH-AngeloNeural", "label": "Angelo — Filipino Male (Tagalog)", "short": "Angelo — Filipino Male", "group": "filipino"},
+    {"id": "en-US-JennyNeural", "label": "Jenny — Calm Female (English)", "short": "Jenny — Calm Female", "group": "english"},
+    {"id": "en-US-AriaNeural", "label": "Aria — Clear Newsreader Female (English)", "short": "Aria — Newsreader Female", "group": "english"},
+    {"id": "en-US-ChristopherNeural", "label": "Christopher — Firm Male, good for alarms (English)", "short": "Christopher — Firm Male", "group": "english"},
+    {"id": "en-US-GuyNeural", "label": "Guy — Energetic Male (English)", "short": "Guy — Energetic Male", "group": "english"},
+    {"id": "en-US-RogerNeural", "label": "Roger — Lively Male (English)", "short": "Roger — Lively Male", "group": "english"},
 ]
 
 ALLOWED_VOICES = {v["id"] for v in TTS_VOICES}
