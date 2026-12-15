@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Settings · Medicines{% endblock %}
+{% block body %}
+<form method="post" class="card narrow">
+  <h1>Patient and meal times</h1>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Patient name <input name="name" value="{{ patient.name }}" required></label>
+  <p class="hint">Medicines tied to a meal or bedtime follow these times. Set them to his real routine.</p>
+  {% for a in anchors %}
+  <label>{{ a.label }} <input type="time" name="anchor_{{ a.key }}" value="{{ a.time }}" required></label>
+  {% endfor %}
+  <fieldset>
+    <legend>Phone alerts (ntfy)</legend>
+    <label>Patient topic <input name="ntfy_topic" value="{{ patient.ntfy_topic or '' }}" placeholder="med-tatay-x7k2" autocomplete="off"></label>
+    <p class="hint">Subscribe to this topic on every phone he uses. Pick a hard-to-guess name.</p>
+    <label>Caregiver topic <input name="caregiver_topic" value="{{ patient.caregiver_topic or '' }}" placeholder="med-caregiver" autocomplete="off"></label>
+    <p class="hint">Used from phase 3 for missed-dose alerts to you.</p>
+  </fieldset>
+  <button class="primary">Save</button>
+</form>
+<section class="card narrow">
+  <h2>Now page for his phones</h2>
+  <p class="hint">Every reminder opens this page. You can also save it to each phone's home screen.</p>
+  <p class="linkbox"><a href="{{ now_link }}">{{ now_link }}</a></p>
+  <form method="post" action="{{ url_for('test_ntfy') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button>Send a test notification</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Check medicine{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <h1>Check before saving</h1>
+  <p class="hint">Compare every line with the prescription. A typo here becomes a wrong reminder.</p>
+  <dl class="review">
+    <dt>Medicine</dt><dd><strong>{{ med.generic_name }} {{ med.strength or '' }}</strong>
+      {% if med.nickname %}“{{ med.nickname }}”{% endif %}{% if med.brand_name %} ({{ med.brand_name }}){% endif %}</dd>
+    <dt>Take</dt><dd>{{ med.dose_qty|qty }} {{ med.dose_unit }}{% if med.route %}, {{ med.route }}{% endif %}</dd>
+    <dt>How often</dt><dd>{{ PRESETS[med.frequency][0] }}</dd>
+    <dt>Times</dt><dd>
+      {% for s in schedules %}
+        {% if s.kind == 'anchor' %}{{ labels.get(s.anchor_key, s.anchor_key) }}
+        {%- elif s.kind == 'clock' %}{{ s.clock_time }}
+        {%- else %}every {{ s.every_h|qty }} h from {{ s.first_time }}{%- endif %}{{ ',' if not loop.last }}
+      {% else %}only when needed{% endfor %}
+      {% if schedules and schedules[0].days_mask != 127 %}<br>on
+        {% for d in range(7) if (schedules[0].days_mask // (2 ** d)) % 2 %}{{ DAY_NAMES[d] }} {% endfor %}{% endif %}</dd>
+    <dt>Meal rule</dt><dd>{{ MEAL_RULES[med.meal_rule] }}{% if med.meal_rule in ('before', 'after') %}, {{ med.meal_offset_min }} min{% endif %}</dd>
+    {% if cutoff %}<dt>Counted as missed after</dt><dd>{{ cutoff|dur }}</dd>{% endif %}
+    <dt>From</dt><dd>{{ med.start_date }}{% if med.end_date %} to {{ med.end_date }}{% else %}, ongoing{% endif %}</dd>
+    {% if med.instructions_verbatim %}<dt>Doctor says</dt><dd class="rx">“{{ med.instructions_verbatim }}”</dd>{% endif %}
+    {% if med.stock_qty is not none %}<dt>On hand</dt><dd>{{ med.stock_qty|qty }}</dd>{% endif %}
+  </dl>
+  <form method="post" action="{{ url_for('med_confirm') }}" class="row-end">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for k, val in hidden %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endfor %}
+    <button formaction="{{ url_for('med_review') }}" name="_back" value="1" class="button" type="submit" formnovalidate>Edit</button>
+    <button class="primary">Looks right, save</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Medicines{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='med.css') }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('admin') }}">💊 Medicines</a>
+    {% if session.admin %}
+    <nav>
+      <a href="{{ url_for('now.page') }}">Now</a>
+      <a href="{{ url_for('settings') }}">Settings</a>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Log out</button></form>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% for msg in get_flashed_messages() %}<p class="flash" role="status">{{ msg }}</p>{% endfor %}
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% macro err(key) %}{% if errors.get(key) %}<span class="error" id="{{ key }}-err">{{ errors[key] }}</span>{% endif %}{% endmacro %}
+{% macro opts(items, current) %}{% for o in items %}<option value="{{ o }}" {{ 'selected' if o == current }}>{{ o }}</option>{% endfor %}{% endmacro %}
+{% block title %}{{ 'Edit' if med_id else 'Add' }} medicine{% endblock %}
+{% block body %}
+<form method="post" action="{{ url_for('med_review') }}" class="card form" novalidate>
+  <h1>{{ 'Edit' if med_id else 'Add' }} medicine</h1>
+  {% if errors %}<p class="error banner" role="alert">Please fix the marked fields.</p>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if med_id %}<input type="hidden" name="med_id" value="{{ med_id }}">{% endif %}
+
+  <fieldset>
+    <legend>Name (as on the prescription)</legend>
+    <label>Generic name * <input name="generic_name" value="{{ v.generic_name }}" required placeholder="Metformin"></label>{{ err('generic_name') }}
+    <label>Brand name <input name="brand_name" value="{{ v.brand_name }}" placeholder="Glucophage"></label>
+    <label>Nickname <input name="nickname" value="{{ v.nickname }}" placeholder="Sugar pill"></label>
+    <p class="hint">The nickname is what he'll see first in reminders, so use what he calls it.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Dose</legend>
+    <div class="grid2">
+      <label>Strength <input name="strength" value="{{ v.strength }}" placeholder="500 mg"></label>
+      <label>Form <select name="form"><option value=""></option>{{ opts(FORMS, v.form) }}</select></label>
+      <label>Take how many * <input name="dose_qty" inputmode="decimal" value="{{ v.dose_qty }}" required></label>{{ err('dose_qty') }}
+      <label>Unit <select name="dose_unit">{{ opts(UNITS, v.dose_unit or 'tablet') }}</select></label>
+    </div>
+    <label>Route <select name="route"><option value=""></option>{{ opts(ROUTES, v.route) }}</select></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>When</legend>
+    <label>How often *
+      <select name="frequency" id="frequency">
+        {% for k, p in PRESETS.items() %}<option value="{{ k }}" {{ 'selected' if k == v.frequency }}>{{ p[0] }}</option>{% endfor %}
+      </select></label>{{ err('frequency') }}
+    <div data-show="CUSTOM" class="sub">
+      <span class="label">At meal times</span>
+      <div class="checks">{% for a in anchors %}
+        <label class="check"><input type="checkbox" name="anchors" value="{{ a.key }}" {{ 'checked' if a.key in v.anchors }}> {{ a.label }} {{ a.time }}</label>{% endfor %}
+      </div>
+      <label>And/or clock times <input name="clock_times" value="{{ v.clock_times }}" placeholder="10:00, 22:00"></label>
+    </div>
+    <div data-show="Q6H Q8H Q12H" class="sub">
+      <label>First dose at <input type="time" name="first_time" value="{{ v.first_time or '06:00' }}"></label>
+    </div>
+    <div data-show="PRN" class="sub grid2">
+      <label>At least hours apart <input name="prn_min_interval_h" inputmode="decimal" value="{{ v.prn_min_interval_h }}"></label>
+      <label>Max per day <input name="prn_max_per_day" inputmode="numeric" value="{{ v.prn_max_per_day }}"></label>
+    </div>
+    {{ err('schedule') }}
+    <span class="label">Days</span>
+    <div class="checks days">{% for d in range(7) %}
+      <label class="check"><input type="checkbox" name="days" value="{{ d }}" {{ 'checked' if d in v.days }}> {{ DAY_NAMES[d] }}</label>{% endfor %}
+    </div>
+    <div class="grid2">
+      <label>Meal rule <select name="meal_rule" id="meal_rule">
+        {% for k, label in MEAL_RULES.items() %}<option value="{{ k }}" {{ 'selected' if k == v.meal_rule }}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <label data-meal>Minutes <input name="meal_offset_min" inputmode="numeric" value="{{ v.meal_offset_min }}" placeholder="30"></label>
+    </div>
+    <p class="hint" data-meal>After a meal: wait this long after he answers “I ate”. Before a meal: remind this long before the meal. Ask the pharmacist.</p>
+    <label>Missed after (minutes) <input name="missed_cutoff_min" inputmode="numeric" value="{{ v.missed_cutoff_min }}" placeholder="default: half the time between doses"></label>{{ err('missed_cutoff_min') }}
+    <div class="grid2">
+      <label>Start date * <input type="date" name="start_date" value="{{ v.start_date }}" required></label>{{ err('start_date') }}
+      <label>End date <input type="date" name="end_date" value="{{ v.end_date }}"></label>{{ err('end_date') }}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Prescription</legend>
+    <label>Doctor's instructions, word for word <textarea name="instructions_verbatim" rows="2">{{ v.instructions_verbatim }}</textarea></label>
+    <div class="grid2">
+      <label>Doctor <input name="prescriber" value="{{ v.prescriber }}"></label>
+      <label>Prescription date <input type="date" name="rx_date" value="{{ v.rx_date }}"></label>{{ err('rx_date') }}
+      <label>Pills on hand <input name="stock_qty" inputmode="decimal" value="{{ v.stock_qty }}"></label>
+      <label>Refill alert (days left) <input name="refill_alert_days" inputmode="numeric" value="{{ v.refill_alert_days }}" placeholder="7"></label>
+    </div>
+    <label>Notes <textarea name="notes" rows="2">{{ v.notes }}</textarea></label>
+  </fieldset>
+
+  <div class="row-end">
+    <a class="button" href="{{ url_for('admin') }}">Cancel</a>
+    <button class="primary">Review</button>
+  </div>
+</form>
+<script>
+  // Show only the fields that apply to the chosen frequency and meal rule.
+  const freq = document.getElementById('frequency'), meal = document.getElementById('meal_rule');
+  function sync() {
+    document.querySelectorAll('[data-show]').forEach(el =>
+      el.hidden = !el.dataset.show.split(' ').includes(freq.value));
+    document.querySelectorAll('[data-meal]').forEach(el =>
+      el.hidden = !['before', 'after'].includes(meal.value));
+  }
+  freq.addEventListener('change', sync); meal.addEventListener('change', sync); sync();
+</script>
+{% endblock %}

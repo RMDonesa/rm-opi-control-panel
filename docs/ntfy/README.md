@@ -19,6 +19,15 @@ Topics: `isp`, `solar`, `earthquake`, `fire`, `other`, `cctv`.
 2. Subscribe to each topic by name. Each topic can have its own sound or be muted in the app.
 3. Earthquake and fire come as priority 5. On the phone, allow ntfy to break through Do Not Disturb / Focus.
 
+### iPhone: messages in the app but no pop-up
+Checked 2026-12-15: the server and the wake-up signal worked; the iPhone settings were hiding it.
+- Settings > Notifications > ntfy: Allow Notifications, Lock Screen + Notification Center + Banners, Banner Style
+  Persistent, Sounds, Time Sensitive. If ntfy is not listed, reinstall the app and tap Allow.
+- Not in Scheduled Summary; allowed in every Focus. No banner shows while the ntfy app is open.
+- Server side check: add `log-level: debug` to server.yml, `docker kill -s HUP ntfy`, send a test. Look for
+  "Publishing poll request to https://ntfy.sh/..." and, seconds later, the phone's `GET /<topic>/json?poll=1&id=...`.
+  Remove the line and send HUP again afterwards.
+
 ## Change who receives what
 On the NAS: `docker exec ntfy ntfy access family isp read-only` (or `deny` to remove). `docker exec ntfy ntfy access` lists it.
 Another person: `docker exec -it ntfy ntfy user add NAME`, then give topics the same way.
