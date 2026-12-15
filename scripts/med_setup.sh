@@ -54,6 +54,10 @@ unset patient_pw
 # Your admin login (rey) already reads every topic, including the caregiver one.
 ntfy_cmd access --reset "$PATIENT" >/dev/null 2>&1 || true
 ntfy_cmd access "$PATIENT" "$TOPIC" read-only >/dev/null
+# ntfy keeps one login per server on a phone, so his login also reads the house alerts.
+for topic in isp solar earthquake fire other cctv; do
+  ntfy_cmd access "$PATIENT" "$topic" read-only >/dev/null
+done
 ntfy_cmd access --reset "$APP" >/dev/null 2>&1 || true
 ntfy_cmd access "$APP" "'med-*'" write-only >/dev/null
 
