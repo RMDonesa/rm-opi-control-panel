@@ -3380,7 +3380,8 @@ def update_isp():
     if notice:
         if alert_config.get("isp_failover", True):
             say(notice)
-        ntfy.notify("isp", "Internet: " + (f"now on {new_primary}" if new_primary else "offline"), notice,
+        ntfy.notify("isp", "Internet: " + (f"now on {new_primary}" if new_primary else "all lines down"), notice,
+                    click="https://opi.rmdonesa.com/#member-panel-tab",
                     priority=3 if new_primary == "PLDT" else 4)
 
     return jsonify({"status": "success", "active": new_primary, "data": current_status})
@@ -4489,7 +4490,7 @@ def send_ntfy_cctv(title, message, cam_id=None):
     except Exception as e:
         logger.warning("[NTFY] No snapshot for %s: %s", cam_id, type(e).__name__)
     link = f"https://opi.rmdonesa.com/?cam={cam_id}#cctv-tab" if cam_id else CCTV_LIVE_URL
-    return ntfy.send("cctv", title, message, priority=4, tags="rotating_light", click=link, photo=photo)
+    return ntfy.send("cctv", title, message, priority=4, click=link, photo=photo)
 
 def send_telegram_notification(title, message, bot_token=None, chat_id=None, cam_id=None, link=None):
     """link: optional (url, button text) to use instead of the live camera button."""
@@ -4870,6 +4871,7 @@ EQ_SETTINGS_FILE = os.path.join(BASE_DIR, 'config/earthquake_settings.json')
 EARTHQUAKE_LOCK = threading.Lock()
 IS_EARTHQUAKE_RUNNING = False
 LAST_EQ_TRIGGER_TIME = 0
+EMERGENCY_STOPPED_AT = 0  # last press of STOP ACTIVE ALARM
 
 def load_eq_settings():
     if os.path.exists(EQ_SETTINGS_FILE):
@@ -4896,11 +4898,12 @@ def handle_eq_settings():
 
 @app.route('/api/stop_earthquake', methods=['POST'])
 def stop_earthquake_alert():
-    global IS_EARTHQUAKE_RUNNING, LAST_EQ_TRIGGER_TIME
+    global IS_EARTHQUAKE_RUNNING, LAST_EQ_TRIGGER_TIME, EMERGENCY_STOPPED_AT
     with EARTHQUAKE_LOCK:
         IS_EARTHQUAKE_RUNNING = False
         
     LAST_EQ_TRIGGER_TIME = 0 
+    EMERGENCY_STOPPED_AT = time.time()  # also ends the repeating phone alerts
     
     subprocess.run(["killall", "-q", "mpg123"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return jsonify({"status": "success", "message": "Emergency alarm halted and cooldown reset."}), 200
@@ -4953,7 +4956,8 @@ def earthquake_emergency_fixed_time():
             logger.info("[EMERGENCY] Alarm completed.")
 
     threading.Thread(target=run_siren_sequence, daemon=True).start()
-    ntfy.notify("earthquake", "EARTHQUAKE", "Earthquake detected. Drop, cover and hold on.", priority=5, tags="rotating_light")
+    ntfy.repeat("earthquake", "EARTHQUAKE at home", "Drop, cover and hold on. Go outside when the shaking stops.",
+                stopped=lambda: EMERGENCY_STOPPED_AT > now, tags="rotating_light")
     return jsonify({"status": "success", "message": "Earthquake alarm initiated."}), 200
 
 # ==============================================================================
@@ -5110,8 +5114,9 @@ def smoke_alarm_webhook():
     def hybrid_verify_and_trigger():
         if smoke_alert_is_real(dev_id, ip, room):
             # Background send: the siren below starts at once, whatever ntfy does.
-            ntfy.notify("fire", f"FIRE: smoke in the {room}", f"Smoke detected in the {room}. Evacuate immediately.",
-                        priority=5, tags="fire", key=f"fire-{room}", every=60)
+            started = time.time()
+            ntfy.repeat("fire", f"FIRE: {room}", f"Smoke detected in the {room}. Evacuate now.",
+                        stopped=lambda: EMERGENCY_STOPPED_AT > started, tags="rotating_light")
             run_fire_sequence(room)
 
     threading.Thread(target=hybrid_verify_and_trigger, daemon=True).start()

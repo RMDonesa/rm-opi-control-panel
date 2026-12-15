@@ -44,6 +44,10 @@ class TestSend(Base):
         self.assertEqual(kw["headers"], {"Authorization": "Bearer tk_test"})
         self.assertEqual(kw["params"]["title"], "\U0001f6a8 Smoke")
         self.assertEqual(kw["params"]["priority"], 5)
+        self.assertEqual(kw["params"]["tags"], "fire,fire")
+        self.ntfy.send("isp", "a", "b")
+        self.assertEqual(self.put.call_args[1]["params"]["tags"], "globe_with_meridians")
+        self.assertNotIn("click", self.put.call_args[1]["params"])
         self.assertIsNotNone(kw["timeout"])
 
     def test_photo_is_attached(self):
@@ -92,6 +96,27 @@ class TestNotify(Base):
     def test_never_raises(self):
         with mock.patch.object(ntfy_alerts.threading, "Thread", side_effect=RuntimeError("no threads")):
             self.ntfy.notify("earthquake", "a", "b")
+
+
+class TestRepeat(Base):
+    def test_five_times_then_stops(self):
+        self.ntfy.repeat("fire", "FIRE", "Smoke")
+        texts = [c[1]["params"]["message"] for c in self.put.call_args_list]
+        self.assertEqual(len(texts), 5)
+        self.assertEqual(texts[0], "Smoke")
+        self.assertTrue(texts[4].endswith("Reminder 5 of 5."))
+        self.assertEqual({c[1]["params"]["priority"] for c in self.put.call_args_list}, {5})
+
+    def test_stop_ends_the_repeats(self):
+        sent = []
+        self.put.side_effect = lambda *a, **k: (sent.append(1), mock.Mock(ok=True))[1]
+        self.ntfy.repeat("earthquake", "EQ", "Cover", stopped=lambda: len(sent) >= 2)
+        self.assertEqual(len(sent), 2)
+
+    def test_switch_off_sends_none(self):
+        self.ntfy.save({"fire": False})
+        self.ntfy.repeat("fire", "FIRE", "Smoke")
+        self.put.assert_not_called()
 
 
 class TestSettings(Base):
