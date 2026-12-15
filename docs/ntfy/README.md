@@ -12,9 +12,11 @@
 | `family` | all six topics | nothing |
 | `papa` | all six topics + his medicine topic `med-f42f35` | nothing |
 | `med-app` | nothing | `med-*` topics (medication reminder) |
-| `opi-panel` | nothing | all six topics |
+| `opi-panel` | nothing | all six topics + `admin` |
 
-Topics: `isp`, `solar`, `earthquake`, `fire`, `other`, `cctv`.
+Topics: `isp`, `solar`, `earthquake`, `fire`, `other`, `cctv`, plus `admin` for alerts set to "Admin only"
+on the Alerts tab (`alert_routes.py`). Only `rey` reads `admin`; subscribe to it on the admin phone.
+Which alerts go to ntfy at all is set per alert on the Alerts tab; the old per-topic switches are no longer used.
 
 ## Phone
 1. Install the ntfy app. In its settings set the default server to `https://ntfy.rmdonesa.com` and add your login.

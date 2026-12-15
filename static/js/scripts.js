@@ -4300,14 +4300,6 @@ function loadAlertSettings() {
     fetch('/api/alerts').then(r => r.json()).then(data => {
         window.currentAlertSettingsCache = data;
 
-        document.getElementById('alert-discharge').checked = data.high_discharge;
-        document.getElementById('alert-soc').checked = data.low_soc;
-        document.getElementById('alert-full').checked = data.full_charge;
-        document.getElementById('alert-isp').checked = data.isp_failover !== false; 
-        document.getElementById('alert-overload').checked = data.overload_warning !== false;
-        document.getElementById('alert-inverter').checked = data.inverter_alarm !== false;
-        document.getElementById('alert-peaksun').checked = data.peak_sun !== false;
-        document.getElementById('alert-sunset').checked = data.sunset_alert !== false;
         
         if (data.volume !== undefined) {
             document.getElementById('alert-volume').value = data.volume;
@@ -4358,14 +4350,6 @@ document.querySelectorAll('.mute-config-row').forEach(row => {
 });
 
     const data = {
-        high_discharge: document.getElementById('alert-discharge').checked,
-        low_soc: document.getElementById('alert-soc').checked,
-        full_charge: document.getElementById('alert-full').checked,
-        isp_failover: document.getElementById('alert-isp').checked,
-        overload_warning: document.getElementById('alert-overload').checked,
-        inverter_alarm: document.getElementById('alert-inverter').checked,
-        peak_sun: document.getElementById('alert-peaksun').checked,
-        sunset_alert: document.getElementById('alert-sunset').checked,
         volume: parseInt(document.getElementById('alert-volume').value),
         tts_volume: parseInt(document.getElementById('tts-volume').value),
         tts_voice: (document.getElementById('alert-voice') && document.getElementById('alert-voice').value)
