@@ -23,6 +23,7 @@ class Base(unittest.TestCase):
         for target, name, kw in ((opi.auth_sessions, "is_active", {"return_value": True}),
                                  (opi.threading, "Thread", {"side_effect": self.run_now}),
                                  (opi.ntfy, "notify", {"side_effect": lambda c, *a, **k: self.order.append(c)}),
+                                 (opi.ntfy, "repeat", {"side_effect": lambda c, *a, **k: self.order.append(c)}),
                                  (opi, "run_fire_sequence", {"side_effect": lambda *a, **k: self.order.append("siren")}),
                                  (opi, "smoke_alert_is_real", {"return_value": True}),
                                  (opi, "say", {})):
@@ -51,20 +52,24 @@ class TestEmergencies(Base):
         self.addCleanup(setattr, opi, "IS_EARTHQUAKE_RUNNING", False)
         self.assertEqual(self.post("/api/webhook/earthquake", {}).status_code, 200)
         self.assertEqual(self.order, ["siren", "earthquake"])
-        self.assertEqual(self.notify.call_args[1]["priority"], 5)
         self.post("/api/webhook/earthquake", {})  # duplicate within 2 minutes
         self.assertEqual(self.order, ["siren", "earthquake"])
+        stopped = self.repeat.call_args[1]["stopped"]
+        self.assertFalse(stopped())
+        self.client.post("/api/stop_earthquake", headers=SAME)
+        self.assertTrue(stopped())
 
     def test_real_smoke_notifies_and_sounds(self):
         self.post("/api/webhook/smoke_alarm", {"room": "Sala"})
         self.assertEqual(self.order, ["fire", "siren"])
-        self.assertIn("Sala", self.notify.call_args[0][1])
+        self.assertIn("Sala", self.repeat.call_args[0][1])
 
     def test_battery_check_and_siren_test_do_not_notify(self):
         self.post("/api/webhook/smoke_alarm", {"room": "Console UI"})
         self.smoke_alert_is_real.return_value = False
         self.post("/api/webhook/smoke_alarm", {"room": "Sala"})
         self.notify.assert_not_called()
+        self.repeat.assert_not_called()
 
 
 class TestIsp(Base):

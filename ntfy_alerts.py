@@ -19,9 +19,14 @@ SWITCHES = ("isp", "solar", "earthquake", "fire", "other")  # Alerts tab
 TOPICS = SWITCHES + ("cctv",)                               # cctv is switched on the CCTV tab
 NAMES = {"isp": "ISP", "solar": "Solar and battery", "earthquake": "Earthquake", "fire": "Fire and smoke",
          "other": "Other", "cctv": "CCTV"}
+# ntfy turns these tags into the emoji shown before the title, on iPhone and Android.
+EMOJI = {"isp": "globe_with_meridians", "solar": "battery", "earthquake": "volcano", "fire": "fire",
+         "other": "wrench", "cctv": "video_camera"}
 URGENT = 5
+REPEATS, REPEAT_GAP = 5, 60  # urgent alerts: sent this many times, this many seconds apart
 URGENT_TRIES, RETRY_SECS = 4, 5
 TIMEOUT = (4, 15)
+TEST_LINK = "https://opi.rmdonesa.com/#alerts-tab"
 _state = {"ntfy": None}
 
 
@@ -69,8 +74,10 @@ class Ntfy:
         if not url or not token:
             return False, "Set NTFY_URL and NTFY_TOKEN in .env"
         # Query parameters instead of headers: headers cannot carry emoji.
-        params = {"title": title, "message": message, "priority": priority}
-        params.update({k: v for k, v in (("tags", tags), ("click", click)) if v})
+        params = {"title": title, "message": message, "priority": priority,
+                  "tags": ",".join(t for t in (EMOJI[category], tags) if t)}
+        if click:
+            params["click"] = click
         if photo:
             params["filename"] = f"{category}.jpg"
         info = ""
@@ -108,6 +115,22 @@ class Ntfy:
         try:
             threading.Thread(target=self._run, daemon=True,
                              args=(category, key or category, every, (title, message), kwargs)).start()
+        except Exception as exc:
+            logger.error("[NTFY] %s alert not started: %s", category, type(exc).__name__)
+
+    def repeat(self, category, title, message, stopped=lambda: False, times=REPEATS, gap=REPEAT_GAP, **kwargs):
+        """Urgent alert, sent `times` times `gap` seconds apart (an iPhone sounds once per alert).
+        Stops early once stopped() is true. Background, never raises."""
+        def run():
+            for n in range(1, times + 1):
+                if n > 1:
+                    time.sleep(gap)
+                    if stopped():
+                        return
+                text = message if n == 1 else f"{message}\nReminder {n} of {times}."
+                self._run(category, None, 0, (title, text), {"priority": URGENT, **kwargs})
+        try:
+            threading.Thread(target=run, daemon=True).start()
         except Exception as exc:
             logger.error("[NTFY] %s alert not started: %s", category, type(exc).__name__)
 
@@ -150,5 +173,5 @@ def ntfy_test():
     if category not in TOPICS:
         return jsonify({"status": "error", "message": "Unknown category"}), 400
     ok, info = _state["ntfy"].send(category, f"Test: {NAMES[category]}", "This is only a test. Nothing is wrong.",
-                                   tags="white_check_mark")
+                                   tags="white_check_mark", click=TEST_LINK)
     return jsonify({"status": "success" if ok else "error", "message": info}), 200 if ok else 502
