@@ -173,6 +173,7 @@
     $('tv-cam-close').addEventListener('click', closeCamera);
     root.document.addEventListener('keydown', onKey);
     root.document.addEventListener('visibilitychange', () => (root.document.hidden ? stopTimers() : startTimers()));
+    root.tvApi = { switchCam };
     startTimers();
     tiles()[0].focus();
   }

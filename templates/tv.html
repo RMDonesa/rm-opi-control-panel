@@ -7,8 +7,9 @@
   <meta name="color-scheme" content="dark">
   <title>RM OPi · TV</title>
   <link rel="stylesheet" href="/static/css/theme.css?v=tv1">
-  <link rel="stylesheet" href="/static/css/tv.css?v=1">
-  <script src="/static/js/tv.js?v=1" defer></script>
+  <link rel="stylesheet" href="/static/css/tv.css?v=2">
+  <script src="/static/js/tv.js?v=2" defer></script>
+  <script src="/static/js/tv_idle.js?v=1" defer></script>
 </head>
 <body class="tv">
   <main id="tv-app" class="tv-app">
@@ -73,6 +74,18 @@
     <p id="tv-cam-full-label" class="tv-cam-full__label"></p>
     <p class="tv-msg tv-msg--error">No signal</p>
     <button id="tv-cam-close" class="tv-cam-close" type="button">Close</button>
+  </div>
+
+  <div id="tv-idle" class="tv-idle" hidden>
+    <div id="tv-idle-card" class="tv-idle__card">
+      <p id="tv-idle-alarm" class="tv-idle__alarm" hidden>Earthquake alarm is sounding</p>
+      <p id="tv-idle-time" class="tv-idle__time"></p>
+      <p id="tv-idle-date" class="tv-idle__date"></p>
+      <p id="tv-idle-power" class="tv-idle__power"></p>
+      <p id="tv-idle-grid" class="tv-idle__grid"></p>
+      <img id="tv-idle-cam" class="tv-idle__cam" alt="Camera" hidden>
+      <p id="tv-idle-cam-label" class="tv-idle__grid"></p>
+    </div>
   </div>
 </body>
 </html>

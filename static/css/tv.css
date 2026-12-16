@@ -98,3 +98,19 @@
   .tv-tile { min-height: 0; overflow: hidden; }
   .tv-camera img { flex: 1; min-height: 0; aspect-ratio: auto; }
 }
+
+/* Idle view (tv_idle.js): dim, drifting card so nothing stays put on an OLED. */
+.tv-idle { position: fixed; inset: 0; z-index: 20; background: #000; cursor: none; }
+.tv-idle[hidden] { display: none; }
+.tv-idle__card { position: absolute; padding: 3vw; text-align: center; opacity: .7; transition: left 3s ease, top 3s ease, transform 3s ease; }
+.tv-idle--alarm .tv-idle__card { opacity: 1; }
+.tv-idle__card p { margin: 0; }
+.tv-idle__time { font-size: clamp(48px, 9vw, 190px); font-weight: 800; line-height: 1; color: var(--ink-2, #b3bac4); font-variant-numeric: tabular-nums; }
+.tv-idle__date, .tv-idle__power { font-size: clamp(18px, 1.9vw, 40px); color: var(--ink-3, #828b97); margin-top: .4em !important; }
+.tv-idle__grid { font-size: clamp(14px, 1.2vw, 26px); color: var(--ink-3, #828b97); margin-top: .4em !important; }
+.tv-idle__grid[data-up="0"] { color: var(--line-safety, #e5452f); font-weight: 700; }
+.tv-idle__cam { display: block; width: 32vw; aspect-ratio: 16 / 9; object-fit: cover; margin: 1.5vw auto 0; border-radius: .8vw; filter: brightness(.8); }
+.tv-idle__cam[hidden] { display: none; }
+.tv-idle__alarm { margin-bottom: 1vw !important; padding: .4em .8em; border-radius: .5em; background: var(--line-safety, #e5452f); color: #fff; font-size: clamp(20px, 2.2vw, 48px); font-weight: 800; }
+.tv-idle__alarm[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .tv-idle__card { transition: none; } }
