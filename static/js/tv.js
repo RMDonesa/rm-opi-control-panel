@@ -119,6 +119,7 @@
 
   function switchCam(step) {
     camIdx = (camIdx + step + CAMS.length) % CAMS.length;
+    [$('tv-cam-img'), $('tv-cam-full-img')].forEach(img => img.removeAttribute('src')); // never show the old camera
     setTile('tile-camera', 'loading');
     loadFrame();
   }

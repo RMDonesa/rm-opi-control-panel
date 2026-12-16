@@ -24,7 +24,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.4em;
-  min-height: 15vw;
+  min-height: 10vw;
   padding: 1.6vw 1.8vw;
   box-sizing: border-box;
   background: var(--panel, #161a20);
@@ -89,3 +89,12 @@
 .tv-cam-full__label { position: absolute; left: 2vw; bottom: 2vw; margin: 0; padding: .4em .8em; border-radius: .5em; background: rgba(0, 0, 0, .6); font-size: clamp(16px, 1.5vw, 32px); }
 .tv-cam-full > .tv-msg--error { position: absolute; font-size: clamp(24px, 3vw, 64px); }
 .tv-cam-close { position: absolute; top: 2vw; right: 2vw; padding: .5em 1.2em; border-radius: .5em; border: 3px solid var(--line-power, #f2a900); background: rgba(0, 0, 0, .6); color: #fff; font: inherit; font-size: clamp(16px, 1.5vw, 32px); }
+
+@media (min-width: 641px) {
+  /* Whole page on one TV screen: no scrolling with the remote. */
+  .tv-app { height: 100vh; display: flex; flex-direction: column; }
+  .tv-grid { flex: 1; min-height: 0; grid-template-rows: 1.3fr 1.35fr auto; }
+  .tv { overflow: hidden; }
+  .tv-tile { min-height: 0; overflow: hidden; }
+  .tv-camera img { flex: 1; min-height: 0; aspect-ratio: auto; }
+}
