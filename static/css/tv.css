@@ -1,0 +1,91 @@
+/* TV page (/tv). Sized for a 1920×1080 browser viewed from a couch; uses theme.css colours. */
+.tv {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ground, #0e1115);
+  color: var(--ink, #eef0f3);
+  font-family: "Overpass", system-ui, sans-serif;
+}
+.tv-app { padding: 2.5vw 3vw; box-sizing: border-box; }
+
+.tv-grid {
+  --tv-cols: 3;
+  display: grid;
+  grid-template-columns: repeat(var(--tv-cols), 1fr);
+  gap: 1.6vw;
+}
+@media (max-width: 640px) {
+  .tv-grid { --tv-cols: 1; gap: 12px; }
+  .tv-app { padding: 16px; }
+}
+
+.tv-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  min-height: 15vw;
+  padding: 1.6vw 1.8vw;
+  box-sizing: border-box;
+  background: var(--panel, #161a20);
+  border: 3px solid var(--rule, #2a3039);
+  border-radius: 1.2vw;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  outline: none;
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.tv-tile:focus, .tv-tile:focus-visible {
+  border-color: var(--line-power, #f2a900);
+  box-shadow: 0 0 0 6px rgba(242, 169, 0, .25);
+  transform: scale(1.03);
+}
+@media (prefers-reduced-motion: reduce) { .tv-tile { transition: none; } .tv-tile:focus { transform: none; } }
+
+.tv-label { margin: 0; font-size: clamp(16px, 1.5vw, 32px); font-weight: 700; color: var(--ink-2, #b3bac4); }
+.tv-hint { font-weight: 400; font-size: .75em; color: var(--ink-3, #828b97); margin-left: .5em; }
+.tv-big { margin: 0; font-size: clamp(36px, 4.2vw, 88px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tv-sub { margin: 0; font-size: clamp(16px, 1.5vw, 32px); color: var(--ink-2, #b3bac4); }
+.tv-note { margin: 0; margin-top: auto; font-size: clamp(13px, 1.1vw, 24px); color: var(--ink-3, #828b97); }
+.tv-note[data-up="0"] { color: var(--line-safety, #e5452f); font-weight: 700; }
+
+.tv-bar { height: .8vw; min-height: 8px; background: var(--panel-2, #1d222a); border-radius: 99px; overflow: hidden; }
+.tv-bar span { display: block; height: 100%; width: 0; background: var(--line-power, #f2a900); transition: width .4s ease; }
+
+.tv-isp { list-style: none; margin: 0; padding: 0; display: grid; gap: .3em; font-size: clamp(18px, 1.8vw, 38px); font-weight: 700; }
+.tv-isp li::before { content: "●"; margin-right: .4em; color: #3fb950; }
+.tv-isp li[data-up="0"]::before { color: var(--line-safety, #e5452f); }
+.tv-isp li[data-up="0"] { color: var(--ink-3, #828b97); }
+
+.tv-camera img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .6vw; background: #000; }
+.tv-movies .tv-big { color: var(--line-power, #f2a900); }
+
+/* Loading / error / empty / stale states */
+.tv-msg { display: none; margin: 0; font-size: clamp(16px, 1.5vw, 32px); color: var(--ink-3, #828b97); }
+[data-state="loading"] > .tv-msg--loading,
+[data-state="error"] > .tv-msg--error,
+[data-state="empty"] > .tv-msg--empty { display: block; }
+.tv-tile[data-state="loading"] > :not(.tv-label):not(.tv-msg),
+.tv-tile[data-state="empty"] > :not(.tv-label):not(.tv-msg),
+.tv-tile[data-state="error"]:not(.tv-camera) > :not(.tv-label):not(.tv-msg) { display: none; }
+[data-state="error"] > .tv-msg--error { color: var(--line-safety, #e5452f); font-weight: 700; }
+.tv-tile[data-state="stale"] .tv-big { color: var(--ink-3, #828b97); }
+.tv-tile[data-state="stale"] .tv-note { color: var(--line-power, #f2a900); font-weight: 700; }
+.tv-camera[data-state="error"] img { opacity: .25; }
+
+.tv-alarm {
+  margin-bottom: 1.6vw; padding: 1.2vw 1.8vw; border-radius: 1vw;
+  background: var(--line-safety, #e5452f); color: #fff;
+  font-size: clamp(20px, 2.2vw, 48px); font-weight: 800; text-align: center;
+}
+.tv-alarm[hidden] { display: none; }
+
+/* Full-screen camera */
+.tv-cam-full { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; z-index: 10; }
+.tv-cam-full[hidden] { display: none; }
+.tv-cam-full img { width: 100%; height: 100%; object-fit: contain; }
+.tv-cam-full__label { position: absolute; left: 2vw; bottom: 2vw; margin: 0; padding: .4em .8em; border-radius: .5em; background: rgba(0, 0, 0, .6); font-size: clamp(16px, 1.5vw, 32px); }
+.tv-cam-full > .tv-msg--error { position: absolute; font-size: clamp(24px, 3vw, 64px); }
+.tv-cam-close { position: absolute; top: 2vw; right: 2vw; padding: .5em 1.2em; border-radius: .5em; border: 3px solid var(--line-power, #f2a900); background: rgba(0, 0, 0, .6); color: #fff; font: inherit; font-size: clamp(16px, 1.5vw, 32px); }

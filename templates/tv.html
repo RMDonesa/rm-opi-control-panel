@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <title>RM OPi · TV</title>
+  <link rel="stylesheet" href="/static/css/theme.css?v=tv1">
+  <link rel="stylesheet" href="/static/css/tv.css?v=1">
+  <script src="/static/js/tv.js?v=1" defer></script>
+</head>
+<body class="tv">
+  <main id="tv-app" class="tv-app">
+    <div id="tv-alarm" class="tv-alarm" role="alert" hidden>Earthquake alarm is sounding</div>
+
+    <div id="tv-grid" class="tv-grid">
+      <div class="tv-tile tv-clock" tabindex="0" data-state="ok">
+        <p id="tv-time" class="tv-big">--:--</p>
+        <p id="tv-date" class="tv-sub"></p>
+      </div>
+
+      <div id="tile-solar" class="tv-tile" tabindex="0" data-state="loading">
+        <h2 class="tv-label">Solar now</h2>
+        <p id="tv-pv" class="tv-big">—</p>
+        <p id="tv-load" class="tv-sub"></p>
+        <p id="tv-updated" class="tv-note"></p>
+        <p class="tv-msg tv-msg--loading">Loading…</p>
+        <p class="tv-msg tv-msg--error">Can't reach the dashboard</p>
+        <p class="tv-msg tv-msg--empty">No inverter data yet</p>
+      </div>
+
+      <div id="tile-battery" class="tv-tile" tabindex="0" data-state="loading">
+        <h2 class="tv-label">Battery</h2>
+        <p id="tv-soc" class="tv-big">—</p>
+        <div class="tv-bar"><span id="tv-soc-bar"></span></div>
+        <p id="tv-estimate" class="tv-sub"></p>
+        <p id="tv-gridv" class="tv-note"></p>
+        <p class="tv-msg tv-msg--loading">Loading…</p>
+        <p class="tv-msg tv-msg--error">Can't reach the dashboard</p>
+        <p class="tv-msg tv-msg--empty">No battery data yet</p>
+      </div>
+
+      <div id="tile-internet" class="tv-tile" tabindex="0" data-state="loading">
+        <h2 class="tv-label">Internet</h2>
+        <ul id="tv-isp" class="tv-isp"></ul>
+        <p class="tv-msg tv-msg--loading">Loading…</p>
+        <p class="tv-msg tv-msg--error">Can't reach the dashboard</p>
+      </div>
+
+      <button id="tile-camera" class="tv-tile tv-camera" type="button" data-state="loading">
+        <h2 class="tv-label">Cameras <span class="tv-hint">OK to enlarge</span></h2>
+        <img id="tv-cam-img" alt="Camera preview">
+        <p id="tv-cam-label" class="tv-note"></p>
+        <p class="tv-msg tv-msg--error">No signal</p>
+      </button>
+
+      <a class="tv-tile tv-action tv-movies" href="/movies/go" data-state="ok">
+        <h2 class="tv-label">Movies</h2>
+        <p class="tv-big">▶</p>
+        <p class="tv-sub">Open Jellyfin</p>
+      </a>
+
+      <a class="tv-tile tv-action" href="/?full=1" data-state="ok">
+        <h2 class="tv-label">Full dashboard</h2>
+        <p class="tv-sub">Switch this TV to the full version</p>
+      </a>
+    </div>
+  </main>
+
+  <div id="tv-cam-full" class="tv-cam-full" data-state="loading" hidden>
+    <img id="tv-cam-full-img" alt="Camera">
+    <p id="tv-cam-full-label" class="tv-cam-full__label"></p>
+    <p class="tv-msg tv-msg--error">No signal</p>
+    <button id="tv-cam-close" class="tv-cam-close" type="button">Close</button>
+  </div>
+</body>
+</html>

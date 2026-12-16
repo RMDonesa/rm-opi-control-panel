@@ -31,6 +31,7 @@ POLICY = {
     "/": PUBLIC,
     "/login": PUBLIC,
     "/robots.txt": PUBLIC,
+    "/tv": PUBLIC,  # light TV page; sends signed-out visitors to the login on /
     "/logout": PUBLIC,
     "/static/<path:filename>": PUBLIC,
     "/api/cctv_auth": PUBLIC,  # answers 204 or 401 itself, for nginx auth_request
