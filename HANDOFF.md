@@ -1,29 +1,32 @@
 # Handoff
 
 - **Date:** 2026-12-16
-- **Current branch:** `main` (feat/cctv-ptz and feat/cctv-audio merged, pushed, deployed)
+- **Current branch:** `feat/cctv-clips` (same code as `main` = `ca20528`, pushed and deployed; only this handoff commit is local)
 - **Last AI used:** Claude Code desktop, Opus 5.5
 
 ## Completed & verified
-- **PTZ joystick (admin only):** `cctv_ptz.py` `/api/cctv_ptz/<cam>` (each call = move then stop), `/api/cctv_ptz/cams`. iCSee via DVRIP 1400, Tapo via ONVIF (asked via GetCapabilities; cam_91 C100 has no PTZ, so no pad). Pad hidden behind a round toggle button on the fullscreen cam. Verified on Pi: frame-diff showed cams 49/54/79 really move; 375px mock preview checked.
-- **Listen + hold-to-talk (all members):** `cctv_audio.py` proxies go2rtc AAC of `<cam>_audio`; talk uploads a clip that go2rtc fetches from `/api/cctv_audio/clip/<token>` (PUBLIC, LAN only, 2 min) and plays on `<cam>_talk`. Listen verified on all 4 cams. Talk proven on 49 and 54 (beep heard by the camera's own mic); cam_91 Tapo heard by user.
-- **NAS go2rtc.yaml:** added `cam_{49,54,79,91}_audio` (ffmpeg AAC), `cam_{49,54,79}_talk` (dvrip backchannel), and the user added `cam_91_talk` (tapo:// with the Tapo account password). Backup: `go2rtc.yaml.bak-20261216-audio`. No ports changed.
-- Access policy lists all new routes; tests: `test_cctv_ptz.py`, `test_cctv_audio.py`, `test_access_control.py` pass (44 + subtests).
+- **CCTV alarm video clips (live):** on an alarm, after the snapshot alerts, `cctv_clip.ClipRecorder.request` (hooked in `cctv_alarm._fire_alarm` via `clip_fn`) SSHes to the NAS: `cctv_clip.sh start <cam> 90 <kind> [tg]`. The NAS detaches and pulls `<cam>_high` from go2rtc (`/api/stream.mp4?duration=90`, no ffmpeg) into `/mnt/cache_drive/cctv_clips/<day>/`. One clip per camera at a time (Pi guard + NAS `flock`).
+- **Telegram copy:** if the alarm uses Telegram, the Pi passes the bot token, chat id and caption on SSH stdin (from `CCTV_TELEGRAM_BOT_TOKEN`/`TELEGRAM_BOT_TOKEN`, `CCTV_TELEGRAM_CHAT_ID`/`TELEGRAM_CHAT_ID`; never on disk or argv). The NAS records `<cam>_low&video=h264` (~3 MB) at the same time and sends it with `sendVideo`. A failed upload leaves the clip untouched.
+- **Daily move:** Unraid User Script `CCTV_Clips_Mover` at 03:35 runs `cctv_clips_mover.sh` → `/mnt/main_data/Backup/cctv_clips`, keeps 30 days, and doesn't touch the HDD when there's nothing to move. Schedule backups: `schedule.json` and `customSchedule.cron` `.bak-20261216-cctvclips`.
+- NAS scripts live in `/mnt/cache_drive/appdata/cctv_clips/` (sources in repo `nas/`).
+- Verified: tests `tests/test_cctv_clip.py` + alarm tests (191 pass locally); short clips from all 4 cams (cam_54/79 = HEVC, 49/91 = H.264); busy and bad-input rejection; mover + prune on test folders; failed-upload path. Real clip `cam_49_234153_test.mp4` (90 s, 25.5 MB) saved and Telegram `sendVideo` ok. Pi rebuilt with `compose up -d --build`, healthy.
 
 ## Files modified
-`cctv_ptz.py`, `cctv_audio.py` (new), `static/js/cctv_ptz.js`, `static/js/cctv_audio.js`, `static/css/cctv_ptz.css`, `static/css/cctv_audio.css` (new), `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/scripts.js` (removed dead `sendPtzCmd`), tests, `docs/CODEMAP.md`.
+`cctv_clip.py` (new), `nas/cctv_clip.sh`, `nas/cctv_clips_mover.sh` (new), `cctv_alarm.py`, `app.py` (`_cctv_clip_telegram`, `CCTV_CLIPS`), `docker/docker-compose.yml`, `tests/test_cctv_clip.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`.
 
 ## Not verified / risks
-- cam_79 talk: go2rtc delivers audio but its mic didn't hear the beep; speaker unconfirmed (user away).
-- Buttons not tried in a real phone browser by Claude (needs admin login); iOS MediaRecorder (audio/mp4) path untested live.
-- Listen through NPM relies on `X-Accel-Buffering: no`; untested from outside the LAN.
-- PTZ moves may not return cameras to the exact start view.
+- The first real 03:35 move to the HDD hasn't run yet.
+- No pre-alarm footage; no audio in clips; HEVC full clips (cam_54/79) may not play in Chrome.
+- The Pi uses the full-access backup SSH key (not a forced command).
+- Small Telegram copy not yet seen by the user in the chat (API said ok).
+- Carried over: cam_79 talk speaker unconfirmed (check iCSee speaker volume).
+- The shared checkout's local `main` is behind `origin/main`: `git pull` there.
 
 ## Current bug / blocker
 None.
 
 ## Exact next step
-User: hold the mic on cam_79 while near it; if silent, check its speaker volume in the iCSee app.
+After 03:35 on 2026-12-17: `ssh nas ls /mnt/main_data/Backup/cctv_clips/2026-12-16/` should list `cam_49_234153_test.mp4`, and the SSD folder should be empty.
 
 ## Suggested model for next step
-Sonnet 5.5 (routine checks / small UI tweaks).
+Sonnet 5.5 (routine check).
