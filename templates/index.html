@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_ptz.css?v=3" />
   <link rel="stylesheet" href="/static/css/cctv_audio.css?v=1" />
+  <link rel="stylesheet" href="/static/css/cctv_clips.css?v=1" />
   <script src="/static/js/tv_redirect.js?v=1" defer></script>
   <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
@@ -49,6 +50,9 @@
   <script src="/static/js/cctv_alarm.js?v=8" defer></script>
   <script src="/static/js/cctv_ptz.js?v=4" defer></script>
   <script src="/static/js/cctv_audio.js?v=1" defer></script>
+  <script src="/static/js/cctv_clips_model.js?v=1" defer></script>
+  <script src="/static/js/cctv_clips_player.js?v=1" defer></script>
+  <script src="/static/js/cctv_clips.js?v=1" defer></script>
   <script src="/static/js/powerline.js?v=2" defer></script>
   <script src="/static/js/nav.js?v=1" defer></script>
   <script src="/static/js/motion.js?v=1" defer></script>
@@ -1290,6 +1294,9 @@
 
             <button onclick="launchICSeeApp()" class="flex shrink-0 items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] uppercase px-2.5 py-1 rounded tracking-wide transition-all active:scale-95 shadow-md">
                 <span>📱</span> Open iCSee
+            </button>
+            <button type="button" onclick="openCctvClips()" aria-label="Saved clips" class="flex shrink-0 items-center gap-1.5 bg-gray-700 hover:bg-gray-600 text-white font-bold text-[11px] uppercase px-2.5 py-1 rounded tracking-wide transition-all active:scale-95 shadow-md">
+                <span>🎞</span> Clips
             </button>
         </div>
         <button onclick="closeCctvModal()" aria-label="Close CCTV" class="shrink-0 text-gray-400 hover:text-white text-3xl leading-none font-light px-2 focus:outline-none transition-colors">&times;</button>

@@ -7,9 +7,12 @@
 # folders as alarm clips, so the daily mover archives them). Each recording ends on "stop"
 # or after <cap_seconds>, whichever comes first. Separate lock from alarm clips, so motion
 # clips keep working during an emergency.
+# Each camera also gets a small H.264 copy of <cam>_low for the whole recording (<name>_sd.mp4),
+# so the panel's clip gallery can play HEVC cameras on any browser.
 # With "tg": reads 3 lines on stdin (bot token, chat id, caption; never stored on disk) and also
 # records the first TG_SECS of each camera as a small H.264 copy (<cam>_low), sent to Telegram
-# one by one with sendVideo. A failed upload never touches the full recordings.
+# one by one with sendVideo. In the caption "{cam}" becomes the camera id and "{clip}" the
+# camera's "<day>/<file>" (panel link). A failed upload never touches the full recordings.
 # Exit codes: 0 ok, 2 bad arguments, 3 already recording.
 set -u
 ROOT="${CCTV_CLIP_ROOT:-/mnt/cache_drive/cctv_clips}"
@@ -54,7 +57,7 @@ if [[ "$MODE" == "start" ]]; then
         [[ "$TG_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ && "$TG_CHAT" =~ ^(-?[0-9]+|@[A-Za-z0-9_]+)$ ]] \
             || { TG_TOKEN=""; TG_CHAT=""; echo "note: telegram details missing, recording only"; }
     fi
-    export TG_TOKEN TG_CHAT TG_CAPTION="${TG_CAPTION:0:180}"
+    export TG_TOKEN TG_CHAT TG_CAPTION="${TG_CAPTION:0:400}"
     setsid nohup "$0" run "$KIND" "$CAP" "$@" >/dev/null 2>&1 < /dev/null &
     echo "started $ROOT/$(date +%F)"
     exit 0
@@ -64,7 +67,7 @@ fi
 TG_TOKEN="${TG_TOKEN:-}"; TG_CHAT="${TG_CHAT:-}"; TG_CAPTION="${TG_CAPTION:-}"
 send_short_clips() {
     # Small copies first (all cameras at once), then one upload per camera.
-    local cam small resp
+    local cam small resp cap
     for cam in "$@"; do
         curl -sS --fail --max-time $((TG_SECS + 30)) -o "$LOCKS/emerg_${cam}_tg.mp4" \
             "$GO2RTC/api/stream.mp4?src=${cam}_low&video=h264&duration=${TG_SECS}" &
@@ -72,11 +75,14 @@ send_short_clips() {
     wait
     for cam in "$@"; do
         small="$LOCKS/emerg_${cam}_tg.mp4"
+        cap="${TG_CAPTION//\{cam\}/$cam}"
+        [[ "$TG_CAPTION" == *"{cam}"* ]] || cap="$cap · $cam"
+        cap="${cap//\{clip\}/$(basename "$DIR")/${cam}_${STAMP}_${KIND}.mp4}"
         if [[ -s "$small" ]] && (( $(stat -c %s "$small") > 20000 )); then
             # Token goes to curl on stdin (-K -), so it never shows in the process list.
             resp=$(printf 'url = "https://api.telegram.org/bot%s/sendVideo"\n' "$TG_TOKEN" \
                 | curl -sS --max-time 120 -K - --form-string "chat_id=$TG_CHAT" \
-                    --form-string "caption=$TG_CAPTION · $cam" --form-string "supports_streaming=true" \
+                    --form-string "caption=$cap" --form-string "supports_streaming=true" \
                     -F "video=@$small;type=video/mp4")
             if [[ "$resp" == *'"ok":true'* ]]; then logger -t cctv_emergency "telegram sent $cam"
             else logger -t cctv_emergency "telegram failed $cam"; fi
@@ -94,8 +100,11 @@ mkdir -p "$DIR"
 FILES=()
 for CAM in "$@"; do
     TMP="$DIR/${CAM}_${STAMP}_${KIND}.part"
-    FILES+=("$TMP")
+    SD_TMP="$DIR/${CAM}_${STAMP}_${KIND}_sd.part"
+    FILES+=("$TMP" "$SD_TMP")
     curl -sS --fail --max-time "$CAP" -o "$TMP" "$GO2RTC/api/stream.mp4?src=${CAM}_high" &
+    echo $! >> "$PIDS"
+    curl -sS --fail --max-time "$CAP" -o "$SD_TMP" "$GO2RTC/api/stream.mp4?src=${CAM}_low&video=h264" &
     echo $! >> "$PIDS"
 done
 logger -t cctv_emergency "recording $# cameras ($KIND, cap ${CAP}s) into $DIR"
@@ -103,7 +112,8 @@ logger -t cctv_emergency "recording $# cameras ($KIND, cap ${CAP}s) into $DIR"
 wait
 rm -f "$PIDS"
 for TMP in "${FILES[@]}"; do
-    if [[ -s "$TMP" ]] && (( $(stat -c %s "$TMP") > 50000 )); then
+    MIN=50000; [[ "$TMP" == *_sd.part ]] && MIN=20000
+    if [[ -s "$TMP" ]] && (( $(stat -c %s "$TMP") > MIN )); then
         mv -f "$TMP" "${TMP%.part}.mp4"
         logger -t cctv_emergency "saved ${TMP%.part}.mp4 ($(stat -c %s "${TMP%.part}.mp4") bytes)"
     else

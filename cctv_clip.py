@@ -71,13 +71,27 @@ def nas_ssh_argv(remote_cmd: str, env=None) -> list:
     return cmd + [f"{user}@{host}", remote_cmd]
 
 
+DEFAULT_LINK_BASE = "https://opi.rmdonesa.com"
+CAPTION_MAX = 400
+
+
+def clip_link_suffix(env=None) -> str:
+    """Caption tail with a gallery link; the NAS swaps {clip} for "<day>/<file>".
+    Base from CCTV_CLIPS_LINK_BASE ("off" = no link)."""
+    env = os.environ if env is None else env
+    base = str(env.get("CCTV_CLIPS_LINK_BASE") or DEFAULT_LINK_BASE).strip().rstrip("/")
+    if base.lower() == "off" or not base.startswith("http"):
+        return ""
+    return f" · ▶ {base}/?clip={{clip}}#cctv-tab"
+
+
 def _one_line(value) -> str:
     return " ".join(str(value or "").split())
 
 
 def telegram_stdin(token: str, chat_id: str, caption: str) -> str:
     """The 3 lines cctv_clip.sh reads in "tg" mode."""
-    return f"{_one_line(token)}\n{_one_line(chat_id)}\n{_one_line(caption)[:200]}\n"
+    return f"{_one_line(token)}\n{_one_line(chat_id)}\n{_one_line(caption)[:CAPTION_MAX]}\n"
 
 
 def _default_runner(argv: list, stdin_text: str = None):
@@ -111,7 +125,10 @@ class ClipRecorder:
             return None
         if not creds or not all(creds[:2]):
             return None
-        return telegram_stdin(creds[0], creds[1], caption)
+        # Trim the text, never the link (Telegram links must stay whole).
+        suffix = clip_link_suffix()
+        text = _one_line(caption)[:CAPTION_MAX - len(suffix)]
+        return telegram_stdin(creds[0], creds[1], text + suffix)
 
     def request(self, cam_id: str, kind: str = "motion", telegram: bool = False, caption: str = "") -> str:
         """Start a clip for cam_id (and a Telegram copy if asked). Returns started, busy,

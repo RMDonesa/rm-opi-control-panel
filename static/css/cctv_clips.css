@@ -1,0 +1,93 @@
+/* CCTV saved-clip gallery and player inside #cctv-tab (static/js/cctv_clips*.js).
+ * The CCTV console is always dark, so these sheets are dark in both themes. */
+#cctv-tab {
+  --cc-bg: var(--color-gray-950, #030712);
+  --cc-panel: var(--color-gray-900, #111827);
+  --cc-line: var(--color-gray-700, #374151);
+  --cc-ink: var(--color-gray-100, #f3f4f6);
+  --cc-muted: var(--color-gray-400, #9ca3af);
+  --cc-accent: var(--color-teal-400, #2dd4bf);
+  --cc-warn: var(--color-amber-300, #fcd34d);
+  --cc-error: var(--color-red-400, #f87171);
+}
+.cc-sheet, .cc-player {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: var(--cc-bg);
+  color: var(--cc-ink);
+  color-scheme: dark;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cc-player { z-index: 61; background: #000; }
+.cc-sheet > *, .cc-player > * { width: 100%; max-width: 760px; margin-inline: auto; }
+.cc-sheet > .cc-more { width: auto; }
+.cc-sheet[hidden], .cc-player[hidden] { display: none; }
+.cc-head { display: flex; align-items: center; gap: 8px; }
+.cc-title {
+  flex: 1; min-width: 0; margin: 0;
+  font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--cc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cc-icon {
+  min-width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--cc-line);
+  background: var(--cc-panel); color: var(--cc-ink); font-size: 20px; line-height: 1;
+}
+.cc-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.cc-chip {
+  flex-shrink: 0; min-height: 34px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--cc-line); background: var(--cc-panel); color: var(--cc-ink);
+  font-size: 12px; font-weight: 600;
+}
+.cc-chip[aria-pressed="true"] { border-color: var(--cc-accent); color: var(--cc-accent); }
+.cc-chip:disabled { opacity: .35; }
+.cc-list { display: flex; flex-direction: column; gap: 6px; }
+.cc-day {
+  margin: 8px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--cc-muted);
+}
+.cc-ev {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px;
+  padding: 8px 10px; border: 1px solid var(--cc-line); border-radius: 12px; background: var(--cc-panel);
+}
+.cc-time { font: 600 14px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cc-kind {
+  padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  background: color-mix(in srgb, var(--k, var(--cc-muted)) 20%, transparent); color: var(--k, var(--cc-muted));
+}
+.cc-kind--human { --k: var(--color-sky-400, #38bdf8); }
+.cc-kind--earthquake { --k: var(--color-amber-400, #fbbf24); }
+.cc-kind--fire { --k: var(--color-red-400, #f87171); }
+.cc-kind--firetest { --k: var(--color-violet-400, #a78bfa); }
+.cc-cams { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.cc-cam {
+  min-width: 44px; min-height: 36px; border-radius: 8px; border: 1px solid var(--cc-line);
+  background: #000; color: var(--cc-ink); font: 700 13px/1 ui-monospace, Menlo, monospace;
+}
+.cc-cam::before { content: "▶ "; color: var(--cc-accent); font-size: 10px; }
+.cc-cam:active, .cc-chip:active, .cc-icon:active { transform: scale(.96); }
+.cc-state { padding: 28px 8px; text-align: center; color: var(--cc-muted); font-size: 13px; }
+.cc-state--error { color: var(--cc-error); }
+.cc-state .cc-chip { margin-top: 12px; }
+.cc-more { align-self: center; min-height: 40px; padding: 0 18px; border-radius: 10px;
+  border: 1px solid var(--cc-line); background: var(--cc-panel); color: var(--cc-ink); font-size: 13px; }
+.cc-more[hidden] { display: none; }
+.cc-video { width: 100%; flex: 1; min-height: 0; max-height: 75vh; background: #000; object-fit: contain; }
+.cc-note { min-height: 1.2em; font-size: 12px; color: var(--cc-muted); }
+.cc-note--warn { color: var(--cc-warn); }
+.cc-note--error { color: var(--cc-error); }
+.cc-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cc-dl {
+  margin-left: auto; min-height: 34px; display: inline-flex; align-items: center; padding: 0 14px;
+  border-radius: 999px; background: var(--cc-accent); color: #042f2e; font-size: 12px; font-weight: 700;
+  text-decoration: none;
+}
+.cc-chip:focus-visible, .cc-cam:focus-visible, .cc-icon:focus-visible, .cc-dl:focus-visible, .cc-more:focus-visible {
+  outline: 2px solid var(--cc-accent); outline-offset: 2px;
+}

@@ -2,6 +2,7 @@
 
 import unittest
 
+import cctv_clip
 import cctv_emergency as ce
 
 
@@ -142,6 +143,7 @@ class TestWatcher(unittest.TestCase):
         token, chat, caption = sim.stdins[starts[0]].splitlines()
         self.assertEqual((token, chat), ("123:abc", "-100"))
         self.assertIn("Fire alarm TEST", caption)
+        self.assertTrue(caption.endswith(" · {cam}" + cctv_clip.clip_link_suffix()))
         self.assertIsNone(sim.stdins[starts[1]])
         self.assertEqual(asked, ["firetest"])
 

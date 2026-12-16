@@ -3,9 +3,11 @@
 # /mnt/cache_drive/appdata/cctv_clips/cctv_clip.sh; called by the Pi (cctv_clip.py) over SSH:
 #   cctv_clip.sh start <cam_id> <seconds> <kind> [tg]   -> prints "started <file>" and returns at once
 # Pulls <cam_id>_high from go2rtc on localhost (no ffmpeg needed) into the SSD cache.
-# With "tg": reads 3 lines on stdin (bot token, chat id, caption; never stored on disk), records a
-# small H.264 copy of <cam_id>_low at the same time and sends it to Telegram (sendVideo).
-# A failed upload never touches the saved full clip.
+# Always also saves a small H.264 copy of <cam_id>_low next to it (<name>_sd.mp4), so the panel's
+# clip gallery can play HEVC cameras on any browser.
+# With "tg": reads 3 lines on stdin (bot token, chat id, caption; never stored on disk) and sends
+# the _sd copy to Telegram (sendVideo). "{clip}" in the caption becomes "<day>/<file>" of the full
+# clip (the panel link). A failed upload never touches the saved clips.
 # Exit codes: 0 started, 2 bad arguments, 3 camera already recording.
 set -u
 ROOT="${CCTV_CLIP_ROOT:-/mnt/cache_drive/cctv_clips}"
@@ -30,7 +32,7 @@ if [[ "$MODE" == "start" ]]; then
         [[ "$TG_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ && "$TG_CHAT" =~ ^(-?[0-9]+|@[A-Za-z0-9_]+)$ ]] \
             || { TG_TOKEN=""; TG_CHAT=""; echo "note: telegram details missing, clip only"; }
     fi
-    export TG_TOKEN TG_CHAT TG_CAPTION="${TG_CAPTION:0:200}"
+    export TG_TOKEN TG_CHAT TG_CAPTION="${TG_CAPTION:0:400}"
     setsid nohup "$0" run "$CAM" "$SECS" "$KIND" "$OUT" >/dev/null 2>&1 < /dev/null &
     echo "started $OUT"
     exit 0
@@ -43,25 +45,28 @@ exec 9>"$LOCK"
 flock -n 9 || exit 3
 mkdir -p "$(dirname "$OUT")"
 TMP="${OUT%.mp4}.part"
-SMALL="$ROOT/.locks/${CAM}_tg.mp4"
-SMALL_PID=""
-if [[ -n "$TG_TOKEN" ]]; then
-    rm -f "$SMALL"
-    curl -sS --fail --max-time $((SECS + 30)) -o "$SMALL" \
-        "$GO2RTC/api/stream.mp4?src=${CAM}_low&video=h264&duration=${SECS}" &
-    SMALL_PID=$!
-fi
+SD="${OUT%.mp4}_sd.mp4"
+SD_TMP="${SD%.mp4}.part"
+REL="$(basename "$(dirname "$OUT")")/$(basename "$OUT")"
+curl -sS --fail --max-time $((SECS + 30)) -o "$SD_TMP" \
+    "$GO2RTC/api/stream.mp4?src=${CAM}_low&video=h264&duration=${SECS}" &
+SD_PID=$!
 curl -sS --fail --max-time $((SECS + 30)) -o "$TMP" \
     "$GO2RTC/api/stream.mp4?src=${CAM}_high&duration=${SECS}"
-[[ -n "$SMALL_PID" ]] && wait "$SMALL_PID"
+wait "$SD_PID"
+if [[ -s "$SD_TMP" ]] && (( $(stat -c %s "$SD_TMP") > 20000 )); then
+    mv -f "$SD_TMP" "$SD"
+else
+    rm -f "$SD_TMP"
+fi
 send_telegram() {
-    [[ -n "$TG_TOKEN" && -s "$SMALL" ]] && (( $(stat -c %s "$SMALL") > 20000 )) || return 1
+    [[ -n "$TG_TOKEN" && -s "$SD" ]] || return 1
     # Token goes to curl on stdin (-K -), so it never shows in the process list.
     local resp
     resp=$(printf 'url = "https://api.telegram.org/bot%s/sendVideo"\n' "$TG_TOKEN" \
         | curl -sS --max-time 120 -K - --form-string "chat_id=$TG_CHAT" \
-            --form-string "caption=$TG_CAPTION" --form-string "supports_streaming=true" \
-            -F "video=@$SMALL;type=video/mp4")
+            --form-string "caption=${TG_CAPTION//\{clip\}/$REL}" --form-string "supports_streaming=true" \
+            -F "video=@$SD;type=video/mp4")
     [[ "$resp" == *'"ok":true'* ]]
 }
 # Keep anything with real video in it (curl may end with a timeout after writing a usable file).
@@ -76,6 +81,5 @@ else
 fi
 if [[ -n "$TG_TOKEN" ]]; then
     if send_telegram; then logger -t cctv_clip "telegram sent $CAM"; else logger -t cctv_clip "telegram failed $CAM"; fi
-    rm -f "$SMALL"
 fi
 exit $RC

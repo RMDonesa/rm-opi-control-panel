@@ -1,0 +1,21 @@
+# NAS clip web server (`cctv-clips`)
+
+Serves saved clips read-only to NPM, which adds the panel login (`/cctv/clips/` in
+`docs/npm/opi-host8-advanced.conf`). Listens on `127.0.0.1:8092` only; NPM uses host
+networking, so it reaches it and the LAN does not. Config: `nas/cctv_clips_web.conf`.
+
+Install (on the NAS, once):
+
+```bash
+mkdir -p /mnt/main_data/Backup/cctv_clips /mnt/cache_drive/appdata/cctv_clips
+cp cctv_clips_web.conf /mnt/cache_drive/appdata/cctv_clips/
+docker run -d --name cctv-clips --restart unless-stopped --memory 64m \
+  -p 127.0.0.1:8092:80 \
+  -v /mnt/cache_drive/appdata/cctv_clips/cctv_clips_web.conf:/etc/nginx/conf.d/default.conf:ro \
+  -v /mnt/cache_drive/cctv_clips:/clips/ssd:ro \
+  -v /mnt/main_data/Backup/cctv_clips:/clips/hdd:ro \
+  nginx:alpine
+```
+
+Check: `curl -s 127.0.0.1:8092/ssd/` lists days as JSON. After editing the conf:
+`docker exec cctv-clips nginx -s reload`.
