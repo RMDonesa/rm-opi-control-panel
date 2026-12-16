@@ -75,11 +75,25 @@
         return pad;
     }
 
-    function sync(card) {
+    let ptzCams = null; // promise of camera ids that can pan/tilt (asked once per page)
+    function loadPtzCams() {
+        if (!ptzCams) {
+            ptzCams = fetch('/api/cctv_ptz/cams')
+                .then(r => (r.ok ? r.json() : { cams: [] }))
+                .then(d => new Set(d.cams || []))
+                .catch(() => { ptzCams = null; return new Set(); });
+        }
+        return ptzCams;
+    }
+
+    async function sync(card) {
+        const camId = card.dataset.camId;
+        const wantFull = card.classList.contains('is-fullscreen') && isAdmin() && camId;
+        const want = wantFull && (await loadPtzCams()).has(camId);
         const existing = card.querySelector(':scope > .ptz-pad');
-        const want = card.classList.contains('is-fullscreen') && isAdmin() && card.dataset.camId;
-        if (want && !existing) card.appendChild(buildPad(card.dataset.camId));
-        if (!want && existing) existing.remove();
+        const stillFull = card.classList.contains('is-fullscreen');
+        if (want && stillFull && !existing) card.appendChild(buildPad(camId));
+        if ((!want || !stillFull) && existing) existing.remove();
     }
 
     function init() {
