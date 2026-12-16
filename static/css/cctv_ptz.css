@@ -60,6 +60,9 @@
 .ptz-left { grid-area: 2 / 1; }
 .ptz-right { grid-area: 2 / 3; }
 .ptz-down { grid-area: 3 / 2; }
+.ptz-home { grid-area: 2 / 2; font-size: 20px; }
+.ptz-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.ptz-zoom .ptz-btn.ptz-save { font-size: 18px; }
 .ptz-zoom .ptz-btn { font-size: 22px; }
 .ptz-status {
   position: absolute;

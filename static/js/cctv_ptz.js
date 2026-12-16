@@ -29,6 +29,56 @@
         return { ok: res.ok, message: data.message || `Error ${res.status}` };
     }
 
+    async function homeAction(camId, action) {
+        const res = await fetch(`/api/cctv_ptz/${encodeURIComponent(camId)}/home`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action }),
+        });
+        if (res.status === 429) return { ok: false, message: 'Busy, try again' };
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, message: data.message || `Error ${res.status}` };
+    }
+
+    function addHomeButtons(pad, camId, hasHome) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'ptz-btn ptz-home';
+        go.textContent = '\u{1F3E0}';
+        go.setAttribute('aria-label', 'Go to home position');
+        go.disabled = !hasHome;
+        go.title = hasHome ? 'Go home' : 'No home saved yet';
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'ptz-btn ptz-save';
+        save.textContent = '\u{1F4CC}';
+        save.setAttribute('aria-label', 'Save this view as home');
+        save.title = 'Save as home';
+        const run = async (btn, action, busyText, doneText) => {
+            btn.disabled = true;
+            setStatus(pad, busyText, 'busy');
+            const r = await homeAction(camId, action).catch(() => ({ ok: false, message: 'Offline' }));
+            btn.disabled = false;
+            setStatus(pad, r.ok ? doneText : r.message, r.ok ? '' : 'error');
+            return r.ok;
+        };
+        go.addEventListener('click', (e) => {
+            e.stopPropagation();
+            run(go, 'go', 'Going home\u2026', 'Back home');
+        });
+        save.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (!confirm('Save this view as home? The camera returns here after 5 minutes without joystick use.')) return;
+            if (await run(save, 'save', 'Saving\u2026', 'Home saved')) {
+                go.disabled = false;
+                go.title = 'Go home';
+                loadPtzCams().then(d => d.homes.add(camId));
+            }
+        });
+        pad.querySelector('.ptz-dpad').appendChild(go);
+        pad.querySelector('.ptz-zoom').appendChild(save);
+    }
+
     function bindButton(pad, btn, camId) {
         let held = false;
         const run = async () => {
@@ -55,7 +105,7 @@
         btn.addEventListener('click', (e) => e.stopPropagation());
     }
 
-    function buildPad(camId) {
+    function buildPad(camId, hasHome) {
         const pad = document.createElement('div');
         pad.className = 'ptz-pad';
         pad.setAttribute('role', 'group');
@@ -71,6 +121,7 @@
             pad.querySelector(dir.startsWith('zoom') ? '.ptz-zoom' : '.ptz-dpad').appendChild(b);
             bindButton(pad, b, camId);
         });
+        addHomeButtons(pad, camId, !!hasHome);
         pad.addEventListener('click', (e) => e.stopPropagation());
         pad.hidden = true; // shown with the toggle button
 
@@ -92,13 +143,13 @@
         return wrap;
     }
 
-    let ptzCams = null; // promise of camera ids that can pan/tilt (asked once per page)
+    let ptzCams = null; // promise of {cams, homes} id sets (asked once per page)
     function loadPtzCams() {
         if (!ptzCams) {
             ptzCams = fetch('/api/cctv_ptz/cams')
                 .then(r => (r.ok ? r.json() : { cams: [] }))
-                .then(d => new Set(d.cams || []))
-                .catch(() => { ptzCams = null; return new Set(); });
+                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []) }))
+                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set() }; });
         }
         return ptzCams;
     }
@@ -106,10 +157,11 @@
     async function sync(card) {
         const camId = card.dataset.camId;
         const wantFull = card.classList.contains('is-fullscreen') && isAdmin() && camId;
-        const want = wantFull && (await loadPtzCams()).has(camId);
+        const info = wantFull ? await loadPtzCams() : null;
+        const want = wantFull && info.cams.has(camId);
         const existing = card.querySelector(':scope > .ptz-wrap');
         const stillFull = card.classList.contains('is-fullscreen');
-        if (want && stillFull && !existing) card.appendChild(buildPad(camId));
+        if (want && stillFull && !existing) card.appendChild(buildPad(camId, info.homes.has(camId)));
         if ((!want || !stillFull) && existing) existing.remove();
     }
 
