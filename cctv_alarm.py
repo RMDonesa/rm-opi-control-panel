@@ -251,7 +251,8 @@ class CctvAlarmManager:
     """Coordinates per-camera alarm listener threads and multi-channel alerts."""
 
     def __init__(self, config_path: str, say_fn, pushover_fn=None, telegram_fn=None,
-                 channels_status_fn=None, async_dispatch: bool = False, prewarm_fn=None, ntfy_fn=None):
+                 channels_status_fn=None, async_dispatch: bool = False, prewarm_fn=None, ntfy_fn=None,
+                 clip_fn=None):
         self.config_path = config_path
         self._say_fn = say_fn
         self._pushover_fn = pushover_fn
@@ -260,6 +261,7 @@ class CctvAlarmManager:
         self._channels_status_fn = channels_status_fn
         self._async_dispatch = async_dispatch
         self._prewarm_fn = prewarm_fn
+        self._clip_fn = clip_fn  # non-blocking: starts a NAS video clip (cctv_clip.ClipRecorder.request)
         self._lock = threading.RLock()
         self._config = self._load_config()
         self._cam_status, self._last_fire_ts, self._workers = {}, {}, {}
@@ -424,6 +426,11 @@ class CctvAlarmManager:
                 ).start()
             else:
                 self._dispatch_remote(cam_id, text, remote)
+        if self._clip_fn:
+            try:
+                self._clip_fn(cam_id, kind)
+            except Exception as exc:
+                logger.error("[CCTV-ALARM] Clip start failed: %s", exc)
 
     def set_mode(self, mode: str) -> dict:
         if mode not in VALID_MODES:

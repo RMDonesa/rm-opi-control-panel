@@ -1,0 +1,129 @@
+"""Alarm video clips: ask the NAS to record a short go2rtc clip of one camera.
+
+The video never touches the Pi. On an alarm the Pi runs one SSH command on the NAS
+(`nas/cctv_clip.sh start <cam> <seconds> <kind>`); the NAS script detaches, pulls
+`<cam>_high` from go2rtc on localhost into the SSD cache, and a daily NAS job
+(`nas/cctv_clips_mover.sh`) moves clips to the HDD and prunes old ones.
+
+`request()` never blocks: the SSH call runs in a daemon thread, so the snapshot
+alerts are never delayed. A camera already recording is skipped (no overlaps).
+"""
+
+import logging
+import os
+import re
+import subprocess
+import threading
+import time
+
+logger = logging.getLogger(__name__)
+
+CAM_RE = re.compile(r"^cam_\d{1,4}$")
+KIND_RE = re.compile(r"^[a-z]{1,12}$")
+DEFAULT_SECONDS = 90
+MIN_SECONDS, MAX_SECONDS = 5, 300
+DEFAULT_SCRIPT = "/mnt/cache_drive/appdata/cctv_clips/cctv_clip.sh"
+SSH_TIMEOUT = 20
+GUARD_SLACK = 10  # seconds added to the clip length before a camera may record again
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    raw = str(os.environ.get(name, "")).strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on")
+
+
+def _env_seconds() -> int:
+    try:
+        secs = int(os.environ.get("CCTV_CLIP_SECONDS", DEFAULT_SECONDS))
+    except (TypeError, ValueError):
+        secs = DEFAULT_SECONDS
+    return max(MIN_SECONDS, min(MAX_SECONDS, secs))
+
+
+def build_ssh_command(cam_id: str, seconds: int, kind: str, env=None) -> list:
+    """SSH argv that starts one detached recording on the NAS. Raises ValueError on bad input."""
+    env = os.environ if env is None else env
+    if not CAM_RE.match(str(cam_id or "")):
+        raise ValueError("bad camera id")
+    if not isinstance(seconds, int) or not (MIN_SECONDS <= seconds <= MAX_SECONDS):
+        raise ValueError("bad clip length")
+    kind = kind if KIND_RE.match(str(kind or "")) else "motion"
+    host = env.get("NAS_IP") or env.get("NAS_HOST") or "10.0.100.5"
+    user = env.get("NAS_USER") or "root"
+    script = env.get("CCTV_CLIP_SCRIPT") or DEFAULT_SCRIPT
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
+           "-o", "StrictHostKeyChecking=accept-new"]
+    key = env.get("NAS_SSH_KEY")
+    if key:
+        cmd += ["-i", key]
+    cmd += [f"{user}@{host}", f"{script} start {cam_id} {seconds} {kind}"]
+    return cmd
+
+
+def _default_runner(argv: list):
+    res = subprocess.run(argv, capture_output=True, text=True, timeout=SSH_TIMEOUT)
+    return res.returncode, (res.stdout or "").strip(), (res.stderr or "").strip()
+
+
+class ClipRecorder:
+    """Starts at most one NAS recording per camera at a time."""
+
+    def __init__(self, runner=None, seconds: int = None, enabled: bool = None,
+                 clock=time.time, async_start: bool = True):
+        self._runner = runner or _default_runner
+        self.seconds = seconds if seconds is not None else _env_seconds()
+        self.enabled = enabled if enabled is not None else _env_flag("CCTV_CLIPS_ENABLED", True)
+        self._clock = clock
+        self._async = async_start
+        self._lock = threading.Lock()
+        self._busy_until = {}
+        self._last = {}
+
+    def request(self, cam_id: str, kind: str = "motion") -> str:
+        """Start a clip for cam_id. Returns started, busy, disabled or invalid. Never raises."""
+        if not self.enabled:
+            return "disabled"
+        try:
+            argv = build_ssh_command(cam_id, self.seconds, kind)
+        except ValueError:
+            return "invalid"
+        now = self._clock()
+        with self._lock:
+            if self._busy_until.get(cam_id, 0.0) > now:
+                logger.info("[CCTV-CLIP] %s already recording; skipped", cam_id)
+                return "busy"
+            self._busy_until[cam_id] = now + self.seconds + GUARD_SLACK
+        if self._async:
+            threading.Thread(target=self._start, args=(cam_id, argv),
+                             name=f"CctvClip-{cam_id}", daemon=True).start()
+        else:
+            self._start(cam_id, argv)
+        return "started"
+
+    def _start(self, cam_id: str, argv: list):
+        try:
+            rc, out, err = self._runner(argv)
+        except Exception as exc:  # timeout, ssh missing, ...
+            rc, out, err = -1, "", type(exc).__name__
+        ok = rc == 0 and out.startswith("started")
+        with self._lock:
+            if not ok and rc != 3:  # 3 = NAS says this camera is already recording
+                self._busy_until[cam_id] = 0.0
+            self._last[cam_id] = {"ts": self._clock(), "ok": ok, "result": (out or err)[:160]}
+        if ok:
+            logger.info("[CCTV-CLIP] %s recording %ss: %s", cam_id, self.seconds, out[:160])
+        elif rc == 3:
+            logger.info("[CCTV-CLIP] %s busy on NAS; skipped", cam_id)
+        else:
+            logger.error("[CCTV-CLIP] %s failed (rc=%s): %s", cam_id, rc, (err or out)[:160])
+
+    def status(self) -> dict:
+        now = self._clock()
+        with self._lock:
+            return {
+                "enabled": self.enabled, "seconds": self.seconds,
+                "recording": sorted(c for c, t in self._busy_until.items() if t > now),
+                "last": dict(self._last),
+            }

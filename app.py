@@ -50,6 +50,7 @@ import tts_engine
 import tts_phrases
 import nas_backup_status
 import cctv_alarm
+import cctv_clip
 import obico_power
 import ntfy_alerts
 import cctv_ptz
@@ -3011,6 +3012,7 @@ def handle_cctv_tuya_action():
 
 CCTV_ALARM_CONFIG_FILE = os.path.join(BASE_DIR, 'config/cctv_alarm.json')
 _cctv_alarm_mgr = None
+CCTV_CLIPS = cctv_clip.ClipRecorder()  # alarm video clips recorded on the NAS
 
 
 def prewarm_cctv_tts_phrases(phrases, voice=None):
@@ -3032,6 +3034,7 @@ def get_cctv_alarm_manager():
             channels_status_fn=get_cctv_channel_status,
             async_dispatch=True,
             prewarm_fn=prewarm_cctv_tts_phrases,
+            clip_fn=CCTV_CLIPS.request,
         )
     return _cctv_alarm_mgr
 
