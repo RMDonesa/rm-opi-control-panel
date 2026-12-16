@@ -1,0 +1,55 @@
+/* Listen and hold-to-talk buttons on the fullscreen CCTV camera (static/js/cctv_audio.js). */
+.cam-audio {
+  --aud-size: 52px;
+  --aud-bg: color-mix(in srgb, var(--color-gray-900, #111827) 72%, transparent);
+  --aud-edge: color-mix(in srgb, var(--color-teal-500, #14b8a6) 45%, transparent);
+  --aud-ink: var(--color-teal-300, #5eead4);
+  --aud-live: var(--bad, #ef4444);
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cam-audio-row { display: flex; gap: 10px; }
+.cam-audio-btn {
+  width: var(--aud-size);
+  height: var(--aud-size);
+  border-radius: 999px;
+  border: 1px solid var(--aud-edge);
+  background: var(--aud-bg);
+  color: var(--aud-ink);
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cam-audio-btn svg { width: 24px; height: 24px; fill: currentColor; pointer-events: none; }
+.cam-audio-btn:focus-visible { outline: 2px solid var(--aud-ink); outline-offset: 2px; }
+.cam-listen[data-state="busy"] { opacity: 0.7; }
+.cam-listen[data-state="on"] { background: var(--aud-edge); color: var(--color-white, #fff); }
+.cam-talk[data-state="on"] {
+  background: var(--aud-live);
+  border-color: var(--aud-live);
+  color: var(--color-white, #fff);
+  transform: scale(1.12);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--aud-live) 30%, transparent);
+}
+.cam-audio-status {
+  min-height: 1em;
+  max-width: 220px;
+  font: 600 12px/1.3 var(--font-sans, system-ui, sans-serif);
+  color: var(--aud-ink);
+  text-shadow: 0 1px 2px #000;
+}
+.cam-audio-status[data-kind="error"] { color: var(--aud-live); }
+@media (prefers-reduced-motion: reduce) { .cam-talk[data-state="on"] { transform: none; } }
