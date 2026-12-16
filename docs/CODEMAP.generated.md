@@ -820,6 +820,9 @@ Feature-level map: `docs/CODEMAP.md`.
 - 118 thread `_loop`
 
 
+## test_hk_gw.py (32 lines)
+
+
 ## test_sems.py (22 lines)
 
 
@@ -1260,6 +1263,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `spotify_desktop.py` | 152 |  |
 | `spotify_hub.py` | 327 |  |
 | `spotify_idle.py` | 119 |  |
+| `test_hk_gw.py` | 32 |  |
 | `test_sems.py` | 22 |  |
 | `test_sems_live.py` | 65 |  |
 | `tts_engine.py` | 388 |  |
