@@ -1,0 +1,58 @@
+/* Admin PTZ joystick on the fullscreen CCTV camera (static/js/cctv_ptz.js). */
+.ptz-pad {
+  --ptz-size: 46px;
+  --ptz-bg: color-mix(in srgb, var(--color-gray-900, #111827) 72%, transparent);
+  --ptz-edge: color-mix(in srgb, var(--color-teal-500, #14b8a6) 45%, transparent);
+  --ptz-ink: var(--color-teal-300, #5eead4);
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.ptz-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, var(--ptz-size));
+  grid-template-rows: repeat(3, var(--ptz-size));
+  gap: 4px;
+}
+.ptz-zoom { display: flex; flex-direction: column; gap: 4px; }
+.ptz-btn {
+  width: var(--ptz-size);
+  height: var(--ptz-size);
+  border-radius: 12px;
+  border: 1px solid var(--ptz-edge);
+  background: var(--ptz-bg);
+  color: var(--ptz-ink);
+  font: 700 18px/1 var(--font-sans, system-ui, sans-serif);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ptz-btn:active { transform: scale(0.92); background: var(--ptz-edge); }
+.ptz-btn:focus-visible { outline: 2px solid var(--ptz-ink); outline-offset: 2px; }
+.ptz-up { grid-area: 1 / 2; }
+.ptz-left { grid-area: 2 / 1; }
+.ptz-right { grid-area: 2 / 3; }
+.ptz-down { grid-area: 3 / 2; }
+.ptz-zoom .ptz-btn { font-size: 22px; }
+.ptz-status {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 6px;
+  max-width: 220px;
+  font: 600 11px/1.3 var(--font-sans, system-ui, sans-serif);
+  color: var(--ptz-ink);
+  text-align: right;
+  text-shadow: 0 1px 2px #000;
+}
+.ptz-status[data-kind="error"] { color: var(--bad, #f87171); }
+@media (prefers-reduced-motion: reduce) { .ptz-btn:active { transform: none; } }
