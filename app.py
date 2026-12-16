@@ -53,6 +53,7 @@ import cctv_alarm
 import obico_power
 import ntfy_alerts
 import cctv_ptz
+import cctv_ptz_home
 import cctv_audio
 import alert_routes
 import movies_gate
@@ -2397,6 +2398,8 @@ Thread(target=solar_watchdog_thread, daemon=True).start()
 ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
 # Admin-only PTZ nudges for the CCTV tab. Camera list = CCTV alarm cameras. See cctv_ptz.py.
 cctv_ptz.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
+# Saved home position + auto-return when idle. See cctv_ptz_home.py.
+cctv_ptz_home.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}), os.path.join(BASE_DIR, 'data/cctv_ptz_home.json'))
 # Listen and hold-to-talk for all members. See cctv_audio.py.
 cctv_audio.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
                  os.path.join(BASE_DIR, 'data/cctv_talk'))

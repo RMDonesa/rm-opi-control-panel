@@ -5,6 +5,7 @@ call. The camera can never be left moving if the browser drops a release event.
 iCSee cameras use DVRIP OPPTZControl (msg 1400); Tapo uses ONVIF PTZ.
 """
 
+import contextlib
 import logging
 import threading
 import time
@@ -32,7 +33,7 @@ DIRECTIONS = {
     "zoom_out": ("ZoomWide", 0.0, 0.0, -0.5),
 }
 
-_state = {"get_cameras": lambda: {}}
+_state = {"get_cameras": lambda: {}, "on_move": lambda cam_id: None, "homes": lambda: []}
 _support = {}            # cam_id -> (checked_at, has_ptz)
 SUPPORT_TTL = 600        # re-ask a camera at most every 10 minutes
 _locks = {}
@@ -56,38 +57,32 @@ def _dvrip_param(preset, step=5):
     }
 
 
-def nudge_dvrip(ip, user, password, is_hashed, command, secs):
-    """Login, start the move (Preset 65535), wait, stop (Preset -1), logout."""
+@contextlib.contextmanager
+def dvrip_session(ip, user, password, is_hashed):
+    """Login and yield send(command, preset) -> Ret; logs out and closes after."""
     pw = password if is_hashed else cctv_clients.sofia_hash(password)
     sock, resp = cctv_clients._dvrip_login(ip, user, pw)
     if resp.get("Ret") == 203 and not is_hashed:
         sock.close()
         sock, resp = cctv_clients._dvrip_login(ip, user, password)
-    sid_hex, seq = str(resp.get("SessionID") or "0x00000000"), 1
+    sid_hex, seq = str(resp.get("SessionID") or "0x00000000"), [1]
     try:
         if resp.get("Ret") != 100:
             raise PtzError(f"Camera login failed (Ret={resp.get('Ret')})")
         sid = int(sid_hex, 16)
 
-        def send(preset):
-            nonlocal seq
-            seq += 1
-            cctv_clients._dvrip_send(sock, sid, seq, DVRIP_PTZ_MSG, {
+        def send(command, preset):
+            seq[0] += 1
+            cctv_clients._dvrip_send(sock, sid, seq[0], DVRIP_PTZ_MSG, {
                 "Name": "OPPTZControl", "SessionID": sid_hex,
                 "OPPTZControl": {"Command": command, "Parameter": _dvrip_param(preset)},
             })
             _, _, reply = cctv_clients._dvrip_recv(sock, timeout=3.0)
             return reply.get("Ret")
 
-        ret = send(65535)
+        yield send
         try:
-            if ret not in (100, None):
-                raise PtzError(f"Camera has no PTZ or refused it (Ret={ret})")
-            time.sleep(secs)
-        finally:
-            send(-1)  # always stop, even if the start reply was odd
-        try:
-            cctv_clients._dvrip_send(sock, sid, seq + 1, 1002, {"Name": "", "SessionID": sid_hex})
+            cctv_clients._dvrip_send(sock, sid, seq[0] + 1, 1002, {"Name": "", "SessionID": sid_hex})
         except Exception:
             pass
     finally:
@@ -95,6 +90,18 @@ def nudge_dvrip(ip, user, password, is_hashed, command, secs):
             sock.close()
         except Exception:
             pass
+
+
+def nudge_dvrip(ip, user, password, is_hashed, command, secs):
+    """Start the move (Preset 65535), wait, always stop (Preset -1)."""
+    with dvrip_session(ip, user, password, is_hashed) as send:
+        ret = send(command, 65535)
+        try:
+            if ret not in (100, None):
+                raise PtzError(f"Camera has no PTZ or refused it (Ret={ret})")
+            time.sleep(secs)
+        finally:
+            send(command, -1)  # always stop, even if the start reply was odd
 
 
 def _onvif_post(url, user, password, action, body):
@@ -181,6 +188,7 @@ def api_cctv_ptz(cam_id):
         return jsonify({"status": "busy"}), 429
     try:
         nudge(cam, cam_id, direction, secs)
+        _state["on_move"](cam_id)
     except PtzError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 502
     except Exception as exc:
@@ -197,7 +205,8 @@ def api_cctv_ptz_cams():
     if session.get("user_role") != "admin":
         return jsonify({"cams": []})
     cams = _state["get_cameras"]() or {}
-    return jsonify({"cams": [cid for cid, cam in cams.items() if cam.get("ip") and has_ptz(cid, cam)]})
+    ids = [cid for cid, cam in cams.items() if cam.get("ip") and has_ptz(cid, cam)]
+    return jsonify({"cams": ids, "homes": [c for c in _state["homes"]() if c in ids]})
 
 
 def setup(app, get_cameras):

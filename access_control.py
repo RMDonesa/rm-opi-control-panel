@@ -104,7 +104,7 @@ POLICY.update(dict.fromkeys((
     "/api/printers/power-on", "/api/printers/power-off", "/api/printers/toggle-monitoring",
     "/api/printers/settings", "/api/printers/rules", "/api/spotify/settings",
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
-    "/api/cctv_ptz/<cam_id>", "/api/cctv_ptz/cams",
+    "/api/cctv_ptz/<cam_id>", "/api/cctv_ptz/cams", "/api/cctv_ptz/<cam_id>/home",
 ), ADMIN))
 
 # Which device groups may call each DEVICE route. Any other route here keeps its login level too.
