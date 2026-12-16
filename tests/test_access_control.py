@@ -17,7 +17,7 @@ import app_harness  # noqa: E402
 opi, app = app_harness.load()
 import access_control as ac  # noqa: E402
 
-PUBLIC = {"/", "/login", "/logout", "/robots.txt", "/static/<path:filename>", "/api/cctv_auth",
+PUBLIC = {"/", "/tv", "/login", "/logout", "/robots.txt", "/static/<path:filename>", "/api/cctv_auth",
           "/api/movies_auth", "/movies/go", "/api/movies_gate/enter"}
 SAME = {"Origin": "http://localhost", "Sec-Fetch-Site": "same-origin"}
 TOKEN = "t" * 40

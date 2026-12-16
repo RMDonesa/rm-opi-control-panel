@@ -2361,6 +2361,7 @@ function initDashboardUI() {
 
 function runDashboardInitialization() {
     if (window.__opiDashboardInitialized) return;
+    if (window.tvRedirect && window.tvRedirect.maybeGo()) return; // TV browsers → /tv
     window.__opiDashboardInitialized = true;
     const role = localStorage.getItem('userRole') || 'member';
     

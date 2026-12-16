@@ -667,6 +667,15 @@ def home():
     resp.headers['Cache-Control'] = 'no-store'
     return resp
 
+@app.route('/tv')
+def tv_page():
+    """Light, view-only page for TV browsers (remote control, no relays). Sign-in lives on /."""
+    if session.get('user_role') not in ('admin', 'member'):
+        return redirect('/')
+    resp = make_response(render_template('tv.html'))
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
 @app.route('/save_fan_settings', methods=['POST'])
 def save_fan_settings_route():
     try:
