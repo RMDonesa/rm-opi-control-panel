@@ -428,7 +428,7 @@ class CctvAlarmManager:
                 self._dispatch_remote(cam_id, text, remote)
         if self._clip_fn:
             try:
-                self._clip_fn(cam_id, kind)
+                self._clip_fn(cam_id, kind, telegram="telegram" in methods, caption=f"🎥 {text}")
             except Exception as exc:
                 logger.error("[CCTV-ALARM] Clip start failed: %s", exc)
 

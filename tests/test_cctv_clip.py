@@ -46,8 +46,8 @@ class TestClipRecorder(unittest.TestCase):
         calls = []
         results = list(results or [])
 
-        def runner(argv):
-            calls.append(argv)
+        def runner(argv, stdin_text=None):
+            calls.append((argv, stdin_text))
             return results.pop(0) if results else (0, "started /mnt/x.mp4", "")
 
         clock = FakeClock()
@@ -90,14 +90,33 @@ class TestClipRecorder(unittest.TestCase):
         self.assertEqual(rec.request("cam_49"), "busy")
 
     def test_runner_exception_never_raises(self):
-        def boom(argv):
+        def boom(argv, stdin_text=None):
             raise TimeoutError()
         rec = cctv_clip.ClipRecorder(runner=boom, seconds=90, enabled=True, async_start=False)
         self.assertEqual(rec.request("cam_49"), "started")
         self.assertEqual(rec.status()["recording"], [])
 
+    def test_telegram_details_go_on_stdin_not_argv(self):
+        rec, calls, _ = self.make()
+        rec._telegram_fn = lambda: ("123:abcDEF", "-100200")
+        rec.request("cam_54", "human", telegram=True, caption="🎥 Person\nat gate")
+        argv, stdin_text = calls[0]
+        self.assertTrue(argv[-1].endswith("start cam_54 90 human tg"))
+        self.assertNotIn("123:abcDEF", " ".join(argv))
+        self.assertEqual(stdin_text, "123:abcDEF\n-100200\n🎥 Person at gate\n")
+
+    def test_no_telegram_when_not_asked_or_not_configured(self):
+        rec, calls, clock = self.make()
+        rec._telegram_fn = lambda: ("123:abc", "-1")
+        rec.request("cam_49", "human")
+        rec._telegram_fn = lambda: None
+        rec.request("cam_54", "human", telegram=True)
+        for argv, stdin_text in calls:
+            self.assertFalse(argv[-1].endswith(" tg"))
+            self.assertIsNone(stdin_text)
+
     def test_disabled_and_invalid(self):
-        rec = cctv_clip.ClipRecorder(runner=lambda a: (0, "started", ""), seconds=90, enabled=False)
+        rec = cctv_clip.ClipRecorder(runner=lambda a, i=None: (0, "started", ""), seconds=90, enabled=False)
         self.assertEqual(rec.request("cam_49"), "disabled")
         rec.enabled = True
         self.assertEqual(rec.request("bad id"), "invalid")
@@ -106,9 +125,9 @@ class TestClipRecorder(unittest.TestCase):
         old = os.environ.get("CCTV_CLIP_SECONDS")
         try:
             os.environ["CCTV_CLIP_SECONDS"] = "9999"
-            self.assertEqual(cctv_clip.ClipRecorder(runner=lambda a: (0, "", "")).seconds, 300)
+            self.assertEqual(cctv_clip.ClipRecorder(runner=lambda a, i=None: (0, "", "")).seconds, 300)
             os.environ["CCTV_CLIP_SECONDS"] = "junk"
-            self.assertEqual(cctv_clip.ClipRecorder(runner=lambda a: (0, "", "")).seconds, 90)
+            self.assertEqual(cctv_clip.ClipRecorder(runner=lambda a, i=None: (0, "", "")).seconds, 90)
         finally:
             if old is None:
                 os.environ.pop("CCTV_CLIP_SECONDS", None)
@@ -126,7 +145,7 @@ class TestAlarmHook(unittest.TestCase):
         self.mgr = cctv_alarm.CctvAlarmManager(
             config_path=path, say_fn=lambda *a, **k: None,
             telegram_fn=lambda *a, **k: self.order.append("telegram"),
-            clip_fn=lambda cam, kind: self.order.append(("clip", cam, kind)),
+            clip_fn=lambda cam, kind, **kw: self.order.append(("clip", cam, kind, kw["telegram"])),
         )
 
     def tearDown(self):
@@ -135,7 +154,7 @@ class TestAlarmHook(unittest.TestCase):
     def test_alarm_sends_snapshot_first_then_starts_clip(self):
         now = datetime.datetime(2026, 12, 16, 23, 0)
         self.assertEqual(self.mgr.handle_camera_event("cam_49", "human", "x", now=now), "alarmed")
-        self.assertEqual(self.order, ["telegram", ("clip", "cam_49", "human")])
+        self.assertEqual(self.order, ["telegram", ("clip", "cam_49", "human", True)])
 
     def test_cooldown_event_starts_no_clip(self):
         now = datetime.datetime(2026, 12, 16, 23, 0)
@@ -144,7 +163,7 @@ class TestAlarmHook(unittest.TestCase):
         self.assertEqual(sum(1 for o in self.order if o[0] == "clip"), 1)
 
     def test_clip_error_does_not_break_alarm(self):
-        def bad(cam, kind):
+        def bad(cam, kind, **kw):
             raise RuntimeError("nas down")
         self.mgr._clip_fn = bad
         now = datetime.datetime(2026, 12, 16, 23, 0)

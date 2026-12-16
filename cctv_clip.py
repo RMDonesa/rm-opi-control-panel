@@ -5,6 +5,10 @@ The video never touches the Pi. On an alarm the Pi runs one SSH command on the N
 `<cam>_high` from go2rtc on localhost into the SSD cache, and a daily NAS job
 (`nas/cctv_clips_mover.sh`) moves clips to the HDD and prunes old ones.
 
+When the alarm also goes to Telegram, the Pi passes the bot token, chat id and a caption on
+the SSH session's stdin (never on the command line or on disk); the NAS then records a small
+H.264 copy of `<cam>_low` too and uploads it itself (the Pi uplink is only ~20 KB/s).
+
 `request()` never blocks: the SSH call runs in a daemon thread, so the snapshot
 alerts are never delayed. A camera already recording is skipped (no overlaps).
 """
@@ -42,7 +46,7 @@ def _env_seconds() -> int:
     return max(MIN_SECONDS, min(MAX_SECONDS, secs))
 
 
-def build_ssh_command(cam_id: str, seconds: int, kind: str, env=None) -> list:
+def build_ssh_command(cam_id: str, seconds: int, kind: str, env=None, telegram: bool = False) -> list:
     """SSH argv that starts one detached recording on the NAS. Raises ValueError on bad input."""
     env = os.environ if env is None else env
     if not CAM_RE.match(str(cam_id or "")):
@@ -58,12 +62,22 @@ def build_ssh_command(cam_id: str, seconds: int, kind: str, env=None) -> list:
     key = env.get("NAS_SSH_KEY")
     if key:
         cmd += ["-i", key]
-    cmd += [f"{user}@{host}", f"{script} start {cam_id} {seconds} {kind}"]
+    cmd += [f"{user}@{host}", f"{script} start {cam_id} {seconds} {kind}" + (" tg" if telegram else "")]
     return cmd
 
 
-def _default_runner(argv: list):
-    res = subprocess.run(argv, capture_output=True, text=True, timeout=SSH_TIMEOUT)
+def _one_line(value) -> str:
+    return " ".join(str(value or "").split())
+
+
+def telegram_stdin(token: str, chat_id: str, caption: str) -> str:
+    """The 3 lines cctv_clip.sh reads in "tg" mode."""
+    return f"{_one_line(token)}\n{_one_line(chat_id)}\n{_one_line(caption)[:200]}\n"
+
+
+def _default_runner(argv: list, stdin_text: str = None):
+    res = subprocess.run(argv, capture_output=True, text=True, timeout=SSH_TIMEOUT,
+                         input=stdin_text if stdin_text is not None else "")
     return res.returncode, (res.stdout or "").strip(), (res.stderr or "").strip()
 
 
@@ -71,22 +85,37 @@ class ClipRecorder:
     """Starts at most one NAS recording per camera at a time."""
 
     def __init__(self, runner=None, seconds: int = None, enabled: bool = None,
-                 clock=time.time, async_start: bool = True):
+                 clock=time.time, async_start: bool = True, telegram_fn=None):
         self._runner = runner or _default_runner
         self.seconds = seconds if seconds is not None else _env_seconds()
         self.enabled = enabled if enabled is not None else _env_flag("CCTV_CLIPS_ENABLED", True)
         self._clock = clock
         self._async = async_start
+        self._telegram_fn = telegram_fn  # () -> (bot_token, chat_id) or None
         self._lock = threading.Lock()
         self._busy_until = {}
         self._last = {}
 
-    def request(self, cam_id: str, kind: str = "motion") -> str:
-        """Start a clip for cam_id. Returns started, busy, disabled or invalid. Never raises."""
+    def _telegram_input(self, caption: str):
+        if not self._telegram_fn:
+            return None
+        try:
+            creds = self._telegram_fn()
+        except Exception as exc:
+            logger.error("[CCTV-CLIP] Telegram details unavailable: %s", type(exc).__name__)
+            return None
+        if not creds or not all(creds[:2]):
+            return None
+        return telegram_stdin(creds[0], creds[1], caption)
+
+    def request(self, cam_id: str, kind: str = "motion", telegram: bool = False, caption: str = "") -> str:
+        """Start a clip for cam_id (and a Telegram copy if asked). Returns started, busy,
+        disabled or invalid. Never raises."""
         if not self.enabled:
             return "disabled"
+        stdin_text = self._telegram_input(caption) if telegram else None
         try:
-            argv = build_ssh_command(cam_id, self.seconds, kind)
+            argv = build_ssh_command(cam_id, self.seconds, kind, telegram=stdin_text is not None)
         except ValueError:
             return "invalid"
         now = self._clock()
@@ -96,15 +125,15 @@ class ClipRecorder:
                 return "busy"
             self._busy_until[cam_id] = now + self.seconds + GUARD_SLACK
         if self._async:
-            threading.Thread(target=self._start, args=(cam_id, argv),
+            threading.Thread(target=self._start, args=(cam_id, argv, stdin_text),
                              name=f"CctvClip-{cam_id}", daemon=True).start()
         else:
-            self._start(cam_id, argv)
+            self._start(cam_id, argv, stdin_text)
         return "started"
 
-    def _start(self, cam_id: str, argv: list):
+    def _start(self, cam_id: str, argv: list, stdin_text: str = None):
         try:
-            rc, out, err = self._runner(argv)
+            rc, out, err = self._runner(argv, stdin_text)
         except Exception as exc:  # timeout, ssh missing, ...
             rc, out, err = -1, "", type(exc).__name__
         ok = rc == 0 and out.startswith("started")

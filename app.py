@@ -3012,7 +3012,17 @@ def handle_cctv_tuya_action():
 
 CCTV_ALARM_CONFIG_FILE = os.path.join(BASE_DIR, 'config/cctv_alarm.json')
 _cctv_alarm_mgr = None
-CCTV_CLIPS = cctv_clip.ClipRecorder()  # alarm video clips recorded on the NAS
+def _cctv_clip_telegram():
+    """Bot token + current chat id for NAS clip uploads (follows supergroup migration)."""
+    token, cid = get_cctv_telegram_config()
+    token, cid = (token or "").strip(), (cid or "").strip()
+    cid = _MIGRATED_TELEGRAM_CHAT_IDS.get(cid, cid)
+    if not (_is_env_configured(token) and _is_env_configured(cid)):
+        return None
+    return token, cid
+
+
+CCTV_CLIPS = cctv_clip.ClipRecorder(telegram_fn=lambda: _cctv_clip_telegram())  # alarm clips on the NAS
 
 
 def prewarm_cctv_tts_phrases(phrases, voice=None):
