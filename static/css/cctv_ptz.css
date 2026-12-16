@@ -1,5 +1,5 @@
 /* Admin PTZ joystick on the fullscreen CCTV camera (static/js/cctv_ptz.js). */
-.ptz-pad {
+.ptz-wrap {
   --ptz-size: 46px;
   --ptz-bg: color-mix(in srgb, var(--color-gray-900, #111827) 72%, transparent);
   --ptz-edge: color-mix(in srgb, var(--color-teal-500, #14b8a6) 45%, transparent);
@@ -9,12 +9,30 @@
   bottom: calc(3.5rem + env(safe-area-inset-bottom));
   z-index: 55;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
 }
+.ptz-pad { position: relative; display: flex; align-items: center; gap: 10px; touch-action: none; }
+.ptz-pad[hidden] { display: none; }
+.ptz-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--ptz-edge);
+  background: var(--ptz-bg);
+  color: var(--ptz-ink);
+  font: 700 20px/1 var(--font-sans, system-ui, sans-serif);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  cursor: pointer;
+  opacity: 0.75;
+  -webkit-tap-highlight-color: transparent;
+}
+.ptz-toggle[aria-expanded="true"] { opacity: 1; background: var(--ptz-edge); }
+.ptz-toggle:focus-visible { outline: 2px solid var(--ptz-ink); outline-offset: 2px; }
 .ptz-dpad {
   display: grid;
   grid-template-columns: repeat(3, var(--ptz-size));
