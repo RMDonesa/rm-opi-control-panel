@@ -23,7 +23,7 @@ import subprocess
 import threading
 import time
 
-from cctv_clip import CAM_RE, nas_ssh_argv, telegram_stdin
+from cctv_clip import CAM_RE, clip_link_suffix, nas_ssh_argv, telegram_stdin
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,9 @@ class EmergencyRecorder:
             return None
         if not creds or not all(creds[:2]):
             return None
-        return telegram_stdin(creds[0], creds[1], caption_for(self._kind, self._started))
+        # The NAS fills {cam} and {clip} per camera.
+        caption = caption_for(self._kind, self._started) + " · {cam}" + clip_link_suffix()
+        return telegram_stdin(creds[0], creds[1], caption)
 
     def _start_nas(self, first: bool = False) -> bool:
         stdin_text = self._telegram_input() if first else None

@@ -103,7 +103,19 @@ class TestClipRecorder(unittest.TestCase):
         argv, stdin_text = calls[0]
         self.assertTrue(argv[-1].endswith("start cam_54 90 human tg"))
         self.assertNotIn("123:abcDEF", " ".join(argv))
-        self.assertEqual(stdin_text, "123:abcDEF\n-100200\n🎥 Person at gate\n")
+        self.assertEqual(stdin_text, "123:abcDEF\n-100200\n🎥 Person at gate"
+                         + cctv_clip.clip_link_suffix() + "\n")
+
+    def test_link_suffix_default_override_and_off(self):
+        self.assertEqual(cctv_clip.clip_link_suffix({}),
+                         " · ▶ https://opi.rmdonesa.com/?clip={clip}#cctv-tab")
+        self.assertEqual(cctv_clip.clip_link_suffix({"CCTV_CLIPS_LINK_BASE": "https://x.test/"}),
+                         " · ▶ https://x.test/?clip={clip}#cctv-tab")
+        self.assertEqual(cctv_clip.clip_link_suffix({"CCTV_CLIPS_LINK_BASE": "off"}), "")
+
+    def test_caption_capped_at_400_chars(self):
+        line = cctv_clip.telegram_stdin("1:a", "-1", "x" * 900).splitlines()[2]
+        self.assertEqual(len(line), 400)
 
     def test_no_telegram_when_not_asked_or_not_configured(self):
         rec, calls, clock = self.make()
