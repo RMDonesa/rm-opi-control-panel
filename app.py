@@ -51,6 +51,7 @@ import tts_phrases
 import nas_backup_status
 import cctv_alarm
 import cctv_clip
+import cctv_emergency
 import obico_power
 import ntfy_alerts
 import cctv_ptz
@@ -3023,6 +3024,8 @@ def _cctv_clip_telegram():
 
 
 CCTV_CLIPS = cctv_clip.ClipRecorder(telegram_fn=lambda: _cctv_clip_telegram())  # alarm clips on the NAS
+# All cameras record during earthquake/fire alarms, until 3 min after the siren ends.
+CCTV_EMERGENCY = cctv_emergency.EmergencyRecorder(is_active=lambda: IS_EARTHQUAKE_RUNNING)
 
 
 def prewarm_cctv_tts_phrases(phrases, voice=None):
@@ -4969,6 +4972,7 @@ def earthquake_emergency_fixed_time():
         LAST_EQ_TRIGGER_TIME = now
 
     logger.warning("[EMERGENCY] Earthquake alert triggered.")
+    CCTV_EMERGENCY.trigger("earthquake")  # never blocks
 
     def run_siren_sequence():
         global IS_EARTHQUAKE_RUNNING
@@ -5033,6 +5037,7 @@ def run_fire_sequence(room_name, test=False):
         IS_EARTHQUAKE_RUNNING = True
         
     logger.warning(f"[EMERGENCY] Fire sequence started for {room_name}")
+    CCTV_EMERGENCY.trigger("firetest" if test else "fire")  # never blocks
     
     cfg = load_eq_settings()
     vol = int(cfg.get("volume", 100))

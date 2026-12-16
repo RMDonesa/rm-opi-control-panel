@@ -54,16 +54,21 @@ def build_ssh_command(cam_id: str, seconds: int, kind: str, env=None, telegram: 
     if not isinstance(seconds, int) or not (MIN_SECONDS <= seconds <= MAX_SECONDS):
         raise ValueError("bad clip length")
     kind = kind if KIND_RE.match(str(kind or "")) else "motion"
+    script = env.get("CCTV_CLIP_SCRIPT") or DEFAULT_SCRIPT
+    return nas_ssh_argv(f"{script} start {cam_id} {seconds} {kind}" + (" tg" if telegram else ""), env)
+
+
+def nas_ssh_argv(remote_cmd: str, env=None) -> list:
+    """ssh argv that runs remote_cmd on the NAS (shared with cctv_emergency)."""
+    env = os.environ if env is None else env
     host = env.get("NAS_IP") or env.get("NAS_HOST") or "10.0.100.5"
     user = env.get("NAS_USER") or "root"
-    script = env.get("CCTV_CLIP_SCRIPT") or DEFAULT_SCRIPT
     cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
            "-o", "StrictHostKeyChecking=accept-new"]
     key = env.get("NAS_SSH_KEY")
     if key:
         cmd += ["-i", key]
-    cmd += [f"{user}@{host}", f"{script} start {cam_id} {seconds} {kind}" + (" tg" if telegram else "")]
-    return cmd
+    return cmd + [f"{user}@{host}", remote_cmd]
 
 
 def _one_line(value) -> str:
