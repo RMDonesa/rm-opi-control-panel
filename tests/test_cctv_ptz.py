@@ -64,6 +64,35 @@ class TestRoute(unittest.TestCase):
             self.assertEqual(r.status_code, 502)
             self.assertNotIn("secret", r.get_data(as_text=True))
 
+    def test_fixed_tapo_refused_and_hidden(self):
+        cctv_ptz._support.clear()
+        with mock.patch.object(cctv_ptz, "_tapo_has_ptz", return_value=False), \
+             mock.patch.object(cctv_ptz.cctv_clients, "resolve_camera_creds", return_value=("u", "p", False)), \
+             mock.patch.object(cctv_ptz, "nudge") as n:
+            self.assertEqual(self.post("admin", cam="cam_91").status_code, 409)
+            n.assert_not_called()
+            cams = make_client("admin").get("/api/cctv_ptz/cams").get_json()["cams"]
+            self.assertEqual(cams, ["cam_49"])
+
+    def test_ptz_tapo_listed_and_cached(self):
+        cctv_ptz._support.clear()
+        with mock.patch.object(cctv_ptz, "_tapo_has_ptz", return_value=True) as probe, \
+             mock.patch.object(cctv_ptz.cctv_clients, "resolve_camera_creds", return_value=("u", "p", False)):
+            c = make_client("admin")
+            self.assertEqual(c.get("/api/cctv_ptz/cams").get_json()["cams"], ["cam_49", "cam_91"])
+            c.get("/api/cctv_ptz/cams")
+            self.assertEqual(probe.call_count, 1)
+
+    def test_probe_error_hides_but_is_not_cached(self):
+        cctv_ptz._support.clear()
+        with mock.patch.object(cctv_ptz, "_tapo_has_ptz", side_effect=OSError), \
+             mock.patch.object(cctv_ptz.cctv_clients, "resolve_camera_creds", return_value=("u", "p", False)):
+            self.assertFalse(cctv_ptz.has_ptz("cam_91", CAMS["cam_91"]))
+        self.assertNotIn("cam_91", cctv_ptz._support)
+
+    def test_member_gets_empty_cam_list(self):
+        self.assertEqual(make_client("member").get("/api/cctv_ptz/cams").get_json()["cams"], [])
+
 
 class TestNudgeStops(unittest.TestCase):
     def test_dvrip_sends_start_then_stop(self):

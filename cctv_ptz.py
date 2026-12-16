@@ -33,6 +33,8 @@ DIRECTIONS = {
 }
 
 _state = {"get_cameras": lambda: {}}
+_support = {}            # cam_id -> (checked_at, has_ptz)
+SUPPORT_TTL = 600        # re-ask a camera at most every 10 minutes
 _locks = {}
 _locks_guard = threading.Lock()
 
@@ -118,6 +120,34 @@ def nudge_onvif(ip, user, password, pan, tilt, zoom, secs, port=cctv_clients.TAP
         _onvif_post(url, user, password, "http://www.onvif.org/ver20/ptz/wsdl/Stop", stop)
 
 
+def _tapo_has_ptz(ip, user, password, port=cctv_clients.TAPO_ONVIF_PORT):
+    """Ask the camera's ONVIF capabilities. Fixed models (e.g. Tapo C100) list no PTZ."""
+    url = f"http://{ip}:{port}/onvif/device_service"
+    body = ('<tds:GetCapabilities xmlns:tds="http://www.onvif.org/ver10/device/wsdl">'
+            '<tds:Category>All</tds:Category></tds:GetCapabilities>')
+    xml = cctv_clients._soap_envelope("http://www.onvif.org/ver10/device/wsdl/GetCapabilities",
+                                      url, user, password, body)
+    resp = requests.post(url, data=xml, timeout=4,
+                         headers={"Content-Type": "application/soap+xml; charset=utf-8"})
+    return resp.status_code == 200 and "PTZ>" in resp.text
+
+
+def has_ptz(cam_id, cam):
+    """iCSee: assumed (all ours pan/tilt). Tapo: asked once, cached. Errors are not cached."""
+    if cam.get("type") != "tapo":
+        return True
+    hit = _support.get(cam_id)
+    if hit and time.time() - hit[0] < SUPPORT_TTL:
+        return hit[1]
+    try:
+        user, password, _ = cctv_clients.resolve_camera_creds(cam_id, "tapo")
+        ok = bool(password) and _tapo_has_ptz(cam["ip"], user, password)
+    except Exception:
+        return False
+    _support[cam_id] = (time.time(), ok)
+    return ok
+
+
 def nudge(cam, cam_id, direction, secs):
     cmd, pan, tilt, zoom = DIRECTIONS[direction]
     user, password, is_hashed = cctv_clients.resolve_camera_creds(cam_id, cam["type"])
@@ -140,6 +170,8 @@ def api_cctv_ptz(cam_id):
     cam = (_state["get_cameras"]() or {}).get(cam_id)
     if not cam or not cam.get("ip"):
         return jsonify({"status": "error", "message": "Unknown camera"}), 404
+    if not has_ptz(cam_id, cam):
+        return jsonify({"status": "error", "message": "This camera can't pan or tilt"}), 409
     try:
         secs = min(max(float(payload.get("secs") or NUDGE_SECS), 0.1), MAX_NUDGE_SECS)
     except (TypeError, ValueError):
@@ -157,6 +189,15 @@ def api_cctv_ptz(cam_id):
     finally:
         lock.release()
     return jsonify({"status": "success"})
+
+
+@bp.route("/api/cctv_ptz/cams", methods=["GET"])
+def api_cctv_ptz_cams():
+    """Camera ids that have a joystick. Empty for non-admins so the pad never shows."""
+    if session.get("user_role") != "admin":
+        return jsonify({"cams": []})
+    cams = _state["get_cameras"]() or {}
+    return jsonify({"cams": [cid for cid, cam in cams.items() if cam.get("ip") and has_ptz(cid, cam)]})
 
 
 def setup(app, get_cameras):
