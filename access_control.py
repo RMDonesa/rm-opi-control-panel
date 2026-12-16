@@ -38,6 +38,7 @@ POLICY = {
     "/api/movies_auth": PUBLIC,  # same, for movies.rmdonesa.com (movies_gate.py)
     "/movies/go": PUBLIC,  # signed in: ticket to movies; else the "not allowed" page
     "/api/movies_gate/enter": PUBLIC,  # checks a signed 2-minute ticket itself
+    "/api/cctv_audio/clip/<token>": PUBLIC,  # go2rtc fetches talk clips; random token, LAN only, 2 min
     # --- devices ---
     "/bms/update": DEVICE,
     "/command": DEVICE,  # MikroTik router reboot plugs
@@ -76,6 +77,7 @@ POLICY.update(dict.fromkeys((
     "/api/camera/stream", "/api/camera/snapshot", "/api/camera/timelapse",
     "/api/camera/timelapse_status", "/api/camera/download/<path:filename>",
     "/api/printers/status", "/api/printers/camera/<printer_key>",
+    "/api/cctv_audio/caps", "/api/cctv_audio/<cam_id>/listen", "/api/cctv_audio/<cam_id>/talk",
 ), MEMBER))
 
 POLICY.update(dict.fromkeys((
@@ -102,6 +104,7 @@ POLICY.update(dict.fromkeys((
     "/api/printers/power-on", "/api/printers/power-off", "/api/printers/toggle-monitoring",
     "/api/printers/settings", "/api/printers/rules", "/api/spotify/settings",
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
+    "/api/cctv_ptz/<cam_id>", "/api/cctv_ptz/cams",
 ), ADMIN))
 
 # Which device groups may call each DEVICE route. Any other route here keeps its login level too.
