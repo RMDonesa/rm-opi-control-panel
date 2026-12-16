@@ -3025,7 +3025,16 @@ def _cctv_clip_telegram():
 
 CCTV_CLIPS = cctv_clip.ClipRecorder(telegram_fn=lambda: _cctv_clip_telegram())  # alarm clips on the NAS
 # All cameras record during earthquake/fire alarms, until 3 min after the siren ends.
-CCTV_EMERGENCY = cctv_emergency.EmergencyRecorder(is_active=lambda: IS_EARTHQUAKE_RUNNING)
+def _cctv_emergency_telegram(kind):
+    """Short clips go to Telegram only if Telegram is ticked for that alert (Alerts tab)."""
+    alert = "earthquake" if kind == "earthquake" else "fire"
+    if not route.settings().get(alert, {}).get("telegram"):
+        return None
+    return _cctv_clip_telegram()
+
+
+CCTV_EMERGENCY = cctv_emergency.EmergencyRecorder(is_active=lambda: IS_EARTHQUAKE_RUNNING,
+                                                  telegram_fn=_cctv_emergency_telegram)
 
 
 def prewarm_cctv_tts_phrases(phrases, voice=None):

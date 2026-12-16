@@ -12,6 +12,7 @@ class Sim:
         self.t = 1000.0
         self.active_until = active_until
         self.calls = []
+        self.stdins = []
         self.on_sleep = None
 
     def clock(self):
@@ -25,8 +26,9 @@ class Sim:
     def active(self):
         return self.t < self.active_until
 
-    def runner(self, argv):
+    def runner(self, argv, stdin_text=None):
         self.calls.append((self.t, argv[-1]))
+        self.stdins.append(stdin_text)
         return 0, "started" if " start " in argv[-1] else "stopped", ""
 
 
@@ -119,11 +121,36 @@ class TestWatcher(unittest.TestCase):
 
     def test_failed_start_allows_retry(self):
         sim = Sim(active_until=1060)
-        sim.runner = lambda argv: (255, "", "ssh: connect failed")
+        sim.runner = lambda argv, stdin_text=None: (255, "", "ssh: connect failed")
         rec = make(sim)
         run_sync(rec, "fire")
         self.assertFalse(rec.status()["recording"])
         self.assertFalse(rec.status()["last"]["start"]["ok"])
+
+    def test_telegram_only_on_first_start(self):
+        sim = Sim(active_until=1000 + 400)
+        asked = []
+
+        def creds(kind):
+            asked.append(kind)
+            return ("123:abc", "-100")
+
+        run_sync(make(sim, cap=300, telegram_fn=creds), "firetest")
+        starts = [i for i, c in enumerate(sim.calls) if " start " in c[1]]
+        self.assertIn(" start firetest 300 tg cam_49", sim.calls[starts[0]][1])
+        self.assertNotIn(" tg ", sim.calls[starts[1]][1])
+        token, chat, caption = sim.stdins[starts[0]].splitlines()
+        self.assertEqual((token, chat), ("123:abc", "-100"))
+        self.assertIn("Fire alarm TEST", caption)
+        self.assertIsNone(sim.stdins[starts[1]])
+        self.assertEqual(asked, ["firetest"])
+
+    def test_no_telegram_when_not_ticked_or_error(self):
+        for fn in (lambda kind: None, lambda kind: 1 / 0):
+            sim = Sim(active_until=1010)
+            run_sync(make(sim, telegram_fn=fn), "fire")
+            self.assertNotIn(" tg ", sim.calls[0][1])
+            self.assertIsNone(sim.stdins[0])
 
     def test_disabled_and_invalid(self):
         sim = Sim()

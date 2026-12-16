@@ -10,6 +10,9 @@ A watcher thread on the Pi keeps the recording going while `is_active()` is true
 tail simply keeps it running. The NAS stops by itself after CAP seconds (default 1800) in
 case the Pi never sends stop; if the alarm is still active then, a new recording starts.
 
+If `telegram_fn(kind)` returns (bot token, chat id), the first start also asks the NAS to send
+a short H.264 clip of each camera to Telegram; the details go on SSH stdin, never on argv.
+
 `trigger()` never blocks and never raises: emergency code paths must not be delayed.
 """
 
@@ -20,7 +23,7 @@ import subprocess
 import threading
 import time
 
-from cctv_clip import CAM_RE, nas_ssh_argv
+from cctv_clip import CAM_RE, nas_ssh_argv, telegram_stdin
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +42,8 @@ def _env_cams(env) -> list:
     return cams or list(DEFAULT_CAMS)
 
 
-def build_command(action: str, kind: str = "", cams=None, cap: int = CAP_SECONDS, env=None) -> list:
+def build_command(action: str, kind: str = "", cams=None, cap: int = CAP_SECONDS, env=None,
+                  telegram: bool = False) -> list:
     """ssh argv for `start` or `stop`. Raises ValueError on bad input."""
     env = os.environ if env is None else env
     script = env.get("CCTV_EMERGENCY_SCRIPT") or DEFAULT_SCRIPT
@@ -54,20 +58,31 @@ def build_command(action: str, kind: str = "", cams=None, cap: int = CAP_SECONDS
         raise ValueError("bad camera list")
     if not isinstance(cap, int) or not (60 <= cap <= 7200):
         raise ValueError("bad cap")
-    return nas_ssh_argv(f"{script} start {kind} {cap} " + " ".join(cams), env)
+    tg = " tg" if telegram else ""
+    return nas_ssh_argv(f"{script} start {kind} {cap}{tg} " + " ".join(cams), env)
 
 
-def _default_runner(argv: list):
-    res = subprocess.run(argv, capture_output=True, text=True, timeout=SSH_TIMEOUT, input="")
+CAPTIONS = {"earthquake": "🚨 EARTHQUAKE", "fire": "🔥 FIRE", "firetest": "🧪 Fire alarm TEST"}
+
+
+def caption_for(kind: str, when: float) -> str:
+    stamp = time.strftime("%d %b %H:%M", time.localtime(when))
+    return f"{CAPTIONS.get(kind, kind.upper())} · {stamp} · full video saved on NAS"
+
+
+def _default_runner(argv: list, stdin_text: str = None):
+    res = subprocess.run(argv, capture_output=True, text=True, timeout=SSH_TIMEOUT,
+                         input=stdin_text if stdin_text is not None else "")
     return res.returncode, (res.stdout or "").strip(), (res.stderr or "").strip()
 
 
 class EmergencyRecorder:
     def __init__(self, is_active, runner=None, cams=None, tail: int = TAIL_SECONDS,
                  cap: int = CAP_SECONDS, poll: float = POLL_SECONDS, clock=time.time,
-                 sleep=time.sleep, enabled: bool = None, env=None):
+                 sleep=time.sleep, enabled: bool = None, env=None, telegram_fn=None):
         env = os.environ if env is None else env
         self._is_active = is_active
+        self._telegram_fn = telegram_fn  # (kind) -> (bot_token, chat_id) or None
         self._runner = runner or _default_runner
         self.cams = list(cams) if cams else _env_cams(env)
         self.tail, self.cap, self._poll = tail, cap, poll
@@ -98,9 +113,9 @@ class EmergencyRecorder:
         threading.Thread(target=self._run, name="CctvEmergency", daemon=True).start()
         return "started"
 
-    def _ssh(self, argv: list, label: str) -> bool:
+    def _ssh(self, argv: list, label: str, stdin_text: str = None) -> bool:
         try:
-            rc, out, err = self._runner(argv)
+            rc, out, err = self._runner(argv, stdin_text)
         except Exception as exc:  # timeout, ssh missing, ...
             rc, out, err = -1, "", type(exc).__name__
         ok = rc == 0 or (label == "start" and rc == 3)  # 3 = NAS already recording
@@ -110,17 +125,31 @@ class EmergencyRecorder:
         log("[CCTV-EMERGENCY] %s rc=%s %s", label, rc, (out or err)[:160])
         return ok
 
-    def _start_nas(self) -> bool:
+    def _telegram_input(self):
+        if not self._telegram_fn:
+            return None
         try:
-            argv = build_command("start", self._kind, self.cams, self.cap, self._env)
+            creds = self._telegram_fn(self._kind)
+        except Exception as exc:
+            logger.error("[CCTV-EMERGENCY] Telegram details unavailable: %s", type(exc).__name__)
+            return None
+        if not creds or not all(creds[:2]):
+            return None
+        return telegram_stdin(creds[0], creds[1], caption_for(self._kind, self._started))
+
+    def _start_nas(self, first: bool = False) -> bool:
+        stdin_text = self._telegram_input() if first else None
+        try:
+            argv = build_command("start", self._kind, self.cams, self.cap, self._env,
+                                 telegram=stdin_text is not None)
         except ValueError as exc:
             logger.error("[CCTV-EMERGENCY] not started: %s", exc)
             return False
-        return self._ssh(argv, "start")
+        return self._ssh(argv, "start", stdin_text)
 
     def _run(self):
         """Watcher: start, stay while active, stop TAIL seconds after the alarm ends."""
-        if not self._start_nas():
+        if not self._start_nas(first=True):
             with self._lock:
                 self._recording = False  # a later alarm may try again
             return
