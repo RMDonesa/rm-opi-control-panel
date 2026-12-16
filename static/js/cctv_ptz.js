@@ -4,8 +4,8 @@
  * The server checks the admin role; hiding the pad here is only for looks. */
 (function () {
     const BUTTONS = [
-        ['up', '▲', 'Tilt up'], ['left', '◀', 'Pan left'], ['right', '▶', 'Pan right'],
-        ['down', '▼', 'Tilt down'], ['zoom_in', '+', 'Zoom in'], ['zoom_out', '−', 'Zoom out'],
+        ['up', '\u25b2', 'Tilt up'], ['left', '\u25c0', 'Pan left'], ['right', '\u25b6', 'Pan right'],
+        ['down', '\u25bc', 'Tilt down'], ['zoom_in', '+', 'Zoom in'], ['zoom_out', '\u2212', 'Zoom out'],
     ];
 
     function isAdmin() {
@@ -32,7 +32,7 @@
     function bindButton(pad, btn, camId) {
         let held = false;
         const run = async () => {
-            setStatus(pad, 'Moving…', 'busy');
+            setStatus(pad, 'Moving\u2026', 'busy');
             while (held) {
                 const r = await nudge(camId, btn.dataset.dir).catch(() => ({ ok: false, message: 'Offline' }));
                 if (!r.ok) { held = false; setStatus(pad, r.message, 'error'); return; }
@@ -72,7 +72,24 @@
             bindButton(pad, b, camId);
         });
         pad.addEventListener('click', (e) => e.stopPropagation());
-        return pad;
+        pad.hidden = true; // shown with the toggle button
+
+        const wrap = document.createElement('div');
+        wrap.className = 'ptz-wrap';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'ptz-toggle';
+        toggle.textContent = '\u2725';
+        toggle.setAttribute('aria-label', 'Show camera joystick');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pad.hidden = !pad.hidden;
+            toggle.setAttribute('aria-expanded', String(!pad.hidden));
+            toggle.setAttribute('aria-label', pad.hidden ? 'Show camera joystick' : 'Hide camera joystick');
+        });
+        wrap.append(pad, toggle);
+        return wrap;
     }
 
     let ptzCams = null; // promise of camera ids that can pan/tilt (asked once per page)
@@ -90,7 +107,7 @@
         const camId = card.dataset.camId;
         const wantFull = card.classList.contains('is-fullscreen') && isAdmin() && camId;
         const want = wantFull && (await loadPtzCams()).has(camId);
-        const existing = card.querySelector(':scope > .ptz-pad');
+        const existing = card.querySelector(':scope > .ptz-wrap');
         const stillFull = card.classList.contains('is-fullscreen');
         if (want && stillFull && !existing) card.appendChild(buildPad(camId));
         if ((!want || !stillFull) && existing) existing.remove();
@@ -105,6 +122,7 @@
                 m.addedNodes && m.addedNodes.forEach(n => n.classList && n.classList.contains('cctv-card') && sync(n));
             });
         }).observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        grid.querySelectorAll('.cctv-card').forEach(sync);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
