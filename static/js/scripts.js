@@ -4418,12 +4418,6 @@ function addMuteScheduleRow(label = '', start = '05:00', end = '13:00', volume =
 }
 
 
-function sendPtzCmd(streamId, motionAction) {
-    fetch(`https://cctv.rmdonesa.com/api/onvif?src=${streamId}&action=${motionAction}`)
-        .then(res => { if(!res.ok) console.log("PTZ step transmission failed."); })
-        .catch(err => console.error("PTZ Link Error:", err));
-}
-
 // Keep track of active cameras globally
 window.discoveredCctvBases = [];
 window.cctvBackendHost = ''; // Will hold local IP if home, or empty string (relative path) if away

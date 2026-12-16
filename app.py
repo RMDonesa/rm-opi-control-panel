@@ -52,6 +52,7 @@ import nas_backup_status
 import cctv_alarm
 import obico_power
 import ntfy_alerts
+import cctv_ptz
 import alert_routes
 import movies_gate
 
@@ -2393,6 +2394,8 @@ Thread(target=solar_watchdog_thread, daemon=True).start()
 
 # Phone alerts (ntfy on the NAS). Its switches are separate from the voice switches.
 ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
+# Admin-only PTZ nudges for the CCTV tab. Camera list = CCTV alarm cameras. See cctv_ptz.py.
+cctv_ptz.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
 

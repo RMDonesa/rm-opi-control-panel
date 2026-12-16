@@ -1,0 +1,105 @@
+"""cctv_ptz: admin gate, input checks, and every nudge ends with a stop."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from flask import Flask  # noqa: E402
+
+import cctv_ptz  # noqa: E402
+
+CAMS = {"cam_49": {"ip": "192.0.2.49", "type": "icsee"}, "cam_91": {"ip": "192.0.2.91", "type": "tapo"}}
+
+
+def make_client(role):
+    app = Flask(__name__)
+    app.secret_key = "test"
+    cctv_ptz._state["get_cameras"] = lambda: CAMS
+    if "cctv_ptz" not in app.blueprints:
+        app.register_blueprint(cctv_ptz.bp)
+    client = app.test_client()
+    if role:
+        with client.session_transaction() as s:
+            s["user_role"] = role
+    return client
+
+
+class TestRoute(unittest.TestCase):
+    def post(self, role, cam="cam_49", body=None):
+        return make_client(role).post(f"/api/cctv_ptz/{cam}", json=body or {"direction": "up"})
+
+    def test_member_and_guest_refused(self):
+        with mock.patch.object(cctv_ptz, "nudge") as n:
+            self.assertEqual(self.post("member").status_code, 403)
+            self.assertEqual(self.post(None).status_code, 403)
+            n.assert_not_called()
+
+    def test_bad_direction_and_unknown_cam(self):
+        with mock.patch.object(cctv_ptz, "nudge") as n:
+            self.assertEqual(self.post("admin", body={"direction": "spin"}).status_code, 400)
+            self.assertEqual(self.post("admin", cam="cam_1").status_code, 404)
+            n.assert_not_called()
+
+    def test_admin_nudges_with_capped_time(self):
+        with mock.patch.object(cctv_ptz, "nudge") as n:
+            r = self.post("admin", body={"direction": "left", "secs": 30})
+            self.assertEqual(r.status_code, 200)
+            n.assert_called_once_with(CAMS["cam_49"], "cam_49", "left", cctv_ptz.MAX_NUDGE_SECS)
+
+    def test_busy_camera_returns_429(self):
+        lock = cctv_ptz._cam_lock("cam_49")
+        lock.acquire()
+        try:
+            with mock.patch.object(cctv_ptz, "nudge") as n:
+                self.assertEqual(self.post("admin").status_code, 429)
+                n.assert_not_called()
+        finally:
+            lock.release()
+
+    def test_camera_error_is_502_without_details(self):
+        with mock.patch.object(cctv_ptz, "nudge", side_effect=OSError("secret-ish detail")):
+            r = self.post("admin")
+            self.assertEqual(r.status_code, 502)
+            self.assertNotIn("secret", r.get_data(as_text=True))
+
+
+class TestNudgeStops(unittest.TestCase):
+    def test_dvrip_sends_start_then_stop(self):
+        sent = []
+        sock = mock.Mock()
+        with mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_login",
+                               return_value=(sock, {"Ret": 100, "SessionID": "0x1"})), \
+             mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_send",
+                               side_effect=lambda s, sid, seq, mid, p: sent.append((mid, p))), \
+             mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_recv", return_value=(1, 1400, {"Ret": 100})), \
+             mock.patch.object(cctv_ptz.time, "sleep"):
+            cctv_ptz.nudge_dvrip("192.0.2.49", "admin", "h", True, "DirectionUp", 0.4)
+        ptz = [p["OPPTZControl"]["Parameter"]["Preset"] for mid, p in sent if mid == 1400]
+        self.assertEqual(ptz, [65535, -1])
+        sock.close.assert_called()
+
+    def test_dvrip_stops_even_when_refused(self):
+        sent = []
+        with mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_login",
+                               return_value=(mock.Mock(), {"Ret": 100, "SessionID": "0x1"})), \
+             mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_send",
+                               side_effect=lambda s, sid, seq, mid, p: sent.append(mid)), \
+             mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_recv", return_value=(1, 1400, {"Ret": 103})):
+            with self.assertRaises(cctv_ptz.PtzError):
+                cctv_ptz.nudge_dvrip("192.0.2.49", "admin", "h", True, "DirectionUp", 0.4)
+        self.assertEqual(sent.count(1400), 2)
+
+    def test_onvif_stops_even_if_sleep_interrupted(self):
+        actions = []
+        with mock.patch.object(cctv_ptz, "_onvif_post",
+                               side_effect=lambda url, u, p, action, body: actions.append(action.rsplit("/", 1)[-1])), \
+             mock.patch.object(cctv_ptz.time, "sleep", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                cctv_ptz.nudge_onvif("192.0.2.91", "u", "p", 0.5, 0, 0, 0.4)
+        self.assertEqual(actions, ["ContinuousMove", "Stop"])
+
+
+if __name__ == "__main__":
+    unittest.main()
