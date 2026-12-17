@@ -8,9 +8,9 @@ body { background: transparent; }          /* html keeps var(--ground) */
   position: fixed; inset: 0; z-index: -1;
   overflow: hidden; pointer-events: none;
   --drop-ink: color-mix(in oklab, var(--line) 60%, var(--ink));
-  --drop-peak: .08;
+  --drop-peak: .05;
 }
-html[data-theme="light"] #bg-rain { --drop-peak: .11; }
+html[data-theme="light"] #bg-rain { --drop-peak: .07; }
 
 .bg-drop {
   position: absolute;
