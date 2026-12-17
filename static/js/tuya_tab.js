@@ -48,6 +48,26 @@ function _ttMessage(container, text, isError) {
     container.replaceChildren(p);
 }
 
+const _TT_MAIN = /^switch(_\d+)?$/;
+
+function _ttSwitchRow(d, dp, info) {
+    const label = _ttSwitchLabel(info.code, dp);
+    const row = _ttEl('li', 'tt-switch');
+    row.appendChild(_ttEl('span', 'tt-switch__name', label));
+    const seg = _ttEl('div', 'tt-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', `${d.name} ${label}`);
+    [[true, 'On'], [false, 'Off']].forEach(([state, text]) => {
+        const b = _ttEl('button', 'tt-seg__btn', text);
+        b.type = 'button';
+        b.dataset.state = state ? 'on' : 'off';
+        b.onclick = () => sendTuyaCommand(d.id, dp, state, b);
+        seg.appendChild(b);
+    });
+    row.appendChild(seg);
+    return row;
+}
+
 function _ttCard(d) {
     const card = _ttEl('section', 'tt-card');
     card.dataset.search = `${d.name || ''} ${d.ip || ''}`.toLowerCase();
@@ -56,29 +76,28 @@ function _ttCard(d) {
     head.append(_ttEl('h3', 'tt-card__name', d.name || d.id), _ttEl('span', 'tt-card__ip', d.ip));
     card.appendChild(head);
 
-    const switches = Object.entries(d.mapping || {}).filter(([, info]) => info && info.type === 'Boolean');
-    if (!switches.length) {
-        card.appendChild(_ttEl('p', 'tt-card__none', 'No on/off switches on this device.'));
+    const all = Object.entries(d.mapping || {}).filter(([, info]) => info && info.type === 'Boolean');
+    if (!all.length) {
+        card.appendChild(_ttEl('p', 'tt-card__none', 'No on/off switches'));
         return card;
     }
+    // Real outputs first; device settings (child lock, tests, ...) folded away.
+    let main = all.filter(([, info]) => _TT_MAIN.test(info.code || ''));
+    let extra = all.filter(([, info]) => !_TT_MAIN.test(info.code || ''));
+    if (!main.length) { main = extra; extra = []; }
+
     const list = _ttEl('ul', 'tt-switches');
-    switches.forEach(([dp, info]) => {
-        const row = _ttEl('li', 'tt-switch');
-        row.appendChild(_ttEl('span', 'tt-switch__name', _ttSwitchLabel(info.code, dp)));
-        const seg = _ttEl('div', 'tt-seg');
-        seg.setAttribute('role', 'group');
-        seg.setAttribute('aria-label', `${d.name} ${_ttSwitchLabel(info.code, dp)}`);
-        [[true, 'On'], [false, 'Off']].forEach(([state, label]) => {
-            const b = _ttEl('button', 'tt-seg__btn', label);
-            b.type = 'button';
-            b.dataset.state = state ? 'on' : 'off';
-            b.onclick = () => sendTuyaCommand(d.id, dp, state, b);
-            seg.appendChild(b);
-        });
-        row.appendChild(seg);
-        list.appendChild(row);
-    });
+    main.forEach(([dp, info]) => list.appendChild(_ttSwitchRow(d, dp, info)));
     card.appendChild(list);
+
+    if (extra.length) {
+        const more = _ttEl('details', 'tt-more');
+        more.appendChild(_ttEl('summary', '', `${extra.length} more setting${extra.length > 1 ? 's' : ''}`));
+        const ul = _ttEl('ul', 'tt-switches');
+        extra.forEach(([dp, info]) => ul.appendChild(_ttSwitchRow(d, dp, info)));
+        more.appendChild(ul);
+        card.appendChild(more);
+    }
     return card;
 }
 
