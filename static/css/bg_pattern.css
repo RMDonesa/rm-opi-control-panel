@@ -1,37 +1,49 @@
-/* Background ring pattern.
-   A fixed layer of overlapping concentric rings behind every tab.
-   It takes the current line colour (--line), so it shifts hue per tab,
-   and drifts very slowly. Transform-only animation: no repaints. */
+/* Background raindrops: sparse ripples that ring out and fade, like rain
+   on still water. Spawned by static/js/bg_rain.js into #bg-rain.
+   Tinted by the current line colour (--line). Transform/opacity only. */
 
 body { background: transparent; }          /* html keeps var(--ground) */
 
-body::before {
-  content: "";
-  position: fixed;
-  inset: -180px 0 0 -180px;                /* one tile larger, for the loop */
-  z-index: -1;
-  pointer-events: none;
-  background-color: color-mix(in oklab, var(--line) 55%, var(--ink));
-  opacity: var(--bg-pattern-opacity, .09);
-  -webkit-mask-image: var(--bg-rings);
-          mask-image: var(--bg-rings);
-  -webkit-mask-size: 180px 180px;
-          mask-size: 180px 180px;
-  transition: background-color .4s ease-out;
-  animation: bg-rings-drift 120s linear infinite;
-  will-change: transform;
+#bg-rain {
+  position: fixed; inset: 0; z-index: -1;
+  overflow: hidden; pointer-events: none;
+  --drop-ink: color-mix(in oklab, var(--line) 60%, var(--ink));
+  --drop-peak: .45;
+}
+html[data-theme="light"] #bg-rain { --drop-peak: .55; }
+
+.bg-drop {
+  position: absolute;
+  width: var(--d, 160px); height: var(--d, 160px);
+  margin: calc(var(--d, 160px) / -2) 0 0 calc(var(--d, 160px) / -2);
+}
+.bg-drop i {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1.5px solid var(--drop-ink);
+  opacity: 0; transform: scale(.04);
+  animation: bg-ripple 3.4s cubic-bezier(.2, .6, .3, 1) forwards;
+}
+.bg-drop i:nth-child(3) { animation-delay: .32s; border-width: 1.2px; }
+.bg-drop i:nth-child(4) { animation-delay: .64s; border-width: 1px; }
+
+/* The splash point: a brief dot where the drop lands. */
+.bg-drop b {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+  margin: -3px 0 0 -3px; border-radius: 50%; background: var(--drop-ink);
+  opacity: 0; animation: bg-splash .7s ease-out forwards;
 }
 
-:root {
-  --bg-rings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cg id='r'%3E%3Ccircle r='12'/%3E%3Ccircle r='26'/%3E%3Ccircle r='40'/%3E%3Ccircle r='54'/%3E%3Ccircle r='68'/%3E%3Ccircle r='82'/%3E%3C/g%3E%3Cuse href='%23r' x='180'/%3E%3Cuse href='%23r' y='180'/%3E%3Cuse href='%23r' x='180' y='180'/%3E%3Cuse href='%23r' x='90' y='90'/%3E%3C/svg%3E");
+@keyframes bg-ripple {
+  0%   { transform: scale(.04); opacity: 0; }
+  8%   { opacity: var(--drop-peak); }
+  100% { transform: scale(1);   opacity: 0; }
 }
-html[data-theme="light"] { --bg-pattern-opacity: .12; }
-
-@keyframes bg-rings-drift {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(180px, 180px, 0); }
+@keyframes bg-splash {
+  0%   { transform: scale(.2); opacity: 0; }
+  25%  { transform: scale(1);  opacity: var(--drop-peak); }
+  100% { transform: scale(.4); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
+  #bg-rain { display: none; }
 }
