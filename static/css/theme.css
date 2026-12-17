@@ -47,6 +47,10 @@
   --warn: #f2a900;
   --bad: #e5452f;
 
+  /* Pale text tints mix toward this: white on dark, black on light */
+  --tint-toward: white;
+  --color-white: #fff;
+
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
@@ -72,8 +76,8 @@
   --color-gray-200: var(--ink);
 
   /* "teal" was the old do-everything accent: it now follows the active line */
-  --color-teal-300: color-mix(in oklab, var(--line) 75%, white);
-  --color-teal-400: color-mix(in oklab, var(--line) 88%, white);
+  --color-teal-300: color-mix(in oklab, var(--line) 75%, var(--tint-toward));
+  --color-teal-400: color-mix(in oklab, var(--line) 88%, var(--tint-toward));
   --color-teal-500: var(--line);
   --color-teal-600: color-mix(in oklab, var(--line) 72%, black);
   --color-teal-700: color-mix(in oklab, var(--line) 58%, black);
@@ -104,6 +108,7 @@ html[data-theme="light"] {
   --ok: #1a8345;
   --warn: #b46d00;
   --bad: #c92f1b;
+  --tint-toward: black;
 
   --color-gray-950: #e9edf2;
   --color-gray-900: var(--ground);

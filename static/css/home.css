@@ -30,7 +30,7 @@
   --c: var(--line-home);
   display: inline-flex; align-items: center; gap: 6px; vertical-align: 2px;
   padding: 3px 9px 2px 7px; margin-right: 6px; border-radius: 999px;
-  background: color-mix(in oklab, var(--c) 18%, transparent); color: color-mix(in oklab, var(--c) 70%, white);
+  background: color-mix(in oklab, var(--c) 18%, transparent); color: color-mix(in oklab, var(--c) 70%, var(--tint-toward));
   font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
 }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }

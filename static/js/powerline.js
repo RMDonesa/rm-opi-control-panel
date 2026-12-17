@@ -114,6 +114,8 @@
     const applyTheme = (mode) => {
       if (mode === 'light') root.dataset.theme = 'light';
       else delete root.dataset.theme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', mode === 'light' ? '#f3f5f8' : '#0e1115');
       if (btn) {
         btn.textContent = mode === 'light' ? '☾' : '☀';
         btn.setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
