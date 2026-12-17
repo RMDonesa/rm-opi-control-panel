@@ -1,28 +1,26 @@
 # Handoff
 
 - **Date:** 2026-12-17
-- **Current branch:** `main` (`1b047da` pushed and deployed; this handoff commit is local)
+- **Current branch:** `main` (`c7ad346` merged from `feat/light-mode-polish`, pushed and deployed; this handoff commit is local)
 - **Last AI used:** Claude Code desktop, Opus 5.5
 
 ## Completed & verified
-- **Unraid tab restyle (live):** one row per script (readable name + raw id + Run), status line with idle/busy/ok/error dot (no more `alert()` on success), skeleton, error + Try again, collapsible "N scripts hidden". Old Unraid patch rules removed from `pages.css`. Same two routes, same function names in `scripts.js`.
-- **Tuya tab restyle (live), 3 rounds after user feedback:** JS moved to `static/js/tuya_tab.js` (`loadDevices`, `runWizard`, `sendTuyaCommand`, `filterTuyaDevices`), styles in `static/css/tuya_tab.css` (v=3). Masonry columns, raised card with tinted header strip (name + IP), small On/Off pair per `switch`/`switch_N`; other booleans (child lock, leakage test, prepayment) fold under "N more settings". Filter box + count, per-button busy/ok/err feedback. Request body to `/send_tuya_command` unchanged.
-- How verified: static mock pages in the browser pane with fake devices and mocked fetch (dark, light, 375 px, desktop, error and filter states); `node --check`; on the Pi: container up, no errors in logs, new JS/CSS served (200, new `?v=`).
+- **Light-mode contrast fix (live):** new `static/css/theme_light.css` (loaded last). In light mode: pale Tailwind text shades (yellow/amber/red/green/blue/purple 200-400, gray-300) map to dark equivalents; filled buttons keep white text (`--color-white` was mapped to ink); fills/borders missing from the prebuilt `tailwind.min.css` (bg-yellow-600, bg-emerald-*, border-amber-500/40 ...) get theme colours; CCTV console keeps the dark palette. New token `--tint-toward` (white in dark, black in light) used by `.chip`, `.dial__label` and the red/amber `.pg` buttons. `powerline.js` now syncs `<meta name="theme-color">` with the toggle.
+- How verified: local mock server (Jinja stripped, every API returns `{}`, `/login` answers success) + Playwright scripts: WCAG contrast audit of every text node on all 18 tabs (light: ~80 failures → 0 light-only ones), screenshots at 1280 and 375 px. Dark-mode values unchanged by design. On the Pi: container up, new CSS/JS return 200 on port 5000, no errors in logs.
 
 ## Files modified
-`templates/index.html`, `static/js/scripts.js`, `static/js/tuya_tab.js` (new), `static/css/tuya_tab.css` (new), `static/css/unraid.css` (new), `static/css/pages.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`.
+`static/css/theme_light.css` (new), `static/css/theme.css`, `static/css/home.css`, `static/css/pages.css`, `static/js/powerline.js`, `templates/index.html` (cache keys), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`.
 
 ## Not verified / risks
-- Neither tab checked by me on the real dashboard; user saw Tuya v2 live and asked for more contrast (v3 deployed, not yet seen).
-- No real Tuya switch pressed or Unraid script run from the new UI.
-- The green/red highlight is the last command sent from the page, not live device state (no status endpoint).
-- Earlier open items from the CCTV work still stand: Test Fire + Telegram clips, iPhone clip playback, HDD spin-up from the gallery.
+- Not checked by eye on the live dashboard with real data (states filled by JS with real values, e.g. Tuya, solar graphs, printers).
+- Chart.js graphs (solar, BMS, power) not checked in light mode.
+- Pre-existing, left as is (same in dark): white on bright green/amber START buttons (~3.2:1), faint "No device mapped" on CCTV, missing Tailwind classes also leave some dark-mode buttons without fill.
 
 ## Current bug / blocker
 None.
 
 ## Exact next step
-Open the Tuya tab on the live dashboard (hard refresh), confirm the v3 cards look right, then press On/Off on one harmless device (e.g. Bubbles) and confirm it switches.
+Hard-refresh the live dashboard, switch to light mode (☀), and click through Solar, Power and JWatt with real data; note any chart or card that still looks off.
 
 ## Suggested model for next step
-Sonnet 5.5 (routine UI check / tweaks).
+Sonnet 5.5 (routine UI check / CSS tweaks).
