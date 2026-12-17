@@ -1,49 +1,39 @@
-/* Background raindrops: sparse ripples that ring out and fade, like rain
-   on still water. Spawned by static/js/bg_rain.js into #bg-rain.
-   Tinted by the current line colour (--line). Transform/opacity only. */
+/* Background: overlapping concentric-circle "scales". Each disc hides the
+   rings of the discs behind it, so no lines cross. The tile is a
+   luminance mask (white rings, black discs), filled with a tint of the
+   current line colour (--line). Drifts slowly; transform-only. */
 
 body { background: transparent; }          /* html keeps var(--ground) */
 
-#bg-rain {
-  position: fixed; inset: 0; z-index: -1;
-  overflow: hidden; pointer-events: none;
-  --drop-ink: color-mix(in oklab, var(--line) 60%, var(--ink));
-  --drop-peak: .14;
+:root {
+  --bg-scales: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cdefs%3E%3Cg id='d'%3E%3Ccircle r='74' fill='%23000'/%3E%3Ccircle r='67' fill='none' stroke='%23fff' stroke-width='12'/%3E%3Ccircle r='43' fill='none' stroke='%23fff' stroke-width='12'/%3E%3Ccircle r='19' fill='none' stroke='%23fff' stroke-width='12'/%3E%3C/g%3E%3C/defs%3E%3Crect width='100%25' height='100%25'/%3E%3Cuse href='%23d' x='-160' y='-160'/%3E%3Cuse href='%23d' x='0' y='-160'/%3E%3Cuse href='%23d' x='160' y='-160'/%3E%3Cuse href='%23d' x='320' y='-160'/%3E%3Cuse href='%23d' x='-80' y='-80'/%3E%3Cuse href='%23d' x='80' y='-80'/%3E%3Cuse href='%23d' x='240' y='-80'/%3E%3Cuse href='%23d' x='-160' y='0'/%3E%3Cuse href='%23d' x='0' y='0'/%3E%3Cuse href='%23d' x='160' y='0'/%3E%3Cuse href='%23d' x='320' y='0'/%3E%3Cuse href='%23d' x='-80' y='80'/%3E%3Cuse href='%23d' x='80' y='80'/%3E%3Cuse href='%23d' x='240' y='80'/%3E%3Cuse href='%23d' x='-160' y='160'/%3E%3Cuse href='%23d' x='0' y='160'/%3E%3Cuse href='%23d' x='160' y='160'/%3E%3Cuse href='%23d' x='320' y='160'/%3E%3Cuse href='%23d' x='-80' y='240'/%3E%3Cuse href='%23d' x='80' y='240'/%3E%3Cuse href='%23d' x='240' y='240'/%3E%3Cuse href='%23d' x='-160' y='320'/%3E%3Cuse href='%23d' x='0' y='320'/%3E%3Cuse href='%23d' x='160' y='320'/%3E%3Cuse href='%23d' x='320' y='320'/%3E%3C/svg%3E");
+  --bg-scales-opacity: .07;
 }
-html[data-theme="light"] #bg-rain { --drop-peak: .16; }
+html[data-theme="light"] { --bg-scales-opacity: .09; }
 
-.bg-drop {
-  position: absolute;
-  width: var(--d, 160px); height: var(--d, 160px);
-  margin: calc(var(--d, 160px) / -2) 0 0 calc(var(--d, 160px) / -2);
-}
-.bg-drop i {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 1.5px solid var(--drop-ink);
-  opacity: 0; transform: scale(.04);
-  animation: bg-ripple 3.4s cubic-bezier(.2, .6, .3, 1) forwards;
-}
-.bg-drop i:nth-child(3) { animation-delay: .32s; border-width: 1.2px; }
-.bg-drop i:nth-child(4) { animation-delay: .64s; border-width: 1px; }
-
-/* The splash point: a brief dot where the drop lands. */
-.bg-drop b {
-  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
-  margin: -3px 0 0 -3px; border-radius: 50%; background: var(--drop-ink);
-  opacity: 0; animation: bg-splash .7s ease-out forwards;
+@supports ((mask-mode: luminance) or (-webkit-mask-source-type: luminance)) {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -160px 0 0 -160px;              /* one tile larger, for the loop */
+    z-index: -1;
+    pointer-events: none;
+    background-color: color-mix(in oklab, var(--line) 45%, var(--ink));
+    opacity: var(--bg-scales-opacity);
+    -webkit-mask: var(--bg-scales) 0 0 / 160px 160px repeat;
+            mask: var(--bg-scales) 0 0 / 160px 160px repeat luminance;
+    -webkit-mask-source-type: luminance;
+    transition: background-color .4s ease-out;
+    animation: bg-scales-drift 160s linear infinite;
+    will-change: transform;
+  }
 }
 
-@keyframes bg-ripple {
-  0%   { transform: scale(.04); opacity: 0; }
-  8%   { opacity: var(--drop-peak); }
-  100% { transform: scale(1);   opacity: 0; }
-}
-@keyframes bg-splash {
-  0%   { transform: scale(.2); opacity: 0; }
-  25%  { transform: scale(1);  opacity: var(--drop-peak); }
-  100% { transform: scale(.4); opacity: 0; }
+@keyframes bg-scales-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(160px, 160px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #bg-rain { display: none; }
+  body::before { animation: none; }
 }
