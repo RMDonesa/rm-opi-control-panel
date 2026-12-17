@@ -4,8 +4,8 @@
 (function () {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const MAX = 5;          // ripples alive at once
-  const EVERY = 900;      // ms between drops (jittered)
+  const MAX = 9;          // ripples alive at once
+  const EVERY = 450;      // ms between drops (jittered)
   const LIFE = 4200;      // ms a drop lives (last ring delay + duration)
   const live = [];        // {x, y, r} of drops still ringing
 
@@ -16,9 +16,9 @@
 
   function spot(r) {
     const w = window.innerWidth, h = window.innerHeight;
-    for (let t = 0; t < 8; t++) {
+    for (let t = 0; t < 14; t++) {
       const x = Math.random() * w, y = Math.random() * h;
-      const clear = live.every(d => Math.hypot(d.x - x, d.y - y) > d.r + r + 12);
+      const clear = live.every(d => Math.hypot(d.x - x, d.y - y) > (d.r + r) * 0.8);
       if (clear) return { x, y };
     }
     return null;          // too crowded: skip this drop
@@ -26,7 +26,7 @@
 
   function drop() {
     if (live.length >= MAX) return;
-    const size = 110 + Math.random() * 170;        // ring diameter, px
+    const size = 160 + Math.random() * 220;        // ring diameter, px
     const p = spot(size / 2);
     if (!p) return;
     const el = document.createElement('span');
