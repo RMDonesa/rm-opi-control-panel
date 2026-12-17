@@ -667,7 +667,7 @@ def robots_txt():
 def home():
     fan_settings = load_fan_settings()
     fan_disabled = not fan_settings["fan_enabled"]
-    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC, tts_voices=tts_engine.TTS_VOICES, tts_voice_groups=tts_engine.TTS_VOICE_GROUPS))
+    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC, disk2_installed=DISK2_INSTALLED, tts_voices=tts_engine.TTS_VOICES, tts_voice_groups=tts_engine.TTS_VOICE_GROUPS))
     # Never serve the page shell from browser cache/bfcache (Back after logout).
     resp.headers['Cache-Control'] = 'no-store'
     return resp
@@ -1305,14 +1305,19 @@ def nas_status():
     payload = _cache_set('nas_status', {"status": "online" if response == 0 else "offline"}, 10)
     return jsonify(payload), 200
 
+# Disk 2 (/dev/sdc) was removed after the drive failure. False greys out its card, skips its
+# status check and refuses wake requests for it. Set True when a replacement disk is installed.
+DISK2_INSTALLED = False
+
 @app.route('/nas/disk_status', methods=['GET'])
 def nas_disk_status():
     cached = _cache_get('nas_disk_status')
     if cached is not None:
         return jsonify(cached)
-    status = {"1": "unknown", "2": "unknown"}
+    status = {"1": "unknown", "2": "unknown" if DISK2_INSTALLED else "absent"}
     # Single SSH command queries both drives simultaneously
-    cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=3", "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", "hdparm -C /dev/sdb /dev/sdc"]
+    disks = "/dev/sdb /dev/sdc" if DISK2_INSTALLED else "/dev/sdb"
+    cmd = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=3", "-i", NAS_SSH_KEY, f"{NAS_USER}@{NAS_IP}", f"hdparm -C {disks}"]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
         out = result.stdout.lower()
@@ -1326,7 +1331,7 @@ def nas_disk_status():
                 status["1"] = "standby"
                 
         # Parse sdc
-        if "/dev/sdc:" in out:
+        if DISK2_INSTALLED and "/dev/sdc:" in out:
             sdc_section = out.split("/dev/sdc:")[1]
             if "active" in sdc_section or "idle" in sdc_section:
                 status["2"] = "active"
@@ -1338,12 +1343,14 @@ def nas_disk_status():
 
 @app.route('/nas/wake_disk', methods=['POST'])
 def nas_wake_disk():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     target = data.get('target')
+    if target == '2' and not DISK2_INSTALLED:
+        return jsonify({"status": "error", "message": "Disk 2 is not installed"})
     commands = []
     if target in ['1', 'both']:
         commands.append("dd if=/dev/sdb count=1 of=/dev/null 2>/dev/null")
-    if target in ['2', 'both']:
+    if target in ['2', 'both'] and DISK2_INSTALLED:
         commands.append("dd if=/dev/sdc count=1 of=/dev/null 2>/dev/null")
     if not commands:
         return jsonify({"status": "error", "message": "Invalid target"})
