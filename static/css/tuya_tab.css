@@ -16,32 +16,40 @@
 .tt-count { flex: none; color: var(--ink-3); font-size: 13px; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
 
 /* ---------- Device grid ---------- */
-.tt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+/* Masonry columns: cards of different heights stack without gaps */
+.tt-grid { columns: 250px; column-gap: 10px; }
 .tt-card {
   background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
-  padding: 12px 14px; min-width: 0;
+  padding: 12px 14px 6px; min-width: 0;
+  break-inside: avoid; margin-bottom: 10px; display: block;
 }
 .tt-card[hidden] { display: none; }
-.tt-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tt-card__head { display: flex; flex-direction: column; gap: 1px; margin-bottom: 4px; }
 .tt-card__name { margin: 0; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-.tt-card__ip { flex: none; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.tt-card__none { margin: 0; color: var(--ink-3); font-size: 13px; }
+.tt-card__ip { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tt-card__none { margin: 4px 0 8px; color: var(--ink-3); font-size: 13px; }
 
 /* ---------- Switch rows ---------- */
 .tt-switches { list-style: none; margin: 0; padding: 0; }
-.tt-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.tt-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .tt-switch + .tt-switch { border-top: 1px solid var(--rule); }
-.tt-switch__name { color: var(--ink-2); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.tt-switch__name { color: var(--ink-2); font-size: 14px; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* Device settings (child lock, tests...) folded under the switches */
+.tt-more { border-top: 1px solid var(--rule); }
+.tt-more summary { cursor: pointer; padding: 8px 0; color: var(--ink-3); font-size: 12px; width: fit-content; }
+.tt-more summary:hover { color: var(--ink-2); }
+.tt-more[open] summary { padding-bottom: 2px; }
 
 /* On / Off segmented pair */
-.tt-seg { flex: none; display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); overflow: hidden; }
+.tt-seg { flex: none; display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r-sm); overflow: hidden; }
 .tt-seg__btn {
-  min-width: 56px; min-height: 36px; padding: 0 12px;
-  background: var(--panel-2); color: var(--ink-2); border: 0;
-  font: 700 13px/1 var(--font-sans); cursor: pointer;
+  min-width: 46px; min-height: 34px; padding: 0 10px;
+  background: transparent; color: var(--ink-3); border: 0;
+  font: 600 13px/1 var(--font-sans); cursor: pointer;
   transition: background-color .15s, color .15s;
 }
-.tt-seg__btn + .tt-seg__btn { border-left: 1px solid var(--rule-strong); }
+.tt-seg__btn + .tt-seg__btn { border-left: 1px solid var(--rule); }
 .tt-seg__btn:hover:not(:disabled) { color: var(--ink); background: color-mix(in oklab, var(--line) 12%, var(--panel-2)); }
 .tt-seg__btn:focus-visible { outline: 2px solid var(--line); outline-offset: -2px; }
 .tt-seg__btn:disabled { cursor: wait; }
@@ -52,11 +60,11 @@
 .tt-seg__btn[data-result="err"]  { background: color-mix(in oklab, var(--bad) 30%, var(--panel-2)); color: var(--ink); }
 
 /* Loading placeholders */
-.tt-card--skeleton { height: 128px; animation: tt-pulse 1.2s ease-in-out infinite; }
+.tt-card--skeleton { height: 110px; animation: tt-pulse 1.2s ease-in-out infinite; }
 
 /* Empty / error message */
 .tt-msg {
-  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  column-span: all; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   padding: 16px 14px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
   color: var(--ink-3); font-size: 14px;
 }
@@ -69,5 +77,5 @@
 
 @media (max-width: 480px) {
   #tiny-tuya.pg { padding: 16px !important; }
-  .tt-grid { grid-template-columns: 1fr; }
+  .tt-grid { columns: 1; }
 }
