@@ -57,26 +57,27 @@ function getLocalLANIP() {
     // 1. AUTHENTICATION
     // ==========================================
     // List of all tabs in your system
+    // Same order and labels as the top tab bar (templates/index.html).
+    // Settings is left out: it is always admin only.
     const ALL_TABS = [
-        { id: 'systemResourcesTab', name: 'System Resources' },
-        { id: 'tiny-tuya', name: 'Tiny Tuya' },
-        { id: 'fan-settings', name: 'Fan Settings' },
-        { id: 'relay-control-tab', name: 'Manual Relays' },
-        { id: 'info-tab', name: 'Power Info' }, // <--- ADD THIS EXACT LINE
-        { id: 'james-watt-tab', name: 'James Watt' },
-        { id: 'enroll-devices-tab', name: 'Enroll Devices' },
-        { id: 'wifi-codes-tab', name: 'Wi-Fi Codes' }, // <--- ADD THIS LINE
-        { id: 'hotlines-tab', name: 'Hotlines' }, // <--- ADDED HOTLINES TAB
-        { id: 'nas-tab', name: 'NAS' },
+        { id: 'member-panel-tab', name: 'Home' },
+        { id: 'hotlines-tab', name: 'Hotlines' },
+        { id: 'alerts-tab', name: 'Alerts' },
+        { id: 'solar-tab', name: 'Solar' },
+        { id: 'info-tab', name: 'Power' },
+        { id: 'james-watt-tab', name: 'JWatt' },
+        { id: 'relay-control-tab', name: 'Relays' },
+        { id: 'fan-settings', name: 'Fan' },
+        { id: 'wifi-codes-tab', name: 'Wi-Fi' },
         { id: 'mikrotik-tab', name: 'MikroTik' },
+        { id: 'enroll-devices-tab', name: 'Devices' },
+        { id: 'cctv-tab', name: 'CCTV' },
+        { id: 'printers-tab', name: 'Printers' },
+        { id: 'tts-tab', name: 'Speak' },
+        { id: 'tiny-tuya', name: 'Tuya' },
+        { id: 'nas-tab', name: 'NAS' },
+        { id: 'unraid-tab', name: 'Unraid' },
         { id: 'backup-tab', name: 'Backups' },
-        { id: 'unraid-tab', name: 'Unraid Scripts' },
-        { id: 'speedtest-tab', name: 'Speed Test' },
-        { id: 'member-panel-tab', name: 'Member Panel' },
-        { id: 'tts-tab', name: 'Text to Speech' },
-        { id: 'solar-tab', name: 'GoodWe Solar' },
-        { id: 'cctv-tab', name: 'CCTV Console' },
-        
     ];
 
     let currentAppSettings = {};
