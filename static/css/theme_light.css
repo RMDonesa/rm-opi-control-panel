@@ -1,0 +1,102 @@
+/* Light theme fixes ("day platform"). Loaded last.
+   The markup was written for a dark page, so in light mode:
+   1. pale Tailwind text shades (yellow-300, red-400, gray-300 ...) become
+      their dark equivalents, so they read on white;
+   2. filled buttons keep white text (theme.css maps "white" to ink);
+   3. the CCTV console stays dark: it is a full-screen video wall. */
+
+html[data-theme="light"] body {
+  --color-gray-300: var(--ink-2);
+  --color-red-400: oklch(50.5% .213 27.518);
+  --color-red-500: oklch(57.7% .245 27.325);
+  --color-orange-300: oklch(55.3% .195 38.402);
+  --color-orange-400: oklch(55.3% .195 38.402);
+  --color-amber-300: oklch(55.5% .163 48.998);
+  --color-amber-400: oklch(55.5% .163 48.998);
+  --color-yellow-300: oklch(55.4% .135 66.442);
+  --color-yellow-400: oklch(55.4% .135 66.442);
+  --color-green-300: oklch(52.7% .154 150.069);
+  --color-green-400: oklch(52.7% .154 150.069);
+  --color-emerald-300: oklch(50.8% .118 165.612);
+  --color-blue-300: oklch(48.8% .243 264.376);
+  --color-blue-400: oklch(48.8% .243 264.376);
+  --color-indigo-400: oklch(45.7% .24 277.023);
+  --color-purple-200: oklch(49.6% .265 301.924);
+  --color-purple-400: oklch(49.6% .265 301.924);
+  --color-pink-400: oklch(52.5% .223 3.958);
+  /* dark tinted wells (bg-red-900/30 ...) become light tints */
+  --color-red-900: oklch(88.5% .062 18.334);
+  --color-green-900: oklch(92.5% .084 155.995);
+  --color-violet-900: oklch(89.4% .057 293.283);
+}
+
+html[data-theme="light"] .text-gray-600 { color: var(--ink-3); }
+
+/* Filled buttons and badges: white text, as in dark mode */
+html[data-theme="light"] :is(
+  .bg-teal-500, .bg-teal-600, .bg-blue-500, .bg-blue-600, .bg-sky-500, .bg-sky-600,
+  .bg-indigo-500, .bg-indigo-600, .bg-purple-600, .bg-purple-700,
+  .bg-green-500, .bg-green-600, .bg-emerald-500, .bg-emerald-600, .bg-emerald-700,
+  .bg-red-500, .bg-red-600, .bg-red-700, .bg-orange-500, .bg-orange-600,
+  .bg-amber-500, .bg-amber-600, .bg-yellow-500, .bg-yellow-600
+) { --color-white: #fff; }
+
+/* These fills are missing from the prebuilt tailwind.min.css, so the button
+   had no background: white text vanished on the light page. */
+html[data-theme="light"] :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700) { background-color: var(--ok); }
+html[data-theme="light"] :is(.bg-amber-500, .bg-yellow-500, .bg-yellow-600) { background-color: var(--warn); }
+html[data-theme="light"] :is(.bg-indigo-500, .bg-purple-600) { background-color: var(--line-media); }
+
+/* Border colours also missing from the build fall back to the text colour,
+   which draws hard black outlines on the light page. */
+html[data-theme="light"] :is(.border-amber-400, .border-amber-500\/40, .border-amber-500\/50, .border-amber-500\/60,
+  .border-yellow-500, .border-yellow-500\/40) { border-color: color-mix(in oklab, var(--warn) 45%, var(--rule)); }
+html[data-theme="light"] :is(.border-emerald-500\/40, .border-emerald-500\/50, .border-emerald-500\/60) { border-color: color-mix(in oklab, var(--ok) 45%, var(--rule)); }
+html[data-theme="light"] :is(.border-blue-500\/40, .border-sky-500\/40) { border-color: color-mix(in oklab, var(--line-network) 45%, var(--rule)); }
+html[data-theme="light"] :is(.border-teal-400, .border-teal-400\/30, .border-teal-500\/40) { border-color: color-mix(in oklab, var(--line) 45%, var(--rule)); }
+html[data-theme="light"] :is(.border-gray-300, .border-gray-700\/80) { border-color: var(--rule); }
+
+/* CCTV console: keep the dark palette */
+html[data-theme="light"] #cctv-tab {
+  color-scheme: dark;
+  --ground: #0e1115; --panel: #161a20; --panel-2: #1d222a;
+  --rule: #2a3039; --rule-strong: #3a424d;
+  --ink: #eef0f3; --ink-2: #b3bac4; --ink-3: #828b97;
+  --ok: #3fb96b; --warn: #f2a900; --bad: #e5452f;
+  --tint-toward: white;
+  --color-white: #fff;
+  --color-gray-950: #0b0d10;
+  --color-gray-900: var(--ground);
+  --color-gray-800: var(--panel);
+  --color-gray-700: var(--panel-2);
+  --color-gray-600: var(--rule-strong);
+  --color-gray-500: var(--ink-3);
+  --color-gray-400: var(--ink-2);
+  --color-gray-300: #cfd4db;
+  --color-gray-200: var(--ink);
+  --line-home: #c9ced6;
+  --color-teal-300: color-mix(in oklab, var(--line-home) 75%, white);
+  --color-teal-400: color-mix(in oklab, var(--line-home) 88%, white);
+  --color-red-400: oklch(70.4% .191 22.216);
+  --color-red-500: oklch(63.7% .237 25.331);
+  --color-red-900: oklch(39.6% .141 25.723);
+  --color-orange-300: oklch(83.7% .128 66.29);
+  --color-orange-400: oklch(75% .183 55.934);
+  --color-amber-300: oklch(87.9% .169 91.605);
+  --color-amber-400: oklch(82.8% .189 84.429);
+  --color-yellow-300: oklch(90.5% .182 98.111);
+  --color-yellow-400: oklch(85.2% .199 91.936);
+  --color-green-300: oklch(87.1% .15 154.449);
+  --color-green-400: oklch(79.2% .209 151.711);
+  --color-green-900: oklch(39.3% .095 152.535);
+  --color-emerald-300: oklch(84.5% .143 164.978);
+  --color-blue-300: oklch(80.9% .105 251.813);
+  --color-blue-400: oklch(70.7% .165 254.624);
+  --color-indigo-400: oklch(67.3% .182 276.935);
+  --color-purple-200: oklch(90.2% .063 306.703);
+  --color-purple-400: oklch(71.4% .203 305.504);
+  --color-pink-400: oklch(71.8% .202 349.761);
+  --color-violet-900: oklch(38% .189 293.745);
+  color: var(--ink);
+}
+html[data-theme="light"] #cctv-tab .text-gray-600 { color: var(--rule-strong); }
