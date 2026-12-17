@@ -63,12 +63,8 @@
 .pg button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Logs and status text: calmer than terminal green */
-.pg pre, .pg #unraid-status-log { color: var(--ink-2) !important; font-size: 12px; }
+.pg pre { color: var(--ink-2) !important; font-size: 12px; }
 
-/* ---------- Unraid: scripts become a ruled list ---------- */
-#unraid-scripts-list { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px !important; }
-#unraid-scripts-list > button { flex-direction: row !important; justify-content: flex-start !important; gap: 10px; padding: 12px 14px !important; text-align: left; font-weight: 600 !important; }
-#unraid-scripts-list > button > span:first-child { font-size: 0 !important; margin: 0 !important; width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
 
 /* ---------- Hotlines ---------- */
 .dial-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 20px; }
