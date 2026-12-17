@@ -1,0 +1,73 @@
+/* Tuya tab (#tiny-tuya): filter bar + grid of device cards with On/Off pairs. */
+
+#tiny-tuya .tt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#tiny-tuya .tt-small { min-height: 36px; padding: 0 12px; font-size: 13px; }
+#tiny-tuya .tt-small:disabled { opacity: .55; cursor: wait; }
+
+/* ---------- Filter bar ---------- */
+.tt-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.tt-filter {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px;
+  background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-sm);
+  color: var(--ink); font: inherit; font-size: 14px;
+}
+.tt-filter::placeholder { color: var(--ink-3); }
+.tt-filter:focus { outline: none; border-color: var(--line); }
+.tt-count { flex: none; color: var(--ink-3); font-size: 13px; max-width: 50%; text-align: right; overflow-wrap: anywhere; }
+
+/* ---------- Device grid ---------- */
+.tt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-items: start; }
+.tt-card {
+  background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
+  padding: 12px 14px; min-width: 0;
+}
+.tt-card[hidden] { display: none; }
+.tt-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tt-card__name { margin: 0; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.tt-card__ip { flex: none; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tt-card__none { margin: 0; color: var(--ink-3); font-size: 13px; }
+
+/* ---------- Switch rows ---------- */
+.tt-switches { list-style: none; margin: 0; padding: 0; }
+.tt-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.tt-switch + .tt-switch { border-top: 1px solid var(--rule); }
+.tt-switch__name { color: var(--ink-2); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+
+/* On / Off segmented pair */
+.tt-seg { flex: none; display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); overflow: hidden; }
+.tt-seg__btn {
+  min-width: 56px; min-height: 36px; padding: 0 12px;
+  background: var(--panel-2); color: var(--ink-2); border: 0;
+  font: 700 13px/1 var(--font-sans); cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.tt-seg__btn + .tt-seg__btn { border-left: 1px solid var(--rule-strong); }
+.tt-seg__btn:hover:not(:disabled) { color: var(--ink); background: color-mix(in oklab, var(--line) 12%, var(--panel-2)); }
+.tt-seg__btn:focus-visible { outline: 2px solid var(--line); outline-offset: -2px; }
+.tt-seg__btn:disabled { cursor: wait; }
+/* Last command sent from this page (not a live device reading) */
+.tt-seg__btn[data-state="on"].is-active  { background: color-mix(in oklab, var(--ok) 22%, var(--panel-2)); color: var(--ink); }
+.tt-seg__btn[data-state="off"].is-active { background: color-mix(in oklab, var(--bad) 18%, var(--panel-2)); color: var(--ink); }
+.tt-seg__btn[data-result="busy"] { animation: tt-pulse .9s ease-in-out infinite; }
+.tt-seg__btn[data-result="err"]  { background: color-mix(in oklab, var(--bad) 30%, var(--panel-2)); color: var(--ink); }
+
+/* Loading placeholders */
+.tt-card--skeleton { height: 128px; animation: tt-pulse 1.2s ease-in-out infinite; }
+
+/* Empty / error message */
+.tt-msg {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 16px 14px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
+  color: var(--ink-3); font-size: 14px;
+}
+.tt-msg--error { color: color-mix(in oklab, var(--bad) 55%, var(--ink)); }
+
+@keyframes tt-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .tt-seg__btn[data-result="busy"], .tt-card--skeleton { animation: none; }
+}
+
+@media (max-width: 480px) {
+  #tiny-tuya.pg { padding: 16px !important; }
+  .tt-grid { grid-template-columns: 1fr; }
+}

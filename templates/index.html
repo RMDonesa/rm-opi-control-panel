@@ -43,8 +43,10 @@
   <link rel="stylesheet" href="/static/css/cctv_audio.css?v=1" />
   <link rel="stylesheet" href="/static/css/cctv_clips.css?v=1" />
   <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
+  <link rel="stylesheet" href="/static/css/tuya_tab.css?v=1" />
   <script src="/static/js/tv_redirect.js?v=1" defer></script>
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1" defer></script>
+  <script src="/static/js/tuya_tab.js?v=1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
@@ -352,15 +354,24 @@
 
 <!-- 3. TUYA DEVICES TAB -->
 
-    <div id="tiny-tuya" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
-      <div class="flex flex-col items-center mb-4">
-        <h2 class="text-lg font-semibold text-teal-300 mb-4 text-center">TinyTuya Device Control</h2>
-        <div class="flex gap-4 items-center justify-center flex-wrap">
-          <button onclick="runWizard()" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded">Run Device Wizard</button>
-          <span id="device-loading" class="text-sm text-gray-400 hidden">Loading...</span>
+    <div id="tiny-tuya" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-5xl mx-auto">
+      <div class="pg__head">
+        <div>
+          <h2 class="text-lg font-semibold text-teal-300">Tuya devices</h2>
+          <p class="pg__hint">Local control over the LAN. Only devices with an IP are shown.</p>
+        </div>
+        <div class="tt-actions">
+          <button type="button" id="tt-refresh" class="btn btn--ghost tt-small" onclick="loadDevices(true)">↻ Refresh</button>
+          <button type="button" id="tt-wizard" class="btn tt-small" onclick="runWizard()">Scan for devices</button>
         </div>
       </div>
-      <div id="tuya-devices-container" class="space-y-6"></div>
+
+      <div class="tt-bar">
+        <input type="search" id="tt-filter" class="tt-filter" placeholder="Filter devices" aria-label="Filter devices" oninput="filterTuyaDevices()" autocomplete="off">
+        <span id="device-loading" class="tt-count" role="status" aria-live="polite"></span>
+      </div>
+
+      <div id="tuya-devices-container" class="tt-grid"></div>
     </div>
 
 <!-- 4. FAN SETTINGS TAB -->

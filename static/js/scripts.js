@@ -499,68 +499,7 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
 });
 
 
-    // ==========================================
-    // 5. TUYA DEVICES
-    // ==========================================
-    function runWizard() {
-    if (!confirm("Run TinyTuya wizard?")) return;
-    const loader = document.getElementById('device-loading');
-    loader.classList.remove('hidden');
-    loader.innerText = 'Running wizard...';
-    fetch('/run_wizard', { method: 'POST' })
-        .then(r => r.json())
-        .then(response => {
-            alert(response.message || "Wizard complete");
-            loadDevices(true);
-        })
-        .finally(() => loader.classList.add('hidden'));
-}
-
-function loadDevices(force) {
-    const loader = document.getElementById('device-loading');
-    loader.classList.remove('hidden');
-    loader.innerText = 'Loading devices...';
-    
-    getTuyaDevices(force)
-        .then(devices => {
-            const container = document.getElementById('tuya-devices-container');
-            container.innerHTML = '';
-            if (devices.length === 0) {
-                container.innerHTML = '<p class="text-gray-300">No devices found.</p>';
-                return;
-            }
-            devices.filter(d => d.ip && d.ip.trim() !== '').forEach(d => {
-                const card = document.createElement('fieldset');
-                card.className = "border border-gray-600 rounded-xl p-4";
-                card.innerHTML = `
-                    <legend class="text-lg font-semibold text-teal-300">${d.name}</legend>
-                    <p class="text-sm text-gray-400 mb-2 text-center pb-1">IP: ${d.ip}</p>
-                `;
-                Object.entries(d.mapping).filter(([dp, info]) => info.type === 'Boolean').forEach(([dp, info]) => {
-                    const label = info.code.replace('switch_', '');
-                    card.innerHTML += `
-                        <div class="flex flex-col items-center gap-1 mb-4">
-                            <span class="text-sm mb-1">Switch ${label}</span>
-                            <div class="flex gap-3 justify-center">
-                                <button onclick="sendTuyaCommand('${d.id}', ${dp}, true)" class="bg-green-500 hover:bg-green-600 text-white text-sm px-4 py-1 rounded">ON</button>
-                                <button onclick="sendTuyaCommand('${d.id}', ${dp}, false)" class="bg-red-500 hover:bg-red-600 text-white text-sm px-4 py-1 rounded">OFF</button>
-                            </div>
-                        </div>`;
-                });
-                container.appendChild(card);
-            });
-        })
-        .finally(() => loader.classList.add('hidden'));
-}
-
-    function sendTuyaCommand(deviceId, dp, state) {
-    fetch('/send_tuya_command', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ device_id: deviceId, dps: { [dp]: state } })
-    })
-    .catch(err => alert('Error: ' + err));
-}
+    // 5. TUYA DEVICES: runWizard, loadDevices, sendTuyaCommand live in static/js/tuya_tab.js
 
     // ==========================================
     // 6. RESTART
