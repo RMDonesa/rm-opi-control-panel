@@ -36,6 +36,18 @@
         "/private/tmp/claude-501/s/133799593057/scratchpad/cctv"
       ],
       "port": 8767
+    },
+    {
+      "name": "unraid-mock",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8768",
+        "--directory",
+        "/private/tmp/claude-501/s/407005812815/scratchpad/unraid"
+      ],
+      "port": 8768
     }
   ]
 }

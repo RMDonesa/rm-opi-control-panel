@@ -1194,46 +1194,97 @@ function updateBackupStatus() {
     // ==========================================
     // 13. UNRAID SCRIPTS
     // ==========================================
+    function _urEl(tag, cls, text) {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (text != null) el.textContent = text;
+        return el;
+    }
+
+    function _urStatus(state, text) {
+        const log = document.getElementById('unraid-status-log');
+        if (!log) return;
+        log.dataset.state = state;
+        const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        log.textContent = state === 'idle' ? text : `${text} · ${t}`;
+    }
+
+    function _urMessage(container, cls, text, retry) {
+        container.replaceChildren();
+        const li = _urEl('li', 'ur-msg ' + cls, text);
+        if (retry) {
+            const btn = _urEl('button', 'btn ur-retry', 'Try again');
+            btn.type = 'button';
+            btn.onclick = loadUnraidScripts;
+            li.appendChild(btn);
+        }
+        container.appendChild(li);
+    }
+
+    function _urHidden(names) {
+        const box = document.getElementById('unraid-hidden');
+        if (!box) return;
+        box.hidden = !names.length;
+        if (!names.length) return;
+        box.querySelector('summary').textContent = `${names.length} script${names.length > 1 ? 's' : ''} hidden`;
+        box.querySelector('.ur-hidden__list').replaceChildren(...names.map(n => _urEl('li', '', n)));
+    }
+
     function loadUnraidScripts() {
         const container = document.getElementById('unraid-scripts-list');
-        container.innerHTML = '<span class="text-teal-400 animate-pulse">Connecting to Unraid...</span>';
-        
+        const refresh = document.getElementById('unraid-refresh');
+        if (!container) return;
+        container.setAttribute('aria-busy', 'true');
+        if (refresh) refresh.disabled = true;
+        container.replaceChildren(...[0, 1, 2].map(() => _urEl('li', 'ur-row ur-row--skeleton')));
+
         fetch('/unraid/scripts')
         .then(r => r.json())
         .then(data => {
-            container.innerHTML = '';
-            if(data.status === 'success' && data.scripts.length > 0) {
-                data.scripts.forEach(script => {
-                    const btn = document.createElement('button');
-                    btn.className = "flex flex-col items-center justify-center bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-white font-bold py-4 px-6 rounded-lg shadow-lg transform transition hover:scale-105 active:scale-95";
-                    btn.innerHTML = `
-                        <span class="text-2xl mb-2">📜</span>
-                        <span>${script}</span>
-                    `;
-                    btn.onclick = () => runUnraidScript(script);
-                    container.appendChild(btn);
-                });
-                if (data.hidden && data.hidden.length) {
-                    const note = document.createElement('p');
-                    note.className = 'w-full text-center text-xs text-gray-400';
-                    note.textContent = `${data.hidden.length} old scripts hidden (they use /mnt/risk_backup, which is not mounted): ${data.hidden.join(', ')}`;
-                    container.appendChild(note);
-                }
-            } else {
-                container.innerHTML = '<p class="text-red-400">No scripts found or Connection Error.</p>';
+            if (data.status !== 'success') {
+                _urMessage(container, 'ur-msg--error', `Couldn't reach the NAS: ${data.message || 'unknown error'}`, true);
+                return;
             }
+            _urHidden(data.hidden || []);
+            if (!data.scripts.length) {
+                _urMessage(container, '', 'No user scripts on the NAS.');
+                return;
+            }
+            container.replaceChildren(...data.scripts.map(name => {
+                const row = _urEl('li', 'ur-row');
+                const text = _urEl('div', 'ur-row__text');
+                const pretty = name.replace(/[_-]+/g, ' ').trim();
+                text.appendChild(_urEl('span', 'ur-row__name', pretty));
+                if (pretty !== name) text.appendChild(_urEl('span', 'ur-row__id', name));
+                const btn = _urEl('button', 'btn ur-run', 'Run');
+                btn.type = 'button';
+                btn.setAttribute('aria-label', `Run ${name}`);
+                btn.onclick = () => runUnraidScript(name, btn);
+                row.append(text, btn);
+                return row;
+            }));
         })
         .catch(err => {
-            container.innerHTML = `<p class="text-red-500">API Error: ${err}</p>`;
+            _urMessage(container, 'ur-msg--error', `Couldn't load scripts (${err.message || err}).`, true);
+        })
+        .finally(() => {
+            container.removeAttribute('aria-busy');
+            if (refresh) refresh.disabled = false;
         });
     }
 
-    function runUnraidScript(name) {
-        if(!confirm(`⚠️ Execute Unraid Script?\n\n"${name}"\n\nThis runs in the background.`)) return;
-        
-        const log = document.getElementById('unraid-status-log');
-        log.innerText = `Requesting execution for: ${name}...`;
-        
+    function runUnraidScript(name, btn) {
+        if (!confirm(`Run "${name}" on the NAS?\n\nIt runs in the background.`)) return;
+
+        if (btn) { btn.disabled = true; btn.textContent = 'Starting…'; }
+        _urStatus('busy', `Starting ${name}…`);
+        const done = (ok, label) => {
+            if (!btn) return;
+            btn.textContent = label;
+            btn.dataset.state = ok ? 'ok' : 'err';
+            setTimeout(() => { btn.disabled = false; btn.textContent = 'Run'; delete btn.dataset.state; }, 4000);
+        };
+
         fetch('/unraid/run_script', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
@@ -1241,16 +1292,17 @@ function updateBackupStatus() {
         })
         .then(r => r.json())
         .then(data => {
-            if(data.status === 'success') {
-                log.innerText = `✅ Success: ${data.message}`;
-                alert("✅ Script Started Successfully");
+            if (data.status === 'success') {
+                _urStatus('ok', data.message || `Started ${name}`);
+                done(true, 'Started');
             } else {
-                log.innerText = `❌ Error: ${data.message}`;
-                alert("❌ Error: " + data.message);
+                _urStatus('err', data.message || `Couldn't start ${name}`);
+                done(false, 'Failed');
             }
         })
-        .catch(err => {
-            log.innerText = `❌ Network Error`;
+        .catch(() => {
+            _urStatus('err', `Network error while starting ${name}`);
+            done(false, 'Failed');
         });
     }
 

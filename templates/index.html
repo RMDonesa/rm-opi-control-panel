@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="/static/css/home.css?v=17" />
   <link rel="stylesheet" href="/static/css/app_setup.css?v=1" />
   <link rel="stylesheet" href="/static/css/nav.css?v=3" />
-  <link rel="stylesheet" href="/static/css/pages.css?v=1" />
+  <link rel="stylesheet" href="/static/css/pages.css?v=2" />
   <link rel="stylesheet" href="/static/css/printers.css?v=2" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
@@ -42,8 +42,9 @@
   <link rel="stylesheet" href="/static/css/cctv_ptz.css?v=3" />
   <link rel="stylesheet" href="/static/css/cctv_audio.css?v=1" />
   <link rel="stylesheet" href="/static/css/cctv_clips.css?v=1" />
+  <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
   <script src="/static/js/tv_redirect.js?v=1" defer></script>
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
@@ -1811,17 +1812,26 @@
     
 <!-- 15. UNRAID TAB -->
     
-    <div id="unraid-tab" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
-      <h2 class="text-lg font-semibold text-teal-300 mb-6 text-center">Unraid User Scripts</h2>
-      
-      <div id="unraid-scripts-list" class="flex flex-wrap gap-4 justify-center">
-        <span class="text-gray-500 italic">Click tab to load scripts...</span>
+    <div id="unraid-tab" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto">
+      <div class="pg__head">
+        <div>
+          <h2 class="text-lg font-semibold text-teal-300">Unraid user scripts</h2>
+          <p class="pg__hint">Each script runs on the NAS in the background.</p>
+        </div>
+        <button type="button" id="unraid-refresh" class="btn btn--ghost ur-refresh" onclick="loadUnraidScripts()">↻ Refresh</button>
       </div>
-      
-      <div class="mt-8 p-4 bg-gray-900 rounded border border-gray-600">
-         <p class="text-xs text-gray-400 mb-1">Status:</p>
-         <div id="unraid-status-log" class="text-green-400 font-mono text-sm">Ready</div>
-      </div>
+
+      <div id="unraid-status-log" class="ur-status" data-state="idle" role="status" aria-live="polite">No script started yet.</div>
+
+      <ul id="unraid-scripts-list" class="ur-list">
+        <li class="ur-msg">Open this tab to load scripts…</li>
+      </ul>
+
+      <details id="unraid-hidden" class="ur-hidden" hidden>
+        <summary></summary>
+        <p class="ur-hidden__why">They use /mnt/risk_backup, which is not mounted, so they can't be run from here.</p>
+        <ul class="ur-hidden__list"></ul>
+      </details>
     </div>
 
 

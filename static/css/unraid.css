@@ -1,0 +1,78 @@
+/* Unraid tab: a quiet list of user scripts, each with one Run button. */
+
+#unraid-tab .ur-refresh { min-height: 36px; padding: 0 12px; font-size: 13px; }
+#unraid-tab .ur-refresh:disabled { opacity: .5; cursor: wait; }
+
+/* ---------- Last-action status line ---------- */
+.ur-status {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 14px; padding: 10px 12px;
+  background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
+  color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere;
+}
+.ur-status::before {
+  content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--ink-3);
+}
+.ur-status[data-state="busy"]::before { background: var(--warn); animation: ur-pulse 1s ease-in-out infinite; }
+.ur-status[data-state="ok"]   { color: var(--ink); }
+.ur-status[data-state="ok"]::before  { background: var(--ok); }
+.ur-status[data-state="err"]  { color: color-mix(in oklab, var(--bad) 55%, var(--ink)); border-color: color-mix(in oklab, var(--bad) 45%, var(--rule)); }
+.ur-status[data-state="err"]::before { background: var(--bad); }
+
+/* ---------- Script list ---------- */
+.ur-list {
+  list-style: none; margin: 0; padding: 0;
+  background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md);
+  overflow: hidden;
+}
+.ur-row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 60px; padding: 10px 12px 10px 14px;
+}
+.ur-row + .ur-row { border-top: 1px solid var(--rule); }
+.ur-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ur-row__name {
+  color: var(--ink); font-weight: 600; font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.ur-row__name::first-letter { text-transform: uppercase; }
+.ur-row__id { color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
+
+#unraid-tab .ur-run { flex: none; min-width: 84px; min-height: 40px; }
+#unraid-tab .ur-run:disabled { cursor: default; }
+#unraid-tab .ur-run[data-state="ok"]  { border-color: var(--ok);  color: var(--ok); }
+#unraid-tab .ur-run[data-state="err"] { border-color: var(--bad); color: var(--bad); }
+
+/* Loading placeholders */
+.ur-row--skeleton::before, .ur-row--skeleton::after {
+  content: ""; height: 12px; border-radius: 4px; background: var(--panel-2);
+  animation: ur-pulse 1.2s ease-in-out infinite;
+}
+.ur-row--skeleton::before { flex: 0 1 45%; }
+.ur-row--skeleton::after  { flex: none; width: 84px; height: 40px; margin-left: auto; border-radius: var(--r-sm); }
+
+/* Empty / error message */
+.ur-msg {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 16px 14px; color: var(--ink-3); font-size: 14px;
+}
+.ur-msg--error { color: color-mix(in oklab, var(--bad) 55%, var(--ink)); }
+#unraid-tab .ur-retry { min-height: 36px; font-size: 13px; }
+
+/* ---------- Hidden scripts ---------- */
+.ur-hidden { margin-top: 12px; color: var(--ink-3); font-size: 13px; }
+.ur-hidden summary { cursor: pointer; width: fit-content; padding: 4px 0; }
+.ur-hidden summary:hover { color: var(--ink-2); }
+.ur-hidden__why { margin: 6px 0; }
+.ur-hidden__list { margin: 0; padding-left: 18px; list-style: disc; }
+
+@keyframes ur-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .ur-status::before, .ur-row--skeleton::before, .ur-row--skeleton::after { animation: none; }
+}
+
+@media (max-width: 480px) {
+  #unraid-tab.pg { padding: 16px !important; }
+  .ur-row { padding-left: 12px; }
+}
