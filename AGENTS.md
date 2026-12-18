@@ -27,6 +27,7 @@
 - Keep the current stack (Flask + vanilla HTML/CSS/JS + Tailwind) unless a change is agreed first.
 - Mobile-first: must work at 375px wide and on desktop. Use CSS variables; support dark mode.
 - Live data (solar, battery, relays) must show loading, error and stale states.
+- New UI must also work in lite mode (`html.lite`, old/low-end phones): keep heavy effects out of it via `static/css/lite.css` or `window.liteMode.on`. Assess and advise the user; `/deploy-opi` checks this before each deploy.
 
 ## Token efficiency (user is on Claude Pro)
 - Targeted reads only: CODEMAP first, then grep -n, then read line ranges. Don't re-read files already read this session.
