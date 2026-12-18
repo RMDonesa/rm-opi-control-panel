@@ -1,7 +1,9 @@
 // Interaction motion: tap signal ring, live value ticks, switch flashes.
 // UI only: never calls app functions, only listens to clicks and DOM changes.
 (function () {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Lite mode (lite_mode.js) counts as reduced motion.
+  const reduce = { get matches() { return mq.matches || !!(window.liteMode && window.liteMode.on); } };
   const TAPPABLE = 'button, .btn, .tab-link, .dial, .hl-cat, .chip, [role="switch"], a, label[for], input[type="checkbox"]';
   // Live readings that tick when their text changes.
   const LIVE = '.station__val > span, [id^="mem-solar-live"], [id^="solar-live"], .dial__num';
