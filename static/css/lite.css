@@ -1,0 +1,30 @@
+/* Lite mode (html.lite, set by static/js/lite_mode.js): drops the decorative effects
+   that cost the most on older phones. Loading spinners and busy pulses are kept,
+   so loading, error and stale states still show. Load this file last. */
+
+/* Drifting background pattern: the biggest constant cost (full-screen mask + animation). */
+html.lite body::before { display: none; animation: none; will-change: auto; }
+
+/* Always-running decorative loops */
+html.lite .topbar::after,
+html.lite .pulse-dot::after,
+html.lite .dial:first-child::before,
+html.lite .menu-nudge-cue,
+html.lite .hint-floating-pill,
+html.lite .xmas-lights::before,
+html.lite .xmas-lights::after { animation: none !important; will-change: auto; }
+/* .station::after (power flow direction) is kept: it carries live meaning. */
+
+/* Page and content slide-ins */
+html.lite .tab:not(.hidden),
+html.lite .tab:not(.hidden) > *,
+html.lite .tab.slide-in-right,
+html.lite .tab.slide-in-left { animation: none !important; }
+
+/* Tap rings, value ticks, switch flashes */
+html.lite .tap-ring,
+html.lite .val-tick,
+html.lite .flip-flash { animation: none !important; }
+
+/* Blur behind overlays is expensive on old GPUs; their backgrounds are already 72% opaque. */
+html.lite * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

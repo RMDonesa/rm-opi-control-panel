@@ -108,7 +108,7 @@
     root.classList.toggle('xmas', !off);
     root.classList.toggle('xmas-alarm', alarm);
     stop();
-    if (off || alarm || reduce.matches || document.hidden) return;
+    if (off || alarm || reduce.matches || (window.liteMode && window.liteMode.on) || document.hidden) return;
     resize();
     prev = performance.now();
     frame = requestAnimationFrame(draw);
