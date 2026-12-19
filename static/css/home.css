@@ -423,3 +423,4 @@ body:has(#login-form:not([style*="none"])) #btn-logout { display: none; }
   .sp-cfg-cmd-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 36px; }
   .sp-cfg-cmd-row input[data-field="command"] { grid-column: auto; }
 }
+.profile.hidden { display: none; }

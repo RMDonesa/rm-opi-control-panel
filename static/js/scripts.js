@@ -64,17 +64,17 @@ function getLocalLANIP() {
         { id: 'hotlines-tab', name: 'Hotlines' },
         { id: 'alerts-tab', name: 'Alerts' },
         { id: 'solar-tab', name: 'Solar' },
-        { id: 'info-tab', name: 'Power' },
-        { id: 'james-watt-tab', name: 'JWatt' },
-        { id: 'relay-control-tab', name: 'Relays' },
-        { id: 'fan-settings', name: 'Fan' },
+        { id: 'info-tab', name: 'Power: meters' },
+        { id: 'james-watt-tab', name: 'Power: JWatt battery' },
+        { id: 'relay-control-tab', name: 'Power controls: relays' },
+        { id: 'fan-settings', name: 'Settings: fan' },
         { id: 'wifi-codes-tab', name: 'Wi-Fi' },
         { id: 'mikrotik-tab', name: 'MikroTik' },
         { id: 'enroll-devices-tab', name: 'Devices' },
         { id: 'cctv-tab', name: 'CCTV' },
         { id: 'printers-tab', name: 'Printers' },
         { id: 'tts-tab', name: 'Speak' },
-        { id: 'tiny-tuya', name: 'Tuya' },
+        { id: 'tiny-tuya', name: 'Power controls: Tuya' },
         { id: 'nas-tab', name: 'NAS' },
         { id: 'unraid-tab', name: 'Unraid' },
         { id: 'backup-tab', name: 'Backups' },
@@ -223,9 +223,15 @@ async function logout() {
             btn.classList.add('bg-gray-700', 'text-gray-300');
         });
 
-        // Show selected tab
-        const tab = document.getElementById(tabId);
-        if (tab) tab.classList.remove('hidden');
+        // Show selected tab, plus the other tabs in its group (tab_groups.js)
+        const requestedId = tabId;
+        const TG = window.TabGroups;
+        if (TG) tabId = TG.resolve(tabId);
+        const shownIds = TG ? TG.visibleMembers(tabId, id => id === requestedId || canSeeTab(id)) : [tabId];
+        shownIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        });
 
 // Activate button
         const btn = Array.from(document.querySelectorAll('.tab-link'))
@@ -236,9 +242,11 @@ async function logout() {
         }
 
         // Execute lazy tab triggers directly on any navigation (click, swipe, key)
-        if (window.tabTriggers && typeof window.tabTriggers[tabId] === 'function') {
-            window.tabTriggers[tabId]();
-        }
+        shownIds.forEach(id => {
+            if (window.tabTriggers && typeof window.tabTriggers[id] === 'function') {
+                window.tabTriggers[id]();
+            }
+        });
         
         if (tabId === 'cam3d-tab' || tabId === 'printers-tab') {
         initCam3dTab();
@@ -255,6 +263,14 @@ async function logout() {
         if (document.hidden) return false;
         const cp = document.getElementById('control-panel');
         return Boolean(cp && window.getComputedStyle(cp).display !== 'none');
+    }
+
+    // May the signed-in user see this tab div? Used for grouped tabs.
+    function canSeeTab(tabId) {
+        if ((localStorage.getItem('userRole') || 'member') === 'admin') return true;
+        if (ADMIN_ONLY_TABS.includes(tabId)) return false;
+        const allowed = currentAppSettings && currentAppSettings.member_tabs;
+        return Array.isArray(allowed) && allowed.includes(tabId);
     }
 
     function isTabVisible(tabId) {
@@ -2164,7 +2180,11 @@ function getRequestedHashTab(role, allowedMemberTabs) {
     if (!el || !el.classList.contains('tab')) return '';
     if (role !== 'admin') {
         if (ADMIN_ONLY_TABS.includes(raw)) return '';
-        if (Array.isArray(allowedMemberTabs) && !allowedMemberTabs.includes(raw)) return '';
+        if (Array.isArray(allowedMemberTabs)) {
+            const ok = id => !ADMIN_ONLY_TABS.includes(id) && allowedMemberTabs.includes(id);
+            const anyOk = window.TabGroups ? window.TabGroups.anyAllowed(raw, ok) : ok(raw);
+            if (!anyOk) return '';
+        }
     }
     return raw;
 }
@@ -2295,7 +2315,8 @@ function initDashboardUI() {
 
             if (tabId) {
                 const isAdminTab = ADMIN_ONLY_TABS.includes(tabId);
-                const isMemberAllowed = settings.member_tabs.includes(tabId);
+                const memberOk = id => settings.member_tabs.includes(id);
+                const isMemberAllowed = window.TabGroups ? window.TabGroups.anyAllowed(tabId, memberOk) : settings.member_tabs.includes(tabId);
 
                 if (role === 'admin' || isMemberAllowed) {
                     btn.style.display = 'inline-block';
@@ -3560,6 +3581,10 @@ function loadHotspotProfileStatus() {
         }
 
         const isBlocked = data.enabled === false;
+        // Only show the switch row when switching is allowed; otherwise the
+        // profile is shown read-only inside "Network details".
+        const row = document.getElementById('hotspot-profile-row');
+        if (row) row.classList.toggle('hidden', isBlocked);
         button.disabled = isBlocked;
         button.title = isBlocked ? 'Profile switching disabled while PLDT is active' : '';
 
@@ -3580,6 +3605,8 @@ function loadHotspotProfileStatus() {
             .replace(/^home_bypassed$/i, 'Home Bypass')
             .replace(/_/g, ' ');
         label.innerText = prettyProfile + ' (' + count + ' device' + (count > 1 ? 's' : '') + ')';
+        const peek = document.getElementById('hotspot-profile-peek');
+        if (peek) peek.innerText = label.innerText + (isBlocked ? ' · locked while PLDT is up' : '');
     })
     .catch(() => {
         if (label) label.innerText = 'Error contacting server';
@@ -5802,6 +5829,10 @@ function fetchPrinterStatus() {
                 const btnOn = document.getElementById(`btn-poweron-${pId}`);
                 if (!btnOn) return;
                 const hasDevice = !!(rObj.tuya_device_id || rObj.device_id);
+                // Off printers show only their title + power buttons (printers.css).
+                // With no switch linked, keep the card open so one can be chosen.
+                const card = btnOn.closest('.pr-card');
+                if (card) card.dataset.power = (pObj.online || !hasDevice) ? 'on' : 'off';
                 const bootingUntil = Number(btnOn.dataset.bootingUntil || 0);
                 if (pObj.online) {
                     btnOn.dataset.bootingUntil = '0';
