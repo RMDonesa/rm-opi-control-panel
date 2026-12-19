@@ -62,7 +62,7 @@ function getLocalLANIP() {
     const ALL_TABS = [
         { id: 'member-panel-tab', name: 'Home' },
         { id: 'hotlines-tab', name: 'Hotlines' },
-        { id: 'alerts-tab', name: 'Alerts' },
+        { id: 'alerts-tab', name: 'Settings: alerts' },
         { id: 'solar-tab', name: 'Solar' },
         { id: 'info-tab', name: 'Power: meters' },
         { id: 'james-watt-tab', name: 'Power: JWatt battery' },
@@ -232,6 +232,7 @@ async function logout() {
             const el = document.getElementById(id);
             if (el) el.classList.remove('hidden');
         });
+        if (tabId === 'settings-tab' && window.SettingsSubs) window.SettingsSubs.onShow(requestedId);
 
 // Activate button
         const btn = Array.from(document.querySelectorAll('.tab-link'))

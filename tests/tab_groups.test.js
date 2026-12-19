@@ -6,6 +6,7 @@ test('companion tabs resolve to their group button', () => {
   assert.strictEqual(TG.resolve('james-watt-tab'), 'info-tab');
   assert.strictEqual(TG.resolve('tiny-tuya'), 'relay-control-tab');
   assert.strictEqual(TG.resolve('fan-settings'), 'settings-tab');
+  assert.strictEqual(TG.resolve('alerts-tab'), 'settings-tab');
   assert.strictEqual(TG.resolve('solar-tab'), 'solar-tab');
 });
 
