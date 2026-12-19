@@ -1334,7 +1334,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/home.css` | 427 |  |
 | `static/css/lite.css` | 31 |  |
 | `static/css/motion.css` | 73 |  |
-| `static/css/nav.css` | 106 |  |
+| `static/css/nav.css` | 114 |  |
 | `static/css/ntfy_alerts.css` | 16 |  |
 | `static/css/pages.css` | 143 |  |
 | `static/css/printers.css` | 257 |  |
@@ -1365,7 +1365,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/obico_power.js` | 77 |  |
 | `static/js/powerline.js` | 134 |  |
 | `static/js/reveal.js` | 9 |  |
-| `static/js/scripts.js` | 6229 |  |
+| `static/js/scripts.js` | 6191 |  |
 | `static/js/solar_alarms.js` | 96 |  |
 | `static/js/solar_health.js` | 238 |  |
 | `static/js/spotify_hub.js` | 270 |  |
@@ -1377,7 +1377,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/tv.js` | 184 |  |
 | `static/js/tv_idle.js` | 113 |  |
 | `static/js/tv_redirect.js` | 31 |  |
-| `templates/index.html` | 2449 | RM OPi Control Panel |
+| `templates/index.html` | 2446 | RM OPi Control Panel |
 | `templates/movies_denied.html` | 72 | Not allowed · RM Movies |
 | `templates/tv.html` | 92 | RM OPi · TV |
 | `tests/app_harness.py` | 62 |  |
@@ -1436,7 +1436,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## med_reminder/templates/now.html (75 lines)
 
 
-## templates/index.html (2449 lines)
+## templates/index.html (2446 lines)
 
 **Tabs** (start line of each `<div id="...-tab">`; it ends just before the next one)
 
@@ -1449,16 +1449,16 @@ Feature-level map: `docs/CODEMAP.md`.
 | 742 | `tts-tab` |
 | 894 | `nas-tab` |
 | 1102 | `cctv-tab` |
-| 1216 | `printers-tab` |
-| 1578 | `mikrotik-tab` |
-| 1627 | `backup-tab` |
-| 1637 | `unraid-tab` |
-| 1663 | `settings-tab` |
-| 1916 | `james-watt-tab` |
-| 2058 | `info-tab` |
-| 2089 | `enroll-devices-tab` |
-| 2164 | `wifi-codes-tab` |
-| 2183 | `hotlines-tab` |
+| 1213 | `printers-tab` |
+| 1575 | `mikrotik-tab` |
+| 1624 | `backup-tab` |
+| 1634 | `unraid-tab` |
+| 1660 | `settings-tab` |
+| 1913 | `james-watt-tab` |
+| 2055 | `info-tab` |
+| 2086 | `enroll-devices-tab` |
+| 2161 | `wifi-codes-tab` |
+| 2180 | `hotlines-tab` |
 
 **Landmark comments**
 
@@ -1496,53 +1496,53 @@ Feature-level map: `docs/CODEMAP.md`.
 - 918 <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/ -->
 - 1023 <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py wh -->
 - 1100 <!-- 12. CCTV TAB -->
-- 1215 <!-- 12.5 3D PRINTER CAM TAB -->
-- 1226 <!-- Snapmaker U1 Card -->
-- 1350 <!-- Elegoo Centauri Carbon 2 Card -->
-- 1459 <!-- Tapo C100 Stream & Timelapse -->
-- 1479 <!-- Recording Indicator Badge -->
-- 1488 <!-- Live Stream Screen -->
-- 1499 <!-- Action Controls with Auto-Stop Timer -->
-- 1541 <!-- Saved Recordings & Timelapses Explorer -->
-- 1574 <!-- 13. MIKROTIK TAB -->
-- 1576 <!-- 13. MIKROTIK TAB -->
-- 1581 <!-- Router Switcher Pill Toggle Inside Tab -->
-- 1591 <!-- Priority Scripts Box -->
-- 1599 <!-- Other Scripts Box -->
-- 1607 <!-- System Telemetry -->
-- 1615 <!-- Backups Section -->
-- 1624 <!-- 14. BACKUP TAB (legacy rclone bisync; shown only when SHOW_LEGACY_CLOU -->
-- 1635 <!-- 15. UNRAID TAB -->
-- 1661 <!-- 16. SETTINGS TAB -->
-- 1699 <!-- Spotify on the Nest Hub -->
-- 1756 <!-- DITO Mobile Data Budget Config -->
-- 1810 <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
-- 1811 <!-- 4. FAN SETTINGS TAB -->
-- 1815 <!-- 1. CPU FAN BOX -->
-- 1849 <!-- 2. INVERTER SMART TUYA FAN BOX -->
-- 1914 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
-- 1950 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
-- 2056 <!-- 17. ENERGY MONITOR TAB -->
-- 2087 <!-- 18. ENROLL DEVICE TAB -->
-- 2114 <!-- Primary Detected New IoT Devices Table -->
-- 2134 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
-- 2163 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
-- 2182 <!-- 20. EMERGENCY HOTLINES TAB -->
-- 2233 <!-- VIEW 2: In-Page Detail View -->
-- 2269 <!-- QR Code & Link Modal -->
-- 2277 <!-- QR Code Container -->
-- 2280 <!-- Action Buttons Row -->
-- 2301 <!-- App setup window (app_setup.js sets the download links for the device) -->
-- 2350 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
-- 2361 <!-- Translucent Floating Edge Navigation Buttons -->
+- 1212 <!-- 12.5 3D PRINTER CAM TAB -->
+- 1223 <!-- Snapmaker U1 Card -->
+- 1347 <!-- Elegoo Centauri Carbon 2 Card -->
+- 1456 <!-- Tapo C100 Stream & Timelapse -->
+- 1476 <!-- Recording Indicator Badge -->
+- 1485 <!-- Live Stream Screen -->
+- 1496 <!-- Action Controls with Auto-Stop Timer -->
+- 1538 <!-- Saved Recordings & Timelapses Explorer -->
+- 1571 <!-- 13. MIKROTIK TAB -->
+- 1573 <!-- 13. MIKROTIK TAB -->
+- 1578 <!-- Router Switcher Pill Toggle Inside Tab -->
+- 1588 <!-- Priority Scripts Box -->
+- 1596 <!-- Other Scripts Box -->
+- 1604 <!-- System Telemetry -->
+- 1612 <!-- Backups Section -->
+- 1621 <!-- 14. BACKUP TAB (legacy rclone bisync; shown only when SHOW_LEGACY_CLOU -->
+- 1632 <!-- 15. UNRAID TAB -->
+- 1658 <!-- 16. SETTINGS TAB -->
+- 1696 <!-- Spotify on the Nest Hub -->
+- 1753 <!-- DITO Mobile Data Budget Config -->
+- 1807 <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
+- 1808 <!-- 4. FAN SETTINGS TAB -->
+- 1812 <!-- 1. CPU FAN BOX -->
+- 1846 <!-- 2. INVERTER SMART TUYA FAN BOX -->
+- 1911 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
+- 1947 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
+- 2053 <!-- 17. ENERGY MONITOR TAB -->
+- 2084 <!-- 18. ENROLL DEVICE TAB -->
+- 2111 <!-- Primary Detected New IoT Devices Table -->
+- 2131 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
+- 2160 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
+- 2179 <!-- 20. EMERGENCY HOTLINES TAB -->
+- 2230 <!-- VIEW 2: In-Page Detail View -->
+- 2266 <!-- QR Code & Link Modal -->
+- 2274 <!-- QR Code Container -->
+- 2277 <!-- Action Buttons Row -->
+- 2298 <!-- App setup window (app_setup.js sets the download links for the device) -->
+- 2347 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
+- 2358 <!-- Translucent Floating Edge Navigation Buttons -->
 
 **Modals**
 
 - 856 modal `tts-phrase-modal`
-- 2250 modal `safety-modal`
-- 2254 modal `modal-filename`
-- 2270 modal `qr-modal`
-- 2295 modal `modal-toast-msg`
+- 2247 modal `safety-modal`
+- 2251 modal `modal-filename`
+- 2267 modal `qr-modal`
+- 2292 modal `modal-toast-msg`
 
 
 ## templates/movies_denied.html (72 lines)
@@ -1867,7 +1867,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 3 `toggleReveal()`
 
 
-## static/js/scripts.js (6229 lines)
+## static/js/scripts.js (6191 lines)
 
 **Sections**
 
@@ -1893,14 +1893,14 @@ Feature-level map: `docs/CODEMAP.md`.
 - 2744 section: CCTV TUYA MAPPING AUTOMATION ENGINE (NICKNAMES)
 - 3478 section: UNIFIED GLANCE TELEMETRY WORKER
 - 3971 section: 20. GOODWE SOLAR GRAPH
-- 4651 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
-- 4899 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
-- 5465 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
-- 5642 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
-- 5737 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
-- 6023 section: URL Hash Tab Router & Refresh Persistence
-- 6044 section: James Watt Ideal Diode Discharge Control
-- 6165 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
+- 4613 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
+- 4861 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
+- 5427 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
+- 5604 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
+- 5699 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
+- 5985 section: URL Hash Tab Router & Refresh Persistence
+- 6006 section: James Watt Ideal Diode Discharge Control
+- 6127 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
 
 **Functions**
 
@@ -2059,58 +2059,57 @@ Feature-level map: `docs/CODEMAP.md`.
 - 4448 `renderRow()`
 - 4478 `loadAutomatedCctvGrid()`
 - 4509 `renderCctvFrames()`
-- 4595 `launchICSeeApp()`
-- 4633 `toggleCctvStreamQuality()`
-- 4655 `destroyAllCctvStreams()`
-- 4683 `parkCctvStreams()`
-- 4689 `closeCctvModal()`
-- 4702 `openCctvConsoleWithTimeout()`
-- 4747 `setLoginState()`
-- 4759 `handleGoogleAuthResponse()`
-- 4810 `loadEarthquakeSettings()`
-- 4836 `saveEarthquakeSettings()`
-- 4853 `stopEarthquakeAlarm()`
-- 4860 `testEarthquakeTrigger()`
-- 4866 `testFireTrigger()`
-- 4878 `pollEmergencyStatus()`
-- 5137 `showHotlineDetails()`
-- 5213 `backToHotlineCategories()`
-- 5221 `confirmDial()`
-- 5227 `triggerMenuNudge()`
-- 5235 `setupMenuNudgeCancellation()`
-- 5241 `killAnimation()`
-- 5256 `setupSwipeTabNavigation()`
-- 5266 `navigateTabs()`
-- 5314 `isZoomed()`
-- 5315 `swipeBlocked()`
-- 5385 `submitTvQuickConnect()`
-- 5424 `initSwipeHint()`
-- 5446 `dismissSwipeHint()`
-- 5470 `initCam3dTab()`
-- 5495 `teardownCam3dTab()`
-- 5508 `checkCam3dStatus()`
-- 5556 `triggerCam3dTimelapse()`
-- 5586 `renderVideoList()`
-- 5612 `toggleSelectAllVideos()`
-- 5616 `deleteSelectedVideos()`
-- 5646 `initPrinterTelemetry()`
-- 5653 `togglePrinterMonitoring()`
-- 5667 `powerOffPrinter()`
-- 5696 `powerOnPrinter()`
-- 5739 `populatePrinterDropdownsFromCctvCache()`
-- 5773 `fetchPrinterStatus()`
-- 5949 `savePrinterRule()`
-- 6025 `initHashTabRouter()`
-- 6046 `updateJwDischargeBadge()`
-- 6058 `initJwDischargeUI()`
-- 6080 `saveJwDischargeConfig()`
-- 6090 `jwDischargeAction()`
-- 6126 `changeCctvStreamMode()`
-- 6136 `forceAutoplayCctvIframe()`
-- 6140 `kickVideo()`
-- 6169 `togglePrinterCamera()`
-- 6192 `pullFrame()`
-- 6221 `switchElegooCamSource()`
+- 4595 `toggleCctvStreamQuality()`
+- 4617 `destroyAllCctvStreams()`
+- 4645 `parkCctvStreams()`
+- 4651 `closeCctvModal()`
+- 4664 `openCctvConsoleWithTimeout()`
+- 4709 `setLoginState()`
+- 4721 `handleGoogleAuthResponse()`
+- 4772 `loadEarthquakeSettings()`
+- 4798 `saveEarthquakeSettings()`
+- 4815 `stopEarthquakeAlarm()`
+- 4822 `testEarthquakeTrigger()`
+- 4828 `testFireTrigger()`
+- 4840 `pollEmergencyStatus()`
+- 5099 `showHotlineDetails()`
+- 5175 `backToHotlineCategories()`
+- 5183 `confirmDial()`
+- 5189 `triggerMenuNudge()`
+- 5197 `setupMenuNudgeCancellation()`
+- 5203 `killAnimation()`
+- 5218 `setupSwipeTabNavigation()`
+- 5228 `navigateTabs()`
+- 5276 `isZoomed()`
+- 5277 `swipeBlocked()`
+- 5347 `submitTvQuickConnect()`
+- 5386 `initSwipeHint()`
+- 5408 `dismissSwipeHint()`
+- 5432 `initCam3dTab()`
+- 5457 `teardownCam3dTab()`
+- 5470 `checkCam3dStatus()`
+- 5518 `triggerCam3dTimelapse()`
+- 5548 `renderVideoList()`
+- 5574 `toggleSelectAllVideos()`
+- 5578 `deleteSelectedVideos()`
+- 5608 `initPrinterTelemetry()`
+- 5615 `togglePrinterMonitoring()`
+- 5629 `powerOffPrinter()`
+- 5658 `powerOnPrinter()`
+- 5701 `populatePrinterDropdownsFromCctvCache()`
+- 5735 `fetchPrinterStatus()`
+- 5911 `savePrinterRule()`
+- 5987 `initHashTabRouter()`
+- 6008 `updateJwDischargeBadge()`
+- 6020 `initJwDischargeUI()`
+- 6042 `saveJwDischargeConfig()`
+- 6052 `jwDischargeAction()`
+- 6088 `changeCctvStreamMode()`
+- 6098 `forceAutoplayCctvIframe()`
+- 6102 `kickVideo()`
+- 6131 `togglePrinterCamera()`
+- 6154 `pullFrame()`
+- 6183 `switchElegooCamSource()`
 
 **Warning, defined more than once (the last one wins):** `setTxt`
 
