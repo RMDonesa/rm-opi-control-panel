@@ -23,3 +23,6 @@
   margin: 0 !important; padding: 0 !important; border: 0 !important;
   background: transparent !important; width: auto !important;
 }
+
+/* CCTV alarm settings as a page section, not a pop-down drawer */
+#settings-tab .ca-drawer--page { max-height: none; overflow: visible; margin-top: 0; }

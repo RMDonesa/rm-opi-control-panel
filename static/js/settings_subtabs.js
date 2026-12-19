@@ -3,10 +3,11 @@
 // data-sub="<name>" (several names allowed, space separated); others get
 // class "sub-off" (settings_subtabs.css). Nested tabs (#alerts-tab,
 // #fan-settings) keep their own ids, so their loaders still run.
-// Old links: #alerts-tab opens Alerts, #fan-settings opens Fans.
+// Old links: #alerts-tab opens Alerts, #fan-settings opens Fans,
+// #cctv-alarm-settings opens Camera alarm.
 (function () {
   var KEY = 'settingsSub';
-  var FOR_TAB = { 'alerts-tab': 'alerts', 'fan-settings': 'fans' };
+  var FOR_TAB = { 'alerts-tab': 'alerts', 'fan-settings': 'fans', 'cctv-alarm-settings': 'alarm' };
 
   function root() { return document.getElementById('settings-tab'); }
 
@@ -19,6 +20,14 @@
       var on = b.getAttribute('data-sub-btn') === name;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      // Keep the chosen chip visible in the sideways-scrolling bar (phones)
+      if (on && b.parentNode) {
+        var bar = b.parentNode;
+        var left = b.offsetLeft - bar.offsetLeft;
+        if (left < bar.scrollLeft || left + b.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+          bar.scrollLeft = Math.max(0, left - 12);
+        }
+      }
     });
     tab.querySelectorAll('[data-sub]').forEach(function (el) {
       var names = el.getAttribute('data-sub').split(/\s+/);

@@ -8,7 +8,7 @@
     { id: 'ntfy', label: 'ntfy' },
   ];
   let pollTimer = null, staleTimer = null, lastOkTs = 0, lastData = null;
-  let drawerOpen = false, formDirty = false;
+  let formDirty = false;
   const $ = (id) => document.getElementById(id);
 
   function esc(str) {
@@ -137,10 +137,8 @@
     if (btn) {
       btn.classList.toggle('hidden', !isAdmin);
       btn.hidden = !isAdmin;
-      if (!isAdmin) btn.setAttribute('aria-expanded', 'false');
     }
     if (!isAdmin && drawer) {
-      drawerOpen = false;
       formDirty = false;
       drawer.classList.add('hidden');
       ['ca-sched-rows', 'ca-cam-list', 'ca-events-list', 'ca-channel-hints'].forEach((id) => {
@@ -176,6 +174,8 @@
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    const pageMode = $('ca-settings-mode');
+    if (pageMode) pageMode.textContent = ($('ca-status-pill') || {}).textContent || mode.toUpperCase();
     const live = enabled.filter((c) => c.state === 'connected').length;
     const locked = enabled.filter((c) => c.state === 'locked').length;
     if ($('ca-cam-summary')) {
@@ -391,17 +391,35 @@
     }
   }
 
-  function toggleCctvAlarmDrawer(force) {
-    const drawer = $('cctv-alarm-drawer'), btn = $('ca-drawer-btn');
-    if (!drawer) return;
-    if (force !== false && !isAdminUser()) {
-      syncAdminVisibility(false);
-      return;
-    }
-    drawerOpen = typeof force === 'boolean' ? force : !drawerOpen;
-    drawer.classList.toggle('hidden', !drawerOpen);
-    if (btn) btn.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
-    if (drawerOpen) { formDirty = false; fetchStatus(); }
+  // The alarm settings live in Settings → Camera alarm (#cctv-alarm-settings).
+  // The CCTV "⚙ Alarm" button leaves the camera screen and opens that page.
+  function openCctvAlarmSettings() {
+    const cctv = $('cctv-tab');
+    if (cctv && !cctv.classList.contains('hidden') && typeof closeCctvModal === 'function') closeCctvModal();
+    if (typeof showTab === 'function') showTab('cctv-alarm-settings');
+  }
+  function toggleCctvAlarmDrawer(force) { if (force !== false) openCctvAlarmSettings(); }
+
+  // Load and refresh the settings page only while it is on screen.
+  let pageTimer = null;
+  function watchSettingsPage() {
+    const page = $('cctv-alarm-settings');
+    if (!page) return;
+    let shown = false;
+    const check = () => {
+      const now = !page.classList.contains('hidden') && !page.classList.contains('sub-off');
+      if (now && !shown) {
+        syncAdminVisibility(isAdminUser());
+        formDirty = false;
+        fetchStatus();
+        pageTimer = setInterval(fetchStatus, POLL_MS);
+      } else if (!now && shown && pageTimer) {
+        clearInterval(pageTimer); pageTimer = null;
+      }
+      shown = now;
+    };
+    new MutationObserver(check).observe(page, { attributes: true, attributeFilter: ['class'] });
+    check();
   }
 
   function startCctvAlarmPolling() {
@@ -422,6 +440,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    watchSettingsPage();
     const drawer = $('cctv-alarm-drawer');
     if (drawer) {
       drawer.addEventListener('input', (ev) => {
@@ -436,6 +455,6 @@
     setCctvAlarmMode, saveCctvAlarmConfig, testCctvAlarmChannel,
     testCctvAlarmSpeaker: () => testCctvAlarmChannel('tts'),
     addCctvScheduleRow, removeCctvScheduleRow,
-    toggleCctvAlarmDrawer, startCctvAlarmPolling, stopCctvAlarmPolling,
+    toggleCctvAlarmDrawer, openCctvAlarmSettings, startCctvAlarmPolling, stopCctvAlarmPolling,
   });
 })();

@@ -3,13 +3,13 @@
 // a group only decides which of them are shown together, in DOM order.
 //   Power          = power meters (info-tab) + James Watt battery
 //   Power controls = relays (on top) + Tuya devices
-//   Settings       = settings + alerts + fan (sub-tabs: settings_subtabs.js)
+//   Settings       = settings + alerts + camera alarm + fan (sub-tabs: settings_subtabs.js)
 // Old links such as #james-watt-tab or #tiny-tuya open their group.
 (function () {
   var GROUPS = {
     'info-tab': ['info-tab', 'james-watt-tab'],
     'relay-control-tab': ['relay-control-tab', 'tiny-tuya'],
-    'settings-tab': ['settings-tab', 'alerts-tab', 'fan-settings']
+    'settings-tab': ['settings-tab', 'alerts-tab', 'cctv-alarm-settings', 'fan-settings']
   };
   var PRIMARY = {};
   Object.keys(GROUPS).forEach(function (p) {
