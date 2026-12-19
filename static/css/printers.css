@@ -250,3 +250,7 @@
 .pr-obico__modes button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--rule-strong); }
 .pr-obico__modes button:focus-visible { outline: 2px solid var(--line); outline-offset: 1px; }
 .pr-obico__modes button:disabled { opacity: .5; cursor: default; }
+
+/* Printer off: show only the title row and power buttons (data-power set in fetchPrinterStatus). */
+.pr-card[data-power="off"] > :not(.pr-card__head) { display: none; }
+.pr-card[data-power="off"] .pr-card__head { padding-bottom: 0; border-bottom: 0; }

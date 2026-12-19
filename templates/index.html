@@ -28,11 +28,11 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.7" />
   <link rel="stylesheet" href="/static/css/theme.css?v=3" />
-  <link rel="stylesheet" href="/static/css/home.css?v=18" />
+  <link rel="stylesheet" href="/static/css/home.css?v=19" />
   <link rel="stylesheet" href="/static/css/app_setup.css?v=1" />
   <link rel="stylesheet" href="/static/css/nav.css?v=3" />
   <link rel="stylesheet" href="/static/css/pages.css?v=3" />
-  <link rel="stylesheet" href="/static/css/printers.css?v=2" />
+  <link rel="stylesheet" href="/static/css/printers.css?v=3" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
   <link rel="stylesheet" href="/static/css/alert_routes.css?v=1" />
@@ -49,7 +49,9 @@
   <link rel="stylesheet" href="/static/css/lite.css?v=1" />
   <script src="/static/js/lite_mode.js?v=1"></script>
   <script src="/static/js/tv_redirect.js?v=1" defer></script>
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1" defer></script>
+  <script src="/static/js/tab_groups.js?v=1" defer></script>
+  <script src="/static/js/reveal.js?v=1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
@@ -149,9 +151,7 @@
         <div class="line-group" data-line="power">
           <button class="tab-link" data-line="power" onclick="showTab('solar-tab')">Solar</button>
           <button class="tab-link" data-line="power" onclick="showTab('info-tab')">Power</button>
-          <button class="tab-link" data-line="power" onclick="showTab('james-watt-tab')">JWatt</button>
-          <button class="tab-link" data-line="power" onclick="showTab('relay-control-tab')">Relays</button>
-          <button class="tab-link" data-line="power" onclick="showTab('fan-settings')">Fan</button>
+          <button class="tab-link" data-line="power" onclick="showTab('relay-control-tab')">Power controls</button>
         </div>
         <div class="line-group" data-line="network">
           <button class="tab-link" data-line="network" onclick="showTab('wifi-codes-tab')">Wi-Fi</button>
@@ -162,9 +162,6 @@
           <button class="tab-link" data-line="media" onclick="showTab('cctv-tab')">CCTV</button>
           <button class="tab-link" data-line="media" onclick="showTab('printers-tab')">Printers</button>
           <button class="tab-link" data-line="media" onclick="showTab('tts-tab')">Speak</button>
-        </div>
-        <div class="line-group" data-line="devices">
-          <button class="tab-link" data-line="devices" onclick="showTab('tiny-tuya')">Tuya</button>
         </div>
         <div class="line-group" data-line="system">
           <button class="tab-link" data-line="system" onclick="showTab('nas-tab')">NAS</button>
@@ -254,9 +251,13 @@
             <div><dt>Used total</dt><dd id="dito-total-consumed">-- MB</dd></div>
             <div><dt>Allocation</dt><dd id="dito-alloc-display">-- GB</dd></div>
           </dl>
+          <p class="net-details__sub">Internet profile</p>
+          <dl class="kv">
+            <div><dt>Profile</dt><dd id="hotspot-profile-peek">--</dd></div>
+          </dl>
         </div>
       </details>
-      <div class="profile">
+      <div id="hotspot-profile-row" class="profile hidden">
         <span class="profile__state"><span id="hotspot-profile-led" class="h-3 w-3 rounded-full bg-gray-600" aria-hidden="true"></span><span id="hotspot-profile-label">Checking internet profile…</span></span>
         <button id="hotspot-profile-toggle" onclick="toggleHotspotProfile()" class="btn" type="button">Change internet profile</button>
       </div>
@@ -356,6 +357,17 @@
 
     
 
+<!-- 5. MANUAL RELAY TAB -->
+    <div id="relay-control-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
+      <div class="home__head">
+        <h2 class="text-lg font-semibold text-teal-300"><span class="chip" data-line="power">Power</span> Manual Relay Control</h2>
+        <span id="relay-sync-status" class="status-pill">Checking relays…</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <!-- Empty container for JavaScript to populate safely -->
+      </div>
+    </div>
+
 <!-- 3. TUYA DEVICES TAB -->
 
     <div id="tiny-tuya" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-5xl mx-auto">
@@ -377,227 +389,6 @@
 
       <div id="tuya-devices-container" class="tt-grid"></div>
     </div>
-
-<!-- 4. FAN SETTINGS TAB -->
-
-    <div id="fan-settings" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto space-y-6">
-      <!-- 1. CPU FAN BOX -->
-      <div class="bg-gray-900 p-5 rounded-xl border border-gray-700">
-        <h2 class="text-lg font-semibold text-teal-300 mb-2">Orange Pi CPU Fan Control</h2>
-        <div class="mb-4">
-          <p class="text-sm text-gray-300">Current CPU Temp: <span id="cpu-temp-display" class="font-mono text-yellow-300 font-bold">Loading...</span></p>
-        </div>
-        <form id="fan-control-form" class="space-y-4">
-          <div class="flex items-center gap-2">
-            <input type="checkbox" id="fan-status" class="accent-teal-500 w-4 h-4">
-            <label for="fan-status" class="text-sm font-semibold">Enable Fan (Relay 7)</label>
-            <div id="fan-led" class="w-3 h-3 rounded-full bg-red-500"></div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="min-temp" class="text-xs text-gray-400 font-bold uppercase">Min Temp (°C)</label>
-              <input type="number" id="min-temp" name="min-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-            <div>
-              <label for="max-temp" class="text-xs text-gray-400 font-bold uppercase">Max Temp (°C)</label>
-              <input type="number" id="max-temp" name="max-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-            <div>
-              <label for="fan-on-time" class="text-xs text-gray-400 font-bold uppercase">Fan On Time (minutes)</label>
-              <input type="number" id="fan-on-time" name="fan-on-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-            <div>
-              <label for="fan-off-time" class="text-xs text-gray-400 font-bold uppercase">Fan Off Time (minutes)</label>
-              <input type="number" id="fan-off-time" name="fan-off-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-          </div>
-          <button type="submit" class="bg-teal-500 hover:bg-teal-600 text-white font-bold px-4 py-2 rounded text-sm transition-all active:scale-95">Save CPU Fan Settings</button>
-        </form>
-      </div>
-
-      <!-- 2. INVERTER SMART TUYA FAN BOX -->
-      <div class="bg-gray-900 p-5 rounded-xl border border-yellow-500/40">
-        <div class="flex justify-between items-center mb-2">
-          <h2 class="text-lg font-semibold text-yellow-400">Inverter Cooling Fan (Tuya Controlled)</h2>
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-gray-400">Plug State:</span>
-            <div id="inv-fan-plug-led" class="w-3 h-3 rounded-full bg-red-600 shadow-none transition-all"></div>
-          </div>
-        </div>
-        <div class="mb-4">
-          <p class="text-sm text-gray-300">Live Inverter Core Temp: <span id="inv-fan-live-temp" class="font-mono text-yellow-300 font-bold">-- °C</span></p>
-        </div>
-        <form id="inv-fan-control-form" class="space-y-4">
-          <div class="flex items-center gap-2">
-            <input type="checkbox" id="inv-fan-status" class="accent-yellow-500 w-4 h-4">
-            <label for="inv-fan-status" class="text-sm font-semibold text-white">Enable Automated Cooling</label>
-          </div>
-          <div>
-            <label for="inv-fan-device-select" class="text-xs text-gray-400 font-bold uppercase">Target Tuya Device / Switch</label>
-            <select id="inv-fan-device-select" class="w-full p-2.5 bg-gray-800 border border-gray-600 rounded text-sm text-white outline-none focus:border-yellow-500 mt-1">
-              <option value="">-- Choose Tuya Switch --</option>
-            </select>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="inv-min-temp" class="text-xs text-gray-400 font-bold uppercase">Trigger OFF Below (°C)</label>
-              <input type="number" id="inv-min-temp" name="inv-min-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-            <div>
-              <label for="inv-max-temp" class="text-xs text-gray-400 font-bold uppercase">Trigger ON Above (°C)</label>
-              <input type="number" id="inv-max-temp" name="inv-max-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-            <div>
-              <label for="inv-fan-on-time" class="text-xs text-gray-400 font-bold uppercase">Hold ON Time (minutes)</label>
-              <input type="number" id="inv-fan-on-time" name="inv-fan-on-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-            <div>
-              <label for="inv-fan-off-time" class="text-xs text-gray-400 font-bold uppercase">Cooldown Wait (minutes)</label>
-              <input type="number" id="inv-fan-off-time" name="inv-fan-off-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
-            </div>
-          </div>
-          <button type="submit" class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold px-4 py-2 rounded text-sm transition-all active:scale-95">Save Inverter Fan Settings</button>
-        </form>
-      </div>
-    </div>
-
-<!-- 5. MANUAL RELAY TAB -->
-    <div id="relay-control-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700">
-      <div class="home__head">
-        <h2 class="text-lg font-semibold text-teal-300"><span class="chip" data-line="power">Power</span> Manual Relay Control</h2>
-        <span id="relay-sync-status" class="status-pill">Checking relays…</span>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <!-- Empty container for JavaScript to populate safely -->
-      </div>
-    </div>
-
-<!-- 6. JAMES WATT TAB -->
-
-<div id="james-watt-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-teal-500 shadow-2xl">
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 text-center flex flex-col justify-center">
-            <div id="jw-v-display" class="text-7xl font-mono font-bold text-white">00.00V</div>
-            <div id="jw-soc-display" class="text-2xl text-orange-400 mt-2">0% SOC</div>
-            <div class="mt-6 p-3 bg-gray-800 rounded-lg font-mono text-teal-400 text-sm" id="jw-cd-display">STATUS: OFF</div>
-        </div>
-
-        <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
-            <div class="flex justify-between items-center p-3 bg-gray-800 rounded border border-gray-700">
-                <span class="text-xs font-bold text-teal-300">CHARGE CONTROL MODE:</span>
-                <select id="jw-mode-toggle" class="bg-gray-700 p-1 rounded text-xs text-white" onchange="switchJwUi()">
-                    <option value="timer">TIMER (SECONDS)</option>
-                    <option value="realtime">REAL-TIME (VOLTS)</option>
-                </select>
-            </div>
-
-            <div id="jw-timer-box">
-                <label class="text-[10px] text-gray-500 uppercase font-bold">Countdown Duration</label>
-                <input type="number" id="jw-time-input" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-teal-300">
-            </div>
-
-            <div id="jw-volt-box" class="hidden space-y-4">
-                <div>
-                    <label class="text-[10px] text-gray-500 uppercase font-bold">Max Safety Voltage (V)</label>
-                    <input type="number" id="jw-volt-input" step="0.1" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-orange-400">
-                </div>
-                <div>
-                    <label class="text-[10px] text-gray-500 uppercase font-bold">Target Cutoff SOC (%)</label>
-                    <input type="number" id="jw-soc-input" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-green-400">
-                </div>
-            </div>
-            
-            <!-- NEW: AUTO CHARGE SETTINGS -->
-            <div class="p-4 bg-gray-800 rounded border border-teal-500/30 space-y-3 mt-4">
-                <label class="flex items-center gap-2 cursor-pointer text-teal-300 font-bold text-sm">
-                    <input type="checkbox" id="jw-auto-enabled" class="accent-teal-500 w-4 h-4"> ENABLE AUTO-CHARGE
-                </label>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label class="text-[10px] text-gray-500 uppercase font-bold">Trigger SOC (%)</label>
-                        <input type="number" id="jw-auto-soc" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white" placeholder="50">
-                    </div>
-                    <div>
-                        <label class="text-[10px] text-gray-500 uppercase font-bold">Start Time</label>
-                        <input type="time" id="jw-auto-start" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white">
-                    </div>
-                    <div>
-                        <label class="text-[10px] text-gray-500 uppercase font-bold">End Time</label>
-                        <input type="time" id="jw-auto-end" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white">
-                    </div>
-                </div>
-            </div>
-
-            <button onclick="saveJwConfig()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">
-                💾 SAVE PERSISTENT SETTINGS
-            </button>
-            
-            <div class="grid grid-cols-2 gap-4 pt-2">
-                <button onclick="jwAction('start')" class="bg-green-600 hover:bg-green-500 text-white font-bold py-5 rounded-xl shadow-xl transform active:scale-95">START</button>
-                <button onclick="jwAction('stop')" class="bg-red-600 hover:bg-red-500 text-white font-bold py-5 rounded-xl shadow-xl transform active:scale-95">STOP</button>
-            </div>
-        </div>
-        
-        <!-- DISCHARGE CONTROL SECTION -->
-        <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-amber-500/30 shadow-inner space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 class="text-amber-400 font-bold uppercase text-xs tracking-widest">Ideal Diode Discharge Control (AC Breaker)</h3>
-                <span id="jw-discharge-badge" class="px-2.5 py-1 rounded text-xs font-mono bg-gray-800 text-gray-400">IDLE (AC ON)</span>
-            </div>
-            <p class="text-xs text-gray-400">Turning the AC breaker <strong>OFF</strong> discharges the LiFePO4 pack via the ideal diode. It automatically turns the breaker back <strong>ON</strong> once Target SOC is reached.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">AC Breaker Smart Switch</label>
-                    <select id="jw-discharge-switch" onchange="saveJwDischargeConfig()" class="w-full bg-gray-800 p-3 rounded border border-gray-600 text-sm text-white font-mono">
-                        <option value="">-- Choose Tuya Smart Switch --</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Target Stop Discharge SOC (%)</label>
-                    <input type="number" id="jw-discharge-soc" onchange="saveJwDischargeConfig()" min="10" max="95" value="50" class="w-full bg-gray-800 p-3 rounded border border-gray-600 text-center text-xl font-mono text-amber-400">
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4 pt-1">
-                <button onclick="jwDischargeAction('start')" class="bg-amber-600 hover:bg-amber-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">START DISCHARGE (BREAKER OFF)</button>
-                <button onclick="jwDischargeAction('stop')" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">STOP DISCHARGE (BREAKER ON)</button>
-            </div>
-        </div>
-
-        <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
-            <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">Battery History (Voltage & SOC)</h3>
-            <div style="position: relative; height:350px; width:100%">
-                <canvas id="bmsChart"></canvas>
-            </div>
-        </div>
-
-        <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700">
-    <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">Network & Device Config</h3>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-            <label class="text-[10px] text-gray-500 uppercase">WiFi SSID</label>
-            <input type="text" id="jw-ssid" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-white font-mono">
-        </div>
-        <div>
-            <label class="text-[10px] text-gray-500 uppercase">WiFi Password</label>
-            <input type="password" id="jw-password" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-white font-mono">
-        </div>
-        <div>
-            <label class="text-[10px] text-gray-500 uppercase">Orange Pi Server IP:Port</label>
-            <input type="text" id="jw-server-ip" placeholder="IP address:port" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-yellow-400 font-mono">
-        </div>
-        <div>
-            <label class="text-[10px] text-gray-500 uppercase">Device MAC Address (BMS ESP32)</label>
-            <input type="text" id="jw-mac" placeholder="AA:BB:CC:DD:EE:FF" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-teal-300 font-mono">
-        </div>
-    </div>
-    <button onclick="saveNetworkConfig()" class="w-full mt-4 bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 rounded-lg transition-all">
-        📡 UPDATE NETWORK & MAC
-    </button>
-</div>
-        
-    </div>
-</div>
 
 <!-- 7. SOLAR TAB (Full Hardware & Telemetry Details) -->
 
@@ -1433,7 +1224,7 @@
 
     <div class="pr-grid">
       <!-- Snapmaker U1 Card -->
-      <article class="pr-card" aria-labelledby="pr-title-snapmaker-u1">
+      <article class="pr-card" data-power="off" aria-labelledby="pr-title-snapmaker-u1">
         <div class="pr-card__head">
           <div class="pr-card__id">
             <div class="pr-card__title-row">
@@ -1557,7 +1348,7 @@
       </article>
 
       <!-- Elegoo Centauri Carbon 2 Card -->
-      <article class="pr-card" aria-labelledby="pr-title-elegoo-cc2">
+      <article class="pr-card" data-power="off" aria-labelledby="pr-title-elegoo-cc2">
         <div class="pr-card__head">
           <div class="pr-card__id">
             <div class="pr-card__title-row">
@@ -2017,6 +1808,91 @@
             💾 SAVE SETTINGS
         </button>
         <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
+<!-- 4. FAN SETTINGS TAB -->
+
+    <div id="fan-settings" class="tab hidden space-y-6 mt-6">
+      <h3 class="text-white font-bold">Fans</h3>
+      <!-- 1. CPU FAN BOX -->
+      <div class="bg-gray-900 p-5 rounded-xl border border-gray-700">
+        <h2 class="text-lg font-semibold text-teal-300 mb-2">Orange Pi CPU Fan Control</h2>
+        <div class="mb-4">
+          <p class="text-sm text-gray-300">Current CPU Temp: <span id="cpu-temp-display" class="font-mono text-yellow-300 font-bold">Loading...</span></p>
+        </div>
+        <form id="fan-control-form" class="space-y-4">
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="fan-status" class="accent-teal-500 w-4 h-4">
+            <label for="fan-status" class="text-sm font-semibold">Enable Fan (Relay 7)</label>
+            <div id="fan-led" class="w-3 h-3 rounded-full bg-red-500"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="min-temp" class="text-xs text-gray-400 font-bold uppercase">Min Temp (°C)</label>
+              <input type="number" id="min-temp" name="min-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="max-temp" class="text-xs text-gray-400 font-bold uppercase">Max Temp (°C)</label>
+              <input type="number" id="max-temp" name="max-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="fan-on-time" class="text-xs text-gray-400 font-bold uppercase">Fan On Time (minutes)</label>
+              <input type="number" id="fan-on-time" name="fan-on-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="fan-off-time" class="text-xs text-gray-400 font-bold uppercase">Fan Off Time (minutes)</label>
+              <input type="number" id="fan-off-time" name="fan-off-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+          </div>
+          <button type="submit" class="bg-teal-500 hover:bg-teal-600 text-white font-bold px-4 py-2 rounded text-sm transition-all active:scale-95">Save CPU Fan Settings</button>
+        </form>
+      </div>
+
+      <!-- 2. INVERTER SMART TUYA FAN BOX -->
+      <div class="bg-gray-900 p-5 rounded-xl border border-yellow-500/40">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="text-lg font-semibold text-yellow-400">Inverter Cooling Fan (Tuya Controlled)</h2>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-gray-400">Plug State:</span>
+            <div id="inv-fan-plug-led" class="w-3 h-3 rounded-full bg-red-600 shadow-none transition-all"></div>
+          </div>
+        </div>
+        <div class="mb-4">
+          <p class="text-sm text-gray-300">Live Inverter Core Temp: <span id="inv-fan-live-temp" class="font-mono text-yellow-300 font-bold">-- °C</span></p>
+        </div>
+        <form id="inv-fan-control-form" class="space-y-4">
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="inv-fan-status" class="accent-yellow-500 w-4 h-4">
+            <label for="inv-fan-status" class="text-sm font-semibold text-white">Enable Automated Cooling</label>
+          </div>
+          <div>
+            <label for="inv-fan-device-select" class="text-xs text-gray-400 font-bold uppercase">Target Tuya Device / Switch</label>
+            <select id="inv-fan-device-select" class="w-full p-2.5 bg-gray-800 border border-gray-600 rounded text-sm text-white outline-none focus:border-yellow-500 mt-1">
+              <option value="">-- Choose Tuya Switch --</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="inv-min-temp" class="text-xs text-gray-400 font-bold uppercase">Trigger OFF Below (°C)</label>
+              <input type="number" id="inv-min-temp" name="inv-min-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="inv-max-temp" class="text-xs text-gray-400 font-bold uppercase">Trigger ON Above (°C)</label>
+              <input type="number" id="inv-max-temp" name="inv-max-temp" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="inv-fan-on-time" class="text-xs text-gray-400 font-bold uppercase">Hold ON Time (minutes)</label>
+              <input type="number" id="inv-fan-on-time" name="inv-fan-on-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+            <div>
+              <label for="inv-fan-off-time" class="text-xs text-gray-400 font-bold uppercase">Cooldown Wait (minutes)</label>
+              <input type="number" id="inv-fan-off-time" name="inv-fan-off-time" required class="w-full p-2 bg-gray-800 border border-gray-600 rounded font-mono text-sm">
+            </div>
+          </div>
+          <button type="submit" class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold px-4 py-2 rounded text-sm transition-all active:scale-95">Save Inverter Fan Settings</button>
+        </form>
+      </div>
+    </div>
+
+
         <div id="restart-card" class="restart-card" style="display:none">
           <div>
             <h3>Restart</h3>
@@ -2034,6 +1910,148 @@
       </div>
 
     </div>
+
+<!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
+
+<div id="james-watt-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-teal-500 shadow-2xl max-w-6xl mx-auto mb-6">
+    <div class="home__head">
+        <h2 class="m-0"><span class="chip" data-line="power">Power</span> JWatt battery</h2>
+        <button type="button" class="btn btn--ghost" aria-expanded="false" aria-controls="jw-settings" onclick="toggleReveal(this, 'jw-settings')">⚙ Settings</button>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-gray-900 p-8 rounded-xl border border-gray-700 text-center flex flex-col justify-center">
+            <div id="jw-v-display" class="text-7xl font-mono font-bold text-white">00.00V</div>
+            <div id="jw-soc-display" class="text-2xl text-orange-400 mt-2">0% SOC</div>
+            <div class="mt-6 p-3 bg-gray-800 rounded-lg font-mono text-teal-400 text-sm" id="jw-cd-display">STATUS: OFF</div>
+        </div>
+
+        <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
+            <div class="space-y-2">
+                <h3 class="text-teal-300 font-bold uppercase text-xs tracking-widest">Charging</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="jwAction('start')" class="bg-green-600 hover:bg-green-500 text-white font-bold py-5 rounded-xl shadow-xl transform active:scale-95">Start charging</button>
+                    <button onclick="jwAction('stop')" class="bg-red-600 hover:bg-red-500 text-white font-bold py-5 rounded-xl shadow-xl transform active:scale-95">Stop charging</button>
+                </div>
+            </div>
+            <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="text-amber-400 font-bold uppercase text-xs tracking-widest">Discharge (AC breaker)</h3>
+                    <span id="jw-discharge-badge" class="px-2.5 py-1 rounded text-xs font-mono bg-gray-800 text-gray-400">IDLE (AC ON)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="jwDischargeAction('start')" class="bg-amber-600 hover:bg-amber-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">Start discharge<span class="block text-[11px] font-normal opacity-80">Breaker off</span></button>
+                    <button onclick="jwDischargeAction('stop')" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">Stop discharge<span class="block text-[11px] font-normal opacity-80">Breaker on</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings: hidden until the ⚙ Settings button is pressed -->
+    <div id="jw-settings" class="hidden mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
+            <h3 class="text-teal-400 font-bold uppercase text-xs tracking-widest">Charge settings</h3>
+            <div class="flex justify-between items-center p-3 bg-gray-800 rounded border border-gray-700">
+                <span class="text-xs font-bold text-teal-300">CHARGE CONTROL MODE:</span>
+                <select id="jw-mode-toggle" class="bg-gray-700 p-1 rounded text-xs text-white" onchange="switchJwUi()">
+                    <option value="timer">TIMER (SECONDS)</option>
+                    <option value="realtime">REAL-TIME (VOLTS)</option>
+                </select>
+            </div>
+
+            <div id="jw-timer-box">
+                <label class="text-[10px] text-gray-500 uppercase font-bold">Countdown Duration</label>
+                <input type="number" id="jw-time-input" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-teal-300">
+            </div>
+
+            <div id="jw-volt-box" class="hidden space-y-4">
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase font-bold">Max Safety Voltage (V)</label>
+                    <input type="number" id="jw-volt-input" step="0.1" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-orange-400">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase font-bold">Target Cutoff SOC (%)</label>
+                    <input type="number" id="jw-soc-input" class="w-full bg-gray-800 p-4 rounded border border-gray-600 text-center text-3xl font-mono text-green-400">
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-800 rounded border border-teal-500/30 space-y-3">
+                <label class="flex items-center gap-2 cursor-pointer text-teal-300 font-bold text-sm">
+                    <input type="checkbox" id="jw-auto-enabled" class="accent-teal-500 w-4 h-4"> ENABLE AUTO-CHARGE
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase font-bold">Trigger SOC (%)</label>
+                        <input type="number" id="jw-auto-soc" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white" placeholder="50">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase font-bold">Start Time</label>
+                        <input type="time" id="jw-auto-start" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase font-bold">End Time</label>
+                        <input type="time" id="jw-auto-end" class="w-full bg-gray-900 p-2 rounded border border-gray-600 text-center font-mono text-white">
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="saveJwConfig()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95">
+                💾 SAVE PERSISTENT SETTINGS
+            </button>
+        </div>
+
+        <div class="space-y-6">
+            <div class="bg-gray-900 p-6 rounded-xl border border-amber-500/30 space-y-4">
+                <h3 class="text-amber-400 font-bold uppercase text-xs tracking-widest">Discharge settings</h3>
+                <p class="text-xs text-gray-400">Turning the AC breaker <strong>OFF</strong> discharges the LiFePO4 pack via the ideal diode. It turns the breaker back <strong>ON</strong> once the target SOC is reached.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">AC Breaker Smart Switch</label>
+                        <select id="jw-discharge-switch" onchange="saveJwDischargeConfig()" class="w-full bg-gray-800 p-3 rounded border border-gray-600 text-sm text-white font-mono">
+                            <option value="">-- Choose Tuya Smart Switch --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-400 uppercase font-bold block mb-1">Target Stop Discharge SOC (%)</label>
+                        <input type="number" id="jw-discharge-soc" onchange="saveJwDischargeConfig()" min="10" max="95" value="50" class="w-full bg-gray-800 p-3 rounded border border-gray-600 text-center text-xl font-mono text-amber-400">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-900 p-6 rounded-xl border border-gray-700">
+                <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">Network & Device Config</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase">WiFi SSID</label>
+                        <input type="text" id="jw-ssid" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase">WiFi Password</label>
+                        <input type="password" id="jw-password" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase">Orange Pi Server IP:Port</label>
+                        <input type="text" id="jw-server-ip" placeholder="IP address:port" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-yellow-400 font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-500 uppercase">Device MAC Address (BMS ESP32)</label>
+                        <input type="text" id="jw-mac" placeholder="AA:BB:CC:DD:EE:FF" class="w-full bg-gray-800 p-2 rounded border border-gray-600 text-teal-300 font-mono">
+                    </div>
+                </div>
+                <button onclick="saveNetworkConfig()" class="w-full mt-4 bg-orange-600 hover:bg-orange-500 text-white font-bold py-2 rounded-lg transition-all">
+                    📡 UPDATE NETWORK & MAC
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-6 bg-gray-900 p-6 rounded-xl border border-gray-700 shadow-inner">
+        <h3 class="text-teal-400 font-bold mb-4 uppercase text-xs tracking-widest">Battery History (Voltage & SOC)</h3>
+        <div style="position: relative; height:350px; width:100%">
+            <canvas id="bmsChart"></canvas>
+        </div>
+    </div>
+</div>
 
 <!-- 17. ENERGY MONITOR TAB -->
 
