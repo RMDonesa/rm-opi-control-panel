@@ -1,0 +1,25 @@
+/* Settings sub-tabs (settings_subtabs.js). Scrolls sideways on phones. */
+.subnav {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 0 18px; padding-bottom: 2px; -webkit-overflow-scrolling: touch;
+}
+.subnav::-webkit-scrollbar { display: none; }
+.subnav button {
+  flex: 0 0 auto; min-height: 36px; padding: 0 14px;
+  border: 1px solid var(--rule); border-radius: 999px;
+  background: transparent; color: var(--ink-3);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out;
+}
+.subnav button:hover { color: var(--ink); border-color: var(--ink-3); }
+.subnav button.is-active { background: var(--panel-2); color: var(--ink); border-color: var(--line); }
+.subnav button:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+
+/* Sections of other sub-tabs */
+#settings-tab .sub-off { display: none !important; }
+
+/* Tabs nested in Settings (Alerts, Fans) sit flat inside its panel */
+#settings-tab .tab {
+  margin: 0 !important; padding: 0 !important; border: 0 !important;
+  background: transparent !important; width: auto !important;
+}

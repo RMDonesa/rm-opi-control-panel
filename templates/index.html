@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="/static/css/home.css?v=19" />
   <link rel="stylesheet" href="/static/css/app_setup.css?v=1" />
   <link rel="stylesheet" href="/static/css/nav.css?v=4" />
+  <link rel="stylesheet" href="/static/css/settings_subtabs.css?v=1" />
   <link rel="stylesheet" href="/static/css/pages.css?v=3" />
   <link rel="stylesheet" href="/static/css/printers.css?v=3" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
@@ -51,7 +52,8 @@
   <script src="/static/js/tv_redirect.js?v=1" defer></script>
   <script src="/static/js/tab_groups.js?v=1" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0" defer></script>
+  <script src="/static/js/settings_subtabs.js?v=1" defer></script>
+  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
@@ -146,7 +148,6 @@
         </div>
         <div class="line-group" data-line="safety">
           <button class="tab-link" data-line="safety" onclick="showTab('hotlines-tab')">Hotlines</button>
-          <button class="tab-link" data-line="safety" onclick="showTab('alerts-tab')">Alerts</button>
         </div>
         <div class="line-group" data-line="power">
           <button class="tab-link" data-line="power" onclick="showTab('solar-tab')">Solar</button>
@@ -579,157 +580,6 @@
         <div style="position: relative; height: clamp(220px, 34vh, 280px); width:100%">
             <canvas id="solarHealthChart"></canvas>
         </div>
-    </div>
-</div>
-
-<!-- 8. ALERTS TAB -->
-
-<div id="alerts-tab" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
-    <h2 class="text-2xl font-bold text-teal-300 mb-6 text-center">Alerts</h2>
-
-    <!-- Where each alert goes (alert_routes.js) -->
-    <section id="aroute-card" class="aroute" aria-labelledby="aroute-title">
-        <div class="aroute__head"><h3 id="aroute-title">Where alerts go</h3></div>
-        <p class="aroute__note">Tick where each alert is sent. TTS speaks in the house, Pushover goes to the admin, Telegram to the family chat. ntfy can go to the family or to the admin only. Changes save right away. Camera alerts are set in the CCTV tab.</p>
-        <div id="aroute-list"></div>
-        <p id="aroute-feedback" class="aroute__feedback" role="status"></p>
-    </section>
-
-    <h3 class="text-lg font-bold text-teal-300 mb-3">Voice settings</h3>
-    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
-        <div class="pt-4 border-t border-gray-700 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-                <label for="alert-voice" class="text-white font-bold">Alert Voice (English / Taglish / Tagalog)</label>
-                <span id="alert-cache-status" class="text-xs font-mono text-gray-400">Cache: --</span>
-            </div>
-            <select id="alert-voice" onchange="syncVoiceDropdowns(this.value)" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
-{{ voice_options() }}
-            </select>
-            <div>
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</span>
-                    <span id="alert-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
-                </div>
-                <input type="range" id="alert-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="syncRateSliders(this.value)">
-                <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
-                    <span>Slower (-25%)</span><span>Normal</span><span>Faster (+20%)</span>
-                </div>
-            </div>
-            <div class="flex flex-wrap gap-2 justify-end">
-                <button type="button" onclick="saveVoiceSetting('alert-voice')" id="btn-save-alert-voice" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
-                    💾 Save Voice
-                </button>
-                <button type="button" onclick="cacheAlertPhrasesNow()" id="btn-cache-alerts" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
-                    ⚡ Cache Alerts Now
-                </button>
-            </div>
-        </div>
-
-        <div class="pt-4 border-t border-gray-700">
-            <div class="flex items-center justify-between mb-3">
-                <span class="text-white font-bold">Speaker Volume</span>
-                <span id="vol-display" class="text-teal-400 font-mono font-bold text-xl">100%</span>
-            </div>
-            <input type="range" id="alert-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('vol-display').innerText = this.value + '%'">
-            
-            <div class="mt-4 flex justify-end">
-                <button onclick="testAlertAudio()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-lg shadow-md transition-all active:scale-95 flex items-center gap-2 border border-blue-400">
-                    <span>▶️</span> Test Volume
-                </button>
-            </div>
-        </div>
-
-        <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
-        <div class="pt-6 mt-4 border-t border-gray-700 space-y-4">
-            <div class="flex justify-between items-center">
-                <div>
-                    <h3 class="text-white font-bold text-base">Automated Mute Schedules</h3>
-                    <p class="text-xs text-gray-400">Define periods where the speaker stays silent (e.g. sleep hours).</p>
-                </div>
-                <button onclick="addMuteScheduleRow()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">
-                    ➕ Add Mute Window
-                </button>
-            </div>
-
-            <div class="overflow-x-auto bg-gray-950 p-2 rounded-xl border border-gray-800">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-    <tr class="text-gray-400 text-[10px] font-bold uppercase border-b border-gray-800 tracking-wider">
-        <th class="pb-2 pl-2">Label Description</th>
-        <th class="pb-2">Mute Start</th>
-        <th class="pb-2">Mute End</th>
-        <th class="pb-2">Target Volume</th> <!-- Added Column Header -->
-        <th class="pb-2 text-center w-16">Remove</th>
-    </tr>
-</thead>
-                    <tbody id="mute-schedule-table-body" class="space-y-1">
-                        <!-- Dynamic schedule rows load here -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <button onclick="saveAlertSettings(true)" class="w-full mt-6 bg-teal-600 hover:bg-teal-500 text-white font-bold py-4 rounded-lg shadow-lg transition-all active:scale-95 text-lg">
-        💾 SAVE ALERT SETTINGS
-    </button>
-
-    <!-- Phone notifications (ntfy_alerts.js) -->
-    <section id="ntfy-card" class="ntfy" aria-labelledby="ntfy-title">
-        <div class="ntfy__head"><h3 id="ntfy-title">Phone notifications (ntfy)</h3><span id="ntfy-state" class="ntfy__state" role="status">Checking...</span></div>
-        <p class="ntfy__note">Which alerts use ntfy is set in "Where alerts go" above. Family phones subscribe to <code>isp</code>, <code>solar</code>, <code>earthquake</code>, <code>fire</code>, <code>other</code> and <code>cctv</code>. The admin phone also subscribes to <code>admin</code> for admin-only alerts.</p>
-        <p id="ntfy-feedback" class="ntfy__feedback" role="status"></p>
-    </section>
-
-    <div id="quake-section" class="mt-8 pt-6 border-t border-gray-700">
-<h3 class="text-xl font-bold text-red-400 mb-4 text-center">Emergency Alarms (Earthquake & Fire)</h3>
-    
-    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
-        
-        <!-- NEW LED STATUS INDICATOR -->
-        <div class="flex items-center justify-center gap-3 bg-gray-800 p-3 rounded-lg border border-gray-600 shadow-inner">
-            <span class="text-gray-300 font-bold tracking-wide uppercase text-sm">System Status:</span>
-            <div id="emergency-led" class="w-4 h-4 rounded-full bg-red-600 transition-colors duration-300"></div>
-            <span id="emergency-text" class="text-xs font-bold text-red-500 uppercase tracking-widest">IDLE / STANDBY</span>
-        </div>
-
-        <div>
-            <button onclick="stopEarthquakeAlarm()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg flex items-center justify-center gap-2 border border-red-500 active:scale-95 text-lg transition-all">
-                <span>🛑</span> STOP ACTIVE ALARM NOW
-            </button>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <label class="text-xs text-gray-400 uppercase font-bold">EQ Sound Effect</label>
-                <select id="eq-sound-select" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white mt-1 outline-none focus:border-red-500"></select>
-            </div>
-            <div>
-                <label class="text-xs text-gray-400 uppercase font-bold">EQ Duration (Seconds)</label>
-                <input type="number" id="eq-duration" min="5" max="300" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white mt-1 outline-none focus:border-red-500 font-mono" placeholder="30">
-            </div>
-        </div>
-
-        <div>
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs text-gray-400 uppercase font-bold">Master Alarm Volume</span>
-                <span id="eq-vol-display" class="text-red-400 font-mono font-bold text-lg">100%</span>
-            </div>
-            <input type="range" id="eq-volume" min="0" max="100" value="100" class="w-full accent-red-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('eq-vol-display').innerText = this.value + '%'">
-        </div>
-
-        <div class="flex gap-4 pt-2">
-            <button onclick="testEarthquakeTrigger()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
-                ⚡ Test EQ
-            </button>
-            <button onclick="testFireTrigger()" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
-                🔥 Test Fire
-            </button>
-            <button onclick="saveEarthquakeSettings()" class="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
-                💾 Save Setup
-            </button>
-        </div>
-    </div>
     </div>
 </div>
 
@@ -1658,12 +1508,21 @@
 <!-- 16. SETTINGS TAB -->
 
 <div id="settings-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto">
-      <h2 class="text-xl font-bold text-teal-300 mb-6 text-center">Dashboard Settings</h2>
+      <h2 class="text-xl font-bold text-teal-300 mb-4 text-center">Settings</h2>
+      <nav id="settings-subnav" class="subnav" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" data-sub-btn="general">General</button>
+        <button type="button" role="tab" data-sub-btn="alerts">Alerts</button>
+        <button type="button" role="tab" data-sub-btn="fans">Fans</button>
+        <button type="button" role="tab" data-sub-btn="cctv">CCTV</button>
+        <button type="button" role="tab" data-sub-btn="internet">Internet</button>
+        <button type="button" role="tab" data-sub-btn="spotify">Spotify</button>
+        <button type="button" role="tab" data-sub-btn="system">System</button>
+      </nav>
       
       <div class="space-y-6">
         
 
-        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+        <div data-sub="general" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
             <h3 class="text-white font-bold mb-3">Default Startup Tabs</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -1677,14 +1536,14 @@
             </div>
         </div>
 
-        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+        <div data-sub="general" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
             <h3 class="text-white font-bold mb-1">Member Access</h3>
             <p class="text-xs text-gray-400 mb-3">Select which tabs are visible to Members.</p>
             <div id="cfg-member-tabs" class="grid grid-cols-2 md:grid-cols-3 gap-2">
                 </div>
         </div>
 
-        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+        <div data-sub="general" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
             <h3 class="text-white font-bold mb-1">Member Tuya Devices</h3>
             <p class="text-xs text-gray-400 mb-3">Select the switches you want members to control and assign a friendly Nickname.</p>
             
@@ -1694,7 +1553,7 @@
         </div>
 
 <!-- Spotify on the Nest Hub -->
-        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+        <div data-sub="spotify" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
             <h3 class="text-white font-bold mb-1">Spotify on the Hub</h3>
             <p class="text-xs text-gray-400 mb-3">The switch that powers the main speaker. Play turns it on, waits for Bluetooth, then plays on the Hub.</p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1751,7 +1610,7 @@
         </div>
 
 <!-- DITO Mobile Data Budget Config -->
-        <div class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+        <div data-sub="internet" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
             <div class="flex justify-between items-center mb-2">
                 <div>
                     <h3 class="text-white font-bold">DITO Mobile Data Budget</h3>
@@ -1774,7 +1633,7 @@
             </div>
         </div>
 
-<div class="bg-gray-900 p-4 rounded-lg border border-gray-600 mt-6">
+<div data-sub="cctv" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
     <div class="flex justify-between items-center mb-3">
         <div>
             <h3 class="text-white font-bold">CCTV Camera Overlays Map</h3>
@@ -1801,14 +1660,163 @@
     </div>
 </div>
 
-        <button onclick="saveAppSettings()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg active:scale-95">
+        <button data-sub="general internet cctv" onclick="saveAppSettings()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg active:scale-95">
             💾 SAVE SETTINGS
         </button>
         <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
+<!-- 8. ALERTS (Settings → Alerts sub-tab; group in tab_groups.js) -->
+
+<div id="alerts-tab" data-sub="alerts" class="tab pg hidden">
+
+    <!-- Where each alert goes (alert_routes.js) -->
+    <section id="aroute-card" class="aroute" aria-labelledby="aroute-title">
+        <div class="aroute__head"><h3 id="aroute-title">Where alerts go</h3></div>
+        <p class="aroute__note">Tick where each alert is sent. TTS speaks in the house, Pushover goes to the admin, Telegram to the family chat. ntfy can go to the family or to the admin only. Changes save right away. Camera alerts are set in the CCTV tab.</p>
+        <div id="aroute-list"></div>
+        <p id="aroute-feedback" class="aroute__feedback" role="status"></p>
+    </section>
+
+    <h3 class="text-lg font-bold text-teal-300 mb-3">Voice settings</h3>
+    <div class="bg-gray-900 p-6 rounded-lg border border-gray-600 space-y-4">
+        <div class="pt-4 border-t border-gray-700 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <label for="alert-voice" class="text-white font-bold">Alert Voice (English / Taglish / Tagalog)</label>
+                <span id="alert-cache-status" class="text-xs font-mono text-gray-400">Cache: --</span>
+            </div>
+            <select id="alert-voice" onchange="syncVoiceDropdowns(this.value)" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
+{{ voice_options() }}
+            </select>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</span>
+                    <span id="alert-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
+                </div>
+                <input type="range" id="alert-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="syncRateSliders(this.value)">
+                <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
+                    <span>Slower (-25%)</span><span>Normal</span><span>Faster (+20%)</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2 justify-end">
+                <button type="button" onclick="saveVoiceSetting('alert-voice')" id="btn-save-alert-voice" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
+                    💾 Save Voice
+                </button>
+                <button type="button" onclick="cacheAlertPhrasesNow()" id="btn-cache-alerts" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2 px-4 rounded-lg shadow transition-all active:scale-95">
+                    ⚡ Cache Alerts Now
+                </button>
+            </div>
+        </div>
+
+        <div class="pt-4 border-t border-gray-700">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-white font-bold">Speaker Volume</span>
+                <span id="vol-display" class="text-teal-400 font-mono font-bold text-xl">100%</span>
+            </div>
+            <input type="range" id="alert-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('vol-display').innerText = this.value + '%'">
+            
+            <div class="mt-4 flex justify-end">
+                <button onclick="testAlertAudio()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-lg shadow-md transition-all active:scale-95 flex items-center gap-2 border border-blue-400">
+                    <span>▶️</span> Test Volume
+                </button>
+            </div>
+        </div>
+
+        <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
+        <div class="pt-6 mt-4 border-t border-gray-700 space-y-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h3 class="text-white font-bold text-base">Automated Mute Schedules</h3>
+                    <p class="text-xs text-gray-400">Define periods where the speaker stays silent (e.g. sleep hours).</p>
+                </div>
+                <button onclick="addMuteScheduleRow()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">
+                    ➕ Add Mute Window
+                </button>
+            </div>
+
+            <div class="overflow-x-auto bg-gray-950 p-2 rounded-xl border border-gray-800">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+    <tr class="text-gray-400 text-[10px] font-bold uppercase border-b border-gray-800 tracking-wider">
+        <th class="pb-2 pl-2">Label Description</th>
+        <th class="pb-2">Mute Start</th>
+        <th class="pb-2">Mute End</th>
+        <th class="pb-2">Target Volume</th> <!-- Added Column Header -->
+        <th class="pb-2 text-center w-16">Remove</th>
+    </tr>
+</thead>
+                    <tbody id="mute-schedule-table-body" class="space-y-1">
+                        <!-- Dynamic schedule rows load here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <button onclick="saveAlertSettings(true)" class="w-full mt-6 bg-teal-600 hover:bg-teal-500 text-white font-bold py-4 rounded-lg shadow-lg transition-all active:scale-95 text-lg">
+        💾 SAVE ALERT SETTINGS
+    </button>
+
+    <!-- Phone notifications (ntfy_alerts.js) -->
+    <section id="ntfy-card" class="ntfy" aria-labelledby="ntfy-title">
+        <div class="ntfy__head"><h3 id="ntfy-title">Phone notifications (ntfy)</h3><span id="ntfy-state" class="ntfy__state" role="status">Checking...</span></div>
+        <p class="ntfy__note">Which alerts use ntfy is set in "Where alerts go" above. Family phones subscribe to <code>isp</code>, <code>solar</code>, <code>earthquake</code>, <code>fire</code>, <code>other</code> and <code>cctv</code>. The admin phone also subscribes to <code>admin</code> for admin-only alerts.</p>
+        <p id="ntfy-feedback" class="ntfy__feedback" role="status"></p>
+    </section>
+
+    <div id="quake-section" class="mt-8 pt-6 border-t border-gray-700">
+<h3 class="text-xl font-bold text-red-400 mb-4 text-center">Emergency Alarms (Earthquake & Fire)</h3>
+    
+    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700 space-y-6">
+        
+        <!-- NEW LED STATUS INDICATOR -->
+        <div class="flex items-center justify-center gap-3 bg-gray-800 p-3 rounded-lg border border-gray-600 shadow-inner">
+            <span class="text-gray-300 font-bold tracking-wide uppercase text-sm">System Status:</span>
+            <div id="emergency-led" class="w-4 h-4 rounded-full bg-red-600 transition-colors duration-300"></div>
+            <span id="emergency-text" class="text-xs font-bold text-red-500 uppercase tracking-widest">IDLE / STANDBY</span>
+        </div>
+
+        <div>
+            <button onclick="stopEarthquakeAlarm()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg flex items-center justify-center gap-2 border border-red-500 active:scale-95 text-lg transition-all">
+                <span>🛑</span> STOP ACTIVE ALARM NOW
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="text-xs text-gray-400 uppercase font-bold">EQ Sound Effect</label>
+                <select id="eq-sound-select" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white mt-1 outline-none focus:border-red-500"></select>
+            </div>
+            <div>
+                <label class="text-xs text-gray-400 uppercase font-bold">EQ Duration (Seconds)</label>
+                <input type="number" id="eq-duration" min="5" max="300" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white mt-1 outline-none focus:border-red-500 font-mono" placeholder="30">
+            </div>
+        </div>
+
+        <div>
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs text-gray-400 uppercase font-bold">Master Alarm Volume</span>
+                <span id="eq-vol-display" class="text-red-400 font-mono font-bold text-lg">100%</span>
+            </div>
+            <input type="range" id="eq-volume" min="0" max="100" value="100" class="w-full accent-red-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('eq-vol-display').innerText = this.value + '%'">
+        </div>
+
+        <div class="flex gap-4 pt-2">
+            <button onclick="testEarthquakeTrigger()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
+                ⚡ Test EQ
+            </button>
+            <button onclick="testFireTrigger()" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
+                🔥 Test Fire
+            </button>
+            <button onclick="saveEarthquakeSettings()" class="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 rounded-lg shadow transition-all active:scale-95">
+                💾 Save Setup
+            </button>
+        </div>
+    </div>
+    </div>
+</div>
+
 <!-- 4. FAN SETTINGS TAB -->
 
-    <div id="fan-settings" class="tab hidden space-y-6 mt-6">
-      <h3 class="text-white font-bold">Fans</h3>
+    <div id="fan-settings" data-sub="fans" class="tab hidden space-y-6">
       <!-- 1. CPU FAN BOX -->
       <div class="bg-gray-900 p-5 rounded-xl border border-gray-700">
         <h2 class="text-lg font-semibold text-teal-300 mb-2">Orange Pi CPU Fan Control</h2>
@@ -1890,7 +1898,7 @@
     </div>
 
 
-        <div id="restart-card" class="restart-card" style="display:none">
+        <div id="restart-card" data-sub="system" class="restart-card" style="display:none">
           <div>
             <h3>Restart</h3>
             <p>Restart the dashboard or the whole Orange Pi.</p>
