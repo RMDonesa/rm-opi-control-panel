@@ -1,31 +1,30 @@
 # HANDOFF
 
-**Date:** 2026-12-18
+**Date:** 2026-12-19
 
-**Current branch:** main (all work merged and pushed; branches `feat/lite-mode`, `chore/lite-check-in-deploy` merged)
+**Current branch:** main (all merged and pushed; deployed to Pi at `b47be23`)
 
 **Last AI used:** Claude Code (desktop), Claude Opus 5.5
 
 **Completed & verified**
-- Lite mode for old/low-end phones on the full dashboard (`html.lite`). Auto when ≤2 GB RAM, ≤2 cores, or phone/tablet with ≤4 cores; `/?lite=1` / `/?lite=0` override via cookie `lite_mode`.
-- Lite turns off: drifting bg pattern, topbar rail pulse, tab slide-ins, blur, tap rings/value ticks, Santa canvas, xmas twinkle. Keeps spinners, busy pulses, power-flow stripes.
-- Browsers without `?.`/`??` support get `#old-browser-notice` linking `/tv` (scripts.js can't parse there).
-- Tests: `node --test tests/lite_mode.test.js tests/christmas.test.js tests/tv_redirect.test.js` → 11 pass.
-- Browser preview (rendered template, no backend): lite on/off, cookie persists, notice fits at 375px.
-- Deployed to Pi (restart only); container up; `/static/js/lite_mode.js` served 200 on port 5000.
-- `/deploy-opi` skill (`.agents/skills/deploy-opi/SKILL.md`) now has step 4: advise-only lite-mode check on UI diffs. Matching UI rule in `AGENTS.md` (CLAUDE.md is a symlink to it).
+- Declutter: Home internet-profile row only shows when switching is allowed (else read-only in Network details). JWatt settings behind ⚙ Settings. Off printers collapse to title + power buttons.
+- Tab groups (`static/js/tab_groups.js`): Power = JWatt + meters; Power controls = relays + Tuya; Settings = settings + alerts + camera alarm + fan. Tab div ids unchanged; old hashes open their group.
+- CCTV: edge arrows shown over the full-screen view (hidden for single-cam fullscreen and Clips); Open iCSee button removed.
+- Settings sub-tabs (`settings_subtabs.js/.css`): General, Alerts, Fans, CCTV, Camera alarm, Internet, Spotify, System. Alerts top button removed.
+- CCTV alarm settings moved to Settings → Camera alarm (loads/polls only while shown); CCTV bar keeps status + Off/Sched/Arm; ⚙ Alarm opens the sub-tab.
+- Tests: `node --test tests/tab_groups.test.js tests/lite_mode.test.js` pass. Browser preview of rendered template (no backend) at 375px + desktop. Each deploy: container up, new static files 200, no Flask errors.
 
 **Files modified**
-- New: `static/js/lite_mode.js`, `static/css/lite.css`, `tests/lite_mode.test.js`
-- Changed: `templates/index.html`, `static/js/motion.js`, `static/js/christmas.js`, `docs/CODEMAP.md` (Lite mode row), `docs/CODEMAP.generated.md`, `.agents/skills/deploy-opi/SKILL.md`, `AGENTS.md`
+- New: `static/js/tab_groups.js`, `static/js/reveal.js`, `static/js/settings_subtabs.js`, `static/css/settings_subtabs.css`, `tests/tab_groups.test.js`
+- Changed: `templates/index.html`, `static/js/scripts.js`, `static/js/cctv_alarm.js`, `static/css/{home,printers,nav}.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
 
 **Not verified / risks**
-- Not tested on a real old phone. Auto thresholds may catch some mid-range 4-core phones (they can use `/?lite=0`).
-- Polling intervals are unchanged in lite mode (~25 timers in scripts.js).
-- `/tv` page reached via the notice needs sign-in; very old browsers may also fail Google sign-in.
+- Not checked on a real phone with live data (JWatt, printers on/off, alarm schedules).
+- Members lost Alerts (now inside admin-only Settings).
+- `saveJwConfig` (scripts.js) references undefined `startTimer` / `enrollStopPending`: likely shows "Could not reach the server" after a successful save. Not fixed (battery charger code, ask first).
 
 **Current bug / blocker:** none.
 
-**Exact next step:** Open the dashboard on an actual old phone, confirm lite mode turns on (or use `/?lite=1`) and that it feels smooth; if still slow, consider slowing polls when `window.liteMode.on`.
+**Exact next step:** Open the dashboard on your phone, hard-refresh, and check Power, Power controls, Printers, CCTV arrows and Settings → Camera alarm with live data.
 
 **Suggested model for next step:** Sonnet 5.5 (routine UI check/tweak).
