@@ -4592,44 +4592,6 @@ function renderCctvFrames() {
 
 
     
-    function launchICSeeApp() {
-    const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-    const isIOS = /iPad|iPhone|iPod/.test(userAgent) && !window.MSStream;
-    const isAndroid = /Android/i.test(userAgent);
-
-    // Official global app store target lines
-    const iosStoreUrl = 'https://apps.apple.com/ph/app/icsee/id1130153523';
-    const androidStoreUrl = 'https://play.google.com/store/apps/details?id=com.xm.csee';
-
-    if (isIOS) {
-        // Use a hidden iframe trick to test the app protocol quietly.
-        // This stops Safari from displaying the ugly "Invalid Address" alert box.
-        const iframe = document.createElement("iframe");
-        iframe.style.display = "none";
-        iframe.src = "icsee://";
-        document.body.appendChild(iframe);
-
-        // Safety timeout bounce out to App Store if app doesn't intercept within 1 second
-        const start = Date.now();
-        setTimeout(() => {
-            document.body.removeChild(iframe);
-            if (Date.now() - start < 1200 && document.hasFocus()) {
-                window.location.href = iosStoreUrl;
-            }
-        }, 1000);
-    } 
-    else if (isAndroid) {
-        // Native Android execution loop line
-        window.location.href = "intent://#Intent;package=com.xm.csee;scheme=icsee;end";
-    } 
-    else {
-        // Desktop environments target
-        window.open(iosStoreUrl, '_blank');
-    }
-}
-
-
-
     function toggleCctvStreamQuality() {
     const isHD = document.getElementById('cctv-quality-toggle').checked;
     const label = document.getElementById('cctv-quality-label');

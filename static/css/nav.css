@@ -103,3 +103,11 @@ body:has(.cctv-card.is-fullscreen), .tab:has(.cctv-card.is-fullscreen) { touch-a
   .tab:not(.hidden), .tab:not(.hidden) > *, .tab.slide-in-right, .tab.slide-in-left { animation: none; }
   .lines__train { transition: none; }
 }
+
+/* CCTV is a full-screen layer (#cctv-tab z-index 9999): lift the edge arrows above it.
+   Hide them while one camera is full screen or a saved clip / clip list is open,
+   so they never cover the picture or its buttons. */
+body:has(#cctv-tab:not(.hidden)) .edge-nav-btn { z-index: 10000; }
+body:has(.cctv-card.is-fullscreen) .edge-nav-btn,
+body:has(#cctv-tab:not(.hidden) .cc-sheet:not([hidden])) .edge-nav-btn,
+body:has(#cctv-tab:not(.hidden) .cc-player:not([hidden])) .edge-nav-btn { display: none; }
