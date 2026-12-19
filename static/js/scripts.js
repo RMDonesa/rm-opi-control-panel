@@ -3142,13 +3142,15 @@ function launchApp(service) {
   const config = {
     'jellyfin': {
       ios: 'jellyfin://',
-      android: 'intent://media.rmdonesa.com#Intent;scheme=https;package=org.jellyfin.mobile;S.browser_fallback_url=https%3A%2F%2Fmedia.rmdonesa.com;end',
-      web: 'https://media.rmdonesa.com'
+      android: 'intent://media.rmdonesa.com#Intent;scheme=https;package=org.jellyfin.mobile;S.browser_fallback_url=https%3A%2F%2Fmedia.rmdonesa.com%2Fsso%2FOID%2Fstart%2Fgoogle;end',
+      // SSO plugin start URL: skips the Jellyfin login page and goes straight to Google
+      web: 'https://media.rmdonesa.com/sso/OID/start/google'
     },
     'immich': {
       ios: 'immich://',
-      android: 'intent://photos.rmdonesa.com#Intent;scheme=https;package=app.alextran.immich;S.browser_fallback_url=https%3A%2F%2Fphotos.rmdonesa.com;end',
-      web: 'https://photos.rmdonesa.com'
+      android: 'intent://photos.rmdonesa.com#Intent;scheme=https;package=app.alextran.immich;S.browser_fallback_url=https%3A%2F%2Fphotos.rmdonesa.com%2Fauth%2Flogin%3FautoLaunch%3D1;end',
+      // autoLaunch=1 sends a logged-out user straight to Google (already-logged-in users land on their photos)
+      web: 'https://photos.rmdonesa.com/auth/login?autoLaunch=1'
     }
   };
 

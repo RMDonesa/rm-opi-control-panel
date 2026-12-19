@@ -5486,11 +5486,11 @@ def jellyfin_quick_connect():
 
 @app.route('/launch/immich')
 def launch_immich_seamless():
-    return redirect("https://photos.rmdonesa.com")
+    return redirect("https://photos.rmdonesa.com/auth/login?autoLaunch=1")
 
 @app.route('/launch/jellyfin')
 def launch_jellyfin_seamless():
-    return redirect("https://media.rmdonesa.com")
+    return redirect("https://media.rmdonesa.com/sso/OID/start/google")
 
 # ==============================================================================
 # 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE
