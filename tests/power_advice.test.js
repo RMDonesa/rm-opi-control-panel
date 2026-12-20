@@ -2,26 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { formatMeta, formatFootnote } = require('../static/js/power_advice.js');
 
-test('formatMeta formats daytime remaining solar kWh', () => {
-  assert.equal(formatMeta({ ready: true, daytime: true, remaining_kwh: 12.4 }), '~12.4 kWh solar left');
-});
-
-test('formatMeta formats off-grid and night 6 AM budget states', () => {
-  assert.equal(formatMeta({ ready: true, off_grid: true, daytime: false }), 'Off-grid est.');
-  assert.equal(formatMeta({ ready: true, off_grid: false, daytime: false, night_excess_w: 1420 }), '~1.4 kW spare → 6 AM');
-  assert.equal(formatMeta({ ready: true, off_grid: false, daytime: false, night_excess_w: -280 }), '~280 W over → 6 AM');
-  assert.equal(formatMeta({ ready: true, off_grid: false, daytime: false }), 'Estimate');
+test('formatMeta formats daytime, off-grid, and night friendly badges', () => {
+  assert.equal(formatMeta({ ready: true, daytime: true, level: 'good' }), 'Good sun');
+  assert.equal(formatMeta({ ready: true, daytime: true, fading: true, level: 'caution' }), 'Sun fading');
+  assert.equal(formatMeta({ ready: true, daytime: true, fluctuating: true, level: 'caution' }), 'Shifting clouds');
+  assert.equal(formatMeta({ ready: true, off_grid: true, daytime: false }), 'Backup power');
+  assert.equal(formatMeta({ ready: true, daytime: false, night_excess_w: 1420 }), 'Good till 6 AM');
+  assert.equal(formatMeta({ ready: true, daytime: false, night_excess_w: 120 }), 'Tight till 6 AM');
+  assert.equal(formatMeta({ ready: true, daytime: false, night_excess_w: -280 }), 'Short of 6 AM');
+  assert.equal(formatMeta({ ready: true, daytime: false, headline: 'Using electric grid until sunrise', night_excess_w: -900 }), 'On grid');
   assert.equal(formatMeta({ ready: false }), '');
 });
 
-test('formatFootnote names history days, clear-sky fallback, and night 6 AM target', () => {
-  const withHist = formatFootnote({ ready: true, daytime: true, history_days: 28 });
-  assert.match(withHist, /28-day solar history/);
-  assert.match(withHist, /3–5 PM decline/);
-
-  const fallback = formatFootnote({ ready: true, daytime: true, history_days: 0 });
-  assert.match(fallback, /clear-sky solar curve/);
+test('formatFootnote gives plain-English day and night reminders', () => {
+  const day = formatFootnote({ ready: true, daytime: true, history_days: 28 });
+  assert.match(day, /3–5 PM/);
+  assert.match(day, /battery charging/i);
 
   const night = formatFootnote({ ready: true, daytime: false, history_days: 30 });
-  assert.match(night, /6:00 AM/);
+  assert.match(night, /6 AM/);
 });

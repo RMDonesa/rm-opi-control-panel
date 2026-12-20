@@ -74,7 +74,7 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         self.assertLess(res["sunset_soc_est"], 80)
         by_id = {x["id"]: x for x in res["loads"]}
         self.assertNotEqual(by_id["both_acs"]["status"], "good")
-        self.assertIn("3–5 PM", res["detail"])
+        self.assertIn("hold off", res["detail"].lower())
 
     def test_throttled_history_samples_are_ignored(self):
         """Zero-export throttled days (soc=100, low PV) must not pull down empirical capacity."""
@@ -106,7 +106,7 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         live = {"pv": 2500, "load": 1000, "battery_w": 1500, "soc": 72, "grid_v": 230}
         res = sla.build_load_advice(live, self.store, now=now)
         self.assertTrue(res["fluctuating"])
-        self.assertIn("Clouds are shifting", res["detail"])
+        self.assertIn("Clouds are passing through", res["detail"])
 
     def test_post_midnight_is_nighttime_not_daytime_charging(self):
         """Regression: 2:15 AM with 0 W PV must NOT treat upcoming sunrise as daytime charging."""
@@ -115,8 +115,8 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         live = {"pv": 0, "load": 900, "battery_w": -900, "soc": 55, "grid_v": 230}
         res = sla.build_load_advice(live, self.store, now=now)
         self.assertFalse(res["daytime"])
-        self.assertNotIn("charge first", res["headline"].lower())
-        self.assertIn("6 AM", res["headline"])
+        self.assertNotIn("charging", res["headline"].lower())
+        self.assertIn("6 AM", res["detail"])
         self.assertGreater(res["night_excess_w"], 1500)
         by_id = {x["id"]: x for x in res["loads"]}
         self.assertIn("ac_075hp", by_id)
@@ -141,8 +141,8 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         live_low = {"pv": 0, "load": 1300, "battery_w": -1300, "soc": 36, "grid_v": 230}
         res_low = sla.build_load_advice(live_low, self.store, now=now_low)
         self.assertLess(res_low["night_excess_w"], 0)
-        self.assertIn("over 6 AM budget", res_low["headline"])
-        self.assertIn("Trim", res_low["detail"])
+        self.assertIn("before 6 AM", res_low["headline"])
+        self.assertIn("Turning off", res_low["detail"])
 
     def test_night_reserve_mentions_grid(self):
         now = datetime(2026, 12, 21, 22, 0)

@@ -755,7 +755,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 40 thread `_upkeep_loop`
 
 
-## solar_load_advisor.py (250 lines)
+## solar_load_advisor.py (251 lines)
 
 **Other top-level functions**
 
@@ -769,8 +769,8 @@ Feature-level map: `docs/CODEMAP.md`.
 - 125 `_simulate()`
 - 143 `_runtime_from_soc()`
 - 152 `_rate_day_loads()`
-- 173 `_rate_night_loads()`
-- 189 `build_load_advice()`
+- 172 `_rate_night_loads()`
+- 188 `build_load_advice()`
 
 
 ## solar_model.py (48 lines)
@@ -1350,7 +1350,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `solar_alarms.py` | 191 |  |
 | `solar_daily.py` | 89 |  |
 | `solar_health.py` | 217 |  |
-| `solar_load_advisor.py` | 250 |  |
+| `solar_load_advisor.py` | 251 |  |
 | `solar_model.py` | 48 |  |
 | `solar_recorder.py` | 126 |  |
 | `solar_source.py` | 100 |  |
@@ -1435,7 +1435,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/nav.js` | 49 |  |
 | `static/js/ntfy_alerts.js` | 79 |  |
 | `static/js/obico_power.js` | 77 |  |
-| `static/js/power_advice.js` | 162 |  |
+| `static/js/power_advice.js` | 160 |  |
 | `static/js/powerline.js` | 134 |  |
 | `static/js/printer_videos.js` | 245 |  |
 | `static/js/printer_videos_model.js` | 87 |  |
@@ -1464,7 +1464,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/enroll_escaping.test.js` | 70 |  |
 | `tests/enroll_scan.test.js` | 59 |  |
 | `tests/lite_mode.test.js` | 33 |  |
-| `tests/power_advice.test.js` | 28 |  |
+| `tests/power_advice.test.js` | 25 |  |
 | `tests/printer_videos_model.test.js` | 54 |  |
 | `tests/printers_tab.test.js` | 43 |  |
 | `tests/tab_groups.test.js` | 24 |  |
@@ -1935,18 +1935,17 @@ Feature-level map: `docs/CODEMAP.md`.
 - 37 `set()`
 
 
-## static/js/power_advice.js (162 lines)
+## static/js/power_advice.js (160 lines)
 
 **Functions**
 
-- 6 `fmtWatts()`
-- 11 `formatMeta()`
-- 24 `formatFootnote()`
-- 34 `makeChip()`
-- 43 `makeRow()`
-- 75 `renderPowerAdvice()`
-- 126 `setPowerAdviceState()`
-- 143 `bindStaleObserver()`
+- 6 `formatMeta()`
+- 25 `formatFootnote()`
+- 32 `makeChip()`
+- 41 `makeRow()`
+- 73 `renderPowerAdvice()`
+- 124 `setPowerAdviceState()`
+- 141 `bindStaleObserver()`
 
 
 ## static/js/powerline.js (134 lines)
@@ -2474,7 +2473,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/lite_mode.test.js (33 lines)
 
 
-## tests/power_advice.test.js (28 lines)
+## tests/power_advice.test.js (25 lines)
 
 
 ## tests/printer_videos_model.test.js (54 lines)

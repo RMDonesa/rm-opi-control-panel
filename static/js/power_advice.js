@@ -3,32 +3,30 @@
 (function (root) {
   'use strict';
 
-  function fmtWatts(w) {
-    var v = Math.abs(Math.round(w / 10) * 10);
-    return v >= 1000 ? (v / 1000).toFixed(1) + ' kW' : v + ' W';
-  }
-
   function formatMeta(advice) {
     if (!advice || !advice.ready) return '';
-    if (advice.off_grid) return 'Off-grid est.';
+    if (advice.off_grid) return 'Backup power';
     if (advice.daytime) {
-      var kwh = typeof advice.remaining_kwh === 'number' ? advice.remaining_kwh.toFixed(1) : '–';
-      return '~' + kwh + ' kWh solar left';
+      if (advice.fluctuating) return 'Shifting clouds';
+      if (advice.fading) return 'Sun fading';
+      return advice.level === 'good' ? 'Good sun' : (advice.level === 'caution' ? 'Charging first' : 'Low sun');
+    }
+    if (/electric grid/i.test(advice.headline || '')) {
+      return 'On grid';
     }
     if (typeof advice.night_excess_w === 'number') {
-      return '~' + fmtWatts(advice.night_excess_w) + (advice.night_excess_w >= 0 ? ' spare → 6 AM' : ' over → 6 AM');
+      if (advice.night_excess_w >= 350) return 'Good till 6 AM';
+      if (advice.night_excess_w >= 0) return 'Tight till 6 AM';
+      return 'Short of 6 AM';
     }
-    return 'Estimate';
+    return 'Rough guide';
   }
 
   function formatFootnote(advice) {
     if (advice && advice.ready && !advice.daytime) {
-      return 'Night estimate — shifts as ACs cycle. Budget targets 21% reserve at 6:00 AM (+extra load on top of current house draw).';
+      return 'Rough guide only — changes as ACs turn on or off. Aims to keep backup battery safe until 6 AM.';
     }
-    var src = (advice && advice.history_days > 0)
-      ? (advice.history_days + '-day solar history (incl. 3–5 PM decline)')
-      : 'clear-sky solar curve (incl. 3–5 PM decline)';
-    return 'Estimate only — shifts with live solar and load. Uses ' + src + ', battery charging needs, and 21% reserve.';
+    return 'Rough guide only — changes with clouds and what\'s turned on. Accounts for sun dropping around 3–5 PM and battery charging.';
   }
 
   function makeChip(load) {
@@ -88,7 +86,7 @@
     if (!advice || !advice.ready) {
       box.dataset.state = 'loading';
       box.dataset.level = 'loading';
-      if (titleEl) titleEl.textContent = (advice && advice.headline) || 'Calculating power estimate…';
+      if (titleEl) titleEl.textContent = (advice && advice.headline) || 'Checking solar & battery…';
       if (metaEl) metaEl.textContent = '';
       if (detailEl) detailEl.textContent = '';
       if (chipsEl) { chipsEl.innerHTML = ''; chipsEl.hidden = true; }
@@ -101,11 +99,11 @@
     box.dataset.state = isStale ? 'stale' : 'live';
     box.dataset.level = advice.level || 'caution';
 
-    if (titleEl) titleEl.textContent = advice.headline || 'Power estimate';
-    if (metaEl) metaEl.textContent = isStale ? 'Paused (stale reading)' : formatMeta(advice);
+    if (titleEl) titleEl.textContent = advice.headline || 'Power guide';
+    if (metaEl) metaEl.textContent = isStale ? 'Waiting for update' : formatMeta(advice);
     if (detailEl) {
       detailEl.textContent = isStale
-        ? 'Waiting for a fresh inverter reading — last estimate may be out of date.'
+        ? 'No fresh update from the inverter yet — numbers may be old.'
         : (advice.detail || '');
     }
 
