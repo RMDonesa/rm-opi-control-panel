@@ -96,6 +96,12 @@ class TestSync(unittest.TestCase):
         h.make().sync_printer("snapmaker_u1")  # new instance reads the state file
         self.assertEqual(h.calls, [], "already saved videos are not fetched again")
 
+    def test_names_with_brackets_are_quoted_for_the_nas_shell(self):
+        it = dict(item(1), name="20261217-123626_Ingenious-Snicket-(2)_PETG_10m7s")
+        h = Harness([it])
+        h.make().sync_printer("snapmaker_u1")
+        self.assertIn("fetch snapmaker_u1 '20261217-123626_Ingenious-Snicket-(2)_PETG_10m7s' 11", h.calls[0][0])
+
     def test_failed_copy_is_never_deleted(self):
         h = Harness([item(1)], fetch_ok=False)
         self.assertIn("1 failed", h.make().sync_printer("snapmaker_u1"))

@@ -13,6 +13,7 @@ PRINTER_VIDEO_SCRIPT, ELEGOO_SN, ELEGOO_ACCESS_CODE (factory default 123456).
 """
 
 import json
+import shlex
 import logging
 import os
 import re
@@ -103,7 +104,7 @@ class PrinterVideos:
     def _fetch(self, key, item):
         if not NAME_RE.match(item["name"]):
             return False, "bad name"
-        rc, out, err = self._nas(f"fetch {key} {item['name']} {int(item['size'])}",
+        rc, out, err = self._nas(f"fetch {key} {shlex.quote(item['name'])} {int(item['size'])}",
                                  f"{item['url']}\n{item.get('thumb_url') or ''}\n", FETCH_TIMEOUT)
         return rc == 0 and out.startswith("ok"), (out or err)[:160]
 
@@ -168,7 +169,7 @@ class PrinterVideos:
         """Delete one saved video from the NAS (it stays marked saved, so it isn't fetched again)."""
         if key not in PRINTERS or not NAME_RE.match(str(name or "")):
             return False, "bad request"
-        rc, out, err = self._nas(f"rm {key} {name}")
+        rc, out, err = self._nas(f"rm {key} {shlex.quote(name)}")
         return rc == 0 and out.startswith("ok"), (out or err)[:160]
 
     def status(self):
