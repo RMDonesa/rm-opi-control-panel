@@ -108,17 +108,41 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         self.assertTrue(res["fluctuating"])
         self.assertIn("Clouds are shifting", res["detail"])
 
-    def test_night_estimates_battery_hours_and_shortens_with_both_acs(self):
-        now = datetime(2026, 12, 21, 20, 0)
-        live = {"pv": 0, "load": 1000, "battery_w": -1000, "soc": 75, "grid_v": 230}
+    def test_post_midnight_is_nighttime_not_daytime_charging(self):
+        """Regression: 2:15 AM with 0 W PV must NOT treat upcoming sunrise as daytime charging."""
+        _seed_history(self.store, self.today)
+        now = datetime(2026, 12, 21, 2, 15)
+        live = {"pv": 0, "load": 900, "battery_w": -900, "soc": 55, "grid_v": 230}
         res = sla.build_load_advice(live, self.store, now=now)
         self.assertFalse(res["daytime"])
-        self.assertIn("until ~", res["detail"])
+        self.assertNotIn("charge first", res["headline"].lower())
+        self.assertIn("6 AM", res["headline"])
+        self.assertGreater(res["night_excess_w"], 1500)
         by_id = {x["id"]: x for x in res["loads"]}
-        self.assertIn("until ~", by_id["ac_small"]["impact"])
-        self.assertIn("until ~", by_id["both_acs"]["impact"])
-        # 54% usable of 30.72 kWh = 16.59 kWh -> at 1000+1150=2150 W = ~7.7h (good)
-        self.assertEqual(by_id["both_acs"]["status"], "good")
+        self.assertIn("ac_075hp", by_id)
+        self.assertIn("ac_2x1hp", by_id)
+        self.assertEqual(by_id["ac_075hp"]["status"], "good")
+        self.assertEqual(by_id["ac_living"]["status"], "good")
+
+    def test_night_estimates_6am_budget_and_over_budget_warning(self):
+        # Evening 9:30 PM with 88% SOC and 1 kW load -> plenty of headroom till 6 AM
+        now = datetime(2026, 12, 21, 21, 30)
+        live = {"pv": 0, "load": 1000, "battery_w": -1000, "soc": 88, "grid_v": 230}
+        res = sla.build_load_advice(live, self.store, now=now)
+        self.assertFalse(res["daytime"])
+        self.assertEqual(res["level"], "good")
+        self.assertGreater(res["night_excess_w"], 1200)
+        by_id = {x["id"]: x for x in res["loads"]}
+        self.assertEqual(by_id["ac_1hp"]["status"], "good")
+        self.assertEqual(by_id["ac_2x1hp"]["status"], "good")
+
+        # 1:30 AM with 36% SOC and 1.3 kW load -> over 6 AM budget
+        now_low = datetime(2026, 12, 21, 1, 30)
+        live_low = {"pv": 0, "load": 1300, "battery_w": -1300, "soc": 36, "grid_v": 230}
+        res_low = sla.build_load_advice(live_low, self.store, now=now_low)
+        self.assertLess(res_low["night_excess_w"], 0)
+        self.assertIn("over 6 AM budget", res_low["headline"])
+        self.assertIn("Trim", res_low["detail"])
 
     def test_night_reserve_mentions_grid(self):
         now = datetime(2026, 12, 21, 22, 0)
@@ -135,7 +159,7 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         self.assertEqual(res["level"], "low")
         self.assertIn("brownout", res["headline"].lower())
         by_id = {x["id"]: x for x in res["loads"]}
-        self.assertEqual(by_id["both_acs"]["status"], "avoid")
+        self.assertEqual(by_id["ac_2x1hp"]["status"], "avoid")
 
     def test_works_without_store_using_clear_sky_fallback(self):
         now = datetime(2026, 12, 21, 11, 0)

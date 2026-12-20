@@ -755,19 +755,22 @@ Feature-level map: `docs/CODEMAP.md`.
 - 40 thread `_upkeep_loop`
 
 
-## solar_load_advisor.py (249 lines)
+## solar_load_advisor.py (250 lines)
 
 **Other top-level functions**
 
-- 31 `_num()`
-- 38 `_fmt_dur()`
+- 27 `_num()`
+- 31 `_fmt_dur()`
+- 36 `_fmt_watts()`
+- 40 `_hours_to_6am()`
 - 45 `_load_profile()`
-- 76 `_detect_fluctuation()`
-- 91 `_remaining_curve()`
-- 132 `_simulate()`
-- 150 `_runtime_from_soc()`
-- 161 `_rate_appliances()`
-- 197 `build_load_advice()`
+- 75 `_detect_fluctuation()`
+- 90 `_remaining_curve()`
+- 125 `_simulate()`
+- 143 `_runtime_from_soc()`
+- 152 `_rate_day_loads()`
+- 173 `_rate_night_loads()`
+- 189 `build_load_advice()`
 
 
 ## solar_model.py (48 lines)
@@ -1190,7 +1193,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 25 `rows()`
 
 
-## tests/test_solar_load_advisor.py (151 lines)
+## tests/test_solar_load_advisor.py (175 lines)
 
 **Other top-level functions**
 
@@ -1347,7 +1350,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `solar_alarms.py` | 191 |  |
 | `solar_daily.py` | 89 |  |
 | `solar_health.py` | 217 |  |
-| `solar_load_advisor.py` | 249 |  |
+| `solar_load_advisor.py` | 250 |  |
 | `solar_model.py` | 48 |  |
 | `solar_recorder.py` | 126 |  |
 | `solar_source.py` | 100 |  |
@@ -1432,7 +1435,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/nav.js` | 49 |  |
 | `static/js/ntfy_alerts.js` | 79 |  |
 | `static/js/obico_power.js` | 77 |  |
-| `static/js/power_advice.js` | 151 |  |
+| `static/js/power_advice.js` | 162 |  |
 | `static/js/powerline.js` | 134 |  |
 | `static/js/printer_videos.js` | 245 |  |
 | `static/js/printer_videos_model.js` | 87 |  |
@@ -1461,7 +1464,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/enroll_escaping.test.js` | 70 |  |
 | `tests/enroll_scan.test.js` | 59 |  |
 | `tests/lite_mode.test.js` | 33 |  |
-| `tests/power_advice.test.js` | 23 |  |
+| `tests/power_advice.test.js` | 28 |  |
 | `tests/printer_videos_model.test.js` | 54 |  |
 | `tests/printers_tab.test.js` | 43 |  |
 | `tests/tab_groups.test.js` | 24 |  |
@@ -1490,7 +1493,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_solar_alarms.py` | 143 |  |
 | `tests/test_solar_api.py` | 69 |  |
 | `tests/test_solar_health.py` | 114 |  |
-| `tests/test_solar_load_advisor.py` | 151 |  |
+| `tests/test_solar_load_advisor.py` | 175 |  |
 | `tests/test_solar_recorder.py` | 65 |  |
 | `tests/test_solar_source.py` | 96 |  |
 | `tests/test_solar_watchdog.py` | 98 |  |
@@ -1932,17 +1935,18 @@ Feature-level map: `docs/CODEMAP.md`.
 - 37 `set()`
 
 
-## static/js/power_advice.js (151 lines)
+## static/js/power_advice.js (162 lines)
 
 **Functions**
 
-- 6 `formatMeta()`
-- 16 `formatFootnote()`
-- 23 `makeChip()`
-- 32 `makeRow()`
-- 64 `renderPowerAdvice()`
-- 115 `setPowerAdviceState()`
-- 132 `bindStaleObserver()`
+- 6 `fmtWatts()`
+- 11 `formatMeta()`
+- 24 `formatFootnote()`
+- 34 `makeChip()`
+- 43 `makeRow()`
+- 75 `renderPowerAdvice()`
+- 126 `setPowerAdviceState()`
+- 143 `bindStaleObserver()`
 
 
 ## static/js/powerline.js (134 lines)
@@ -2470,7 +2474,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/lite_mode.test.js (33 lines)
 
 
-## tests/power_advice.test.js (23 lines)
+## tests/power_advice.test.js (28 lines)
 
 
 ## tests/printer_videos_model.test.js (54 lines)

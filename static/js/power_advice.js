@@ -3,6 +3,11 @@
 (function (root) {
   'use strict';
 
+  function fmtWatts(w) {
+    var v = Math.abs(Math.round(w / 10) * 10);
+    return v >= 1000 ? (v / 1000).toFixed(1) + ' kW' : v + ' W';
+  }
+
   function formatMeta(advice) {
     if (!advice || !advice.ready) return '';
     if (advice.off_grid) return 'Off-grid est.';
@@ -10,10 +15,16 @@
       var kwh = typeof advice.remaining_kwh === 'number' ? advice.remaining_kwh.toFixed(1) : '–';
       return '~' + kwh + ' kWh solar left';
     }
+    if (typeof advice.night_excess_w === 'number') {
+      return '~' + fmtWatts(advice.night_excess_w) + (advice.night_excess_w >= 0 ? ' spare → 6 AM' : ' over → 6 AM');
+    }
     return 'Estimate';
   }
 
   function formatFootnote(advice) {
+    if (advice && advice.ready && !advice.daytime) {
+      return 'Night estimate — shifts as ACs cycle. Budget targets 21% reserve at 6:00 AM (+extra load on top of current house draw).';
+    }
     var src = (advice && advice.history_days > 0)
       ? (advice.history_days + '-day solar history (incl. 3–5 PM decline)')
       : 'clear-sky solar curve (incl. 3–5 PM decline)';
