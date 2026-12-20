@@ -2461,6 +2461,13 @@ def clean_pf_val(val):
     return float(val) if val else 0.0
 
 
+SOLAR_INSUFFICIENT_START_HOUR = 8  # Skip sunrise ramp; clear-sky PV reaches ~3.0-4.1 kW by 8:00 AM year-round
+
+def should_alert_solar_insufficient(now_hour, pv_w, batt_w):
+    """True when daytime solar should cover the load but battery is discharging >100 W."""
+    return now_hour >= SOLAR_INSUFFICIENT_START_HOUR and pv_w > 0 and batt_w < -100
+
+
 def solar_polling_thread():
     global SOLAR_POLLING_ACTIVE, solar_live_data, alert_config, current_cpu_temp, last_solar_loop_time
     
@@ -2565,7 +2572,8 @@ def solar_polling_thread():
 
             # --- VOICE NOTIFICATION LOGIC ---
             # Each event speaks (its own switch) and goes to ntfy (the Solar switch): see solar_notice.
-            if batt_w < -100 and pv_w > 0:
+            now_hour = datetime.now().hour
+            if should_alert_solar_insufficient(now_hour, pv_w, batt_w):
                 current_time = time.time()
                 if current_time - last_discharge_alert_time >= 900:
                     if not is_first_run:
@@ -2608,7 +2616,6 @@ def solar_polling_thread():
             elif pv_w < 4000:
                 peak_sun_notified = False
 
-            now_hour = datetime.now().hour
             if now_hour >= 16 and pv_w < 15:
                 if not sunset_notified:
                     if not is_first_run:

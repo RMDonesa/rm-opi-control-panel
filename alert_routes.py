@@ -21,7 +21,7 @@ ADMIN_TOPIC = "admin"
 # (id, name, hint, ntfy topic, channels ticked before this feature)
 GROUPS = (
     ("Solar and battery", (
-        ("high_discharge", "Solar insufficient", "Battery covering the load", "solar", "tts ntfy"),
+        ("high_discharge", "Solar insufficient", "Battery covering the load (from 8 AM)", "solar", "tts ntfy"),
         ("low_soc", "Low battery", "25% and below", "solar", "tts ntfy"),
         ("full_charge", "Battery full", "Reached 100%", "solar", "tts ntfy"),
         ("overload_warning", "Inverter overload", "Load above 7 kW", "solar", "tts ntfy"),

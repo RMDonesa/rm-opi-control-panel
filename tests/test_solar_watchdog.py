@@ -12,13 +12,18 @@ from types import SimpleNamespace
 from unittest import mock
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
-FUNCS = ("solar_watchdog_thread", "solar_polling_thread")
+FUNCS = ("solar_watchdog_thread", "solar_polling_thread", "should_alert_solar_insufficient")
+CONSTS = ("SOLAR_INSUFFICIENT_START_HOUR",)
 
 
 def _load_code():
     with open(APP, encoding="utf-8") as f:
         tree = ast.parse(f.read())
-    body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in FUNCS]
+    body = [
+        n for n in tree.body
+        if (isinstance(n, ast.FunctionDef) and n.name in FUNCS)
+        or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in CONSTS for t in n.targets))
+    ]
     return compile(ast.Module(body=body, type_ignores=[]), APP, "exec")
 
 
@@ -91,6 +96,26 @@ class TestWatchdog(unittest.TestCase):
         ns, exits = run("solar_watchdog_thread", Clock(5000, 30), last_loop=5000)
         self.assertEqual(exits, [1])
         ns["flush_solar_pending"].assert_called_once()
+
+
+class TestSolarInsufficientAlert(unittest.TestCase):
+    def setUp(self):
+        self.ns = {}
+        exec(CODE, self.ns)
+        self.check = self.ns["should_alert_solar_insufficient"]
+
+    def test_suppressed_before_8am_even_with_pv_and_discharge(self):
+        for hour in (5, 6, 7):
+            self.assertFalse(self.check(hour, pv_w=250.0, batt_w=-600.0))
+
+    def test_fires_from_8am_when_discharging_over_100w_with_pv(self):
+        for hour in (8, 10, 14):
+            self.assertTrue(self.check(hour, pv_w=500.0, batt_w=-101.0))
+
+    def test_requires_pv_and_discharge_over_100w(self):
+        self.assertFalse(self.check(9, pv_w=0.0, batt_w=-500.0))
+        self.assertFalse(self.check(9, pv_w=500.0, batt_w=-100.0))
+        self.assertFalse(self.check(9, pv_w=500.0, batt_w=400.0))
 
 
 if __name__ == "__main__":
