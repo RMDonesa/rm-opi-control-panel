@@ -56,6 +56,8 @@ services:
       - /home/orangepi/flask/cctv_ptz_home.py:/home/orangepi/flask/cctv_ptz_home.py:ro
       - /home/orangepi/flask/cctv_audio.py:/home/orangepi/flask/cctv_audio.py:ro
       - /home/orangepi/flask/obico_power.py:/home/orangepi/flask/obico_power.py:ro
+      - /home/orangepi/flask/printer_videos.py:/home/orangepi/flask/printer_videos.py:ro
+      - /home/orangepi/flask/printer_video_sources.py:/home/orangepi/flask/printer_video_sources.py:ro
       - /home/orangepi/flask/ntfy_alerts.py:/home/orangepi/flask/ntfy_alerts.py:ro
       - /home/orangepi/flask/alert_routes.py:/home/orangepi/flask/alert_routes.py:ro
       - /home/orangepi/flask/movies_gate.py:/home/orangepi/flask/movies_gate.py:ro

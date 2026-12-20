@@ -77,7 +77,7 @@ class FakePrinter:
 def run(printer):
     state = {"printers": {"elegoo_cc2": {"online": False, "state": "offline", "last_seen": 0}}}
     ns = {
-        "time": printer, "json": json, "logger": mock.Mock(), "printer_monitor_state": state,
+        "time": printer, "json": json, "os": os, "logger": mock.Mock(), "printer_monitor_state": state,
         "paho_mqtt": SimpleNamespace(Client=lambda **k: printer,
                                      CallbackAPIVersion=SimpleNamespace(VERSION2=2)),
         "_fmt_duration_hms": str, "_fmt_est_finish": str,
@@ -102,6 +102,12 @@ class TestElegooRegistration(unittest.TestCase):
         p = FakePrinter()
         run(p)
         self.assertEqual(len(p.registrations), 1)
+
+    def test_full_status_requested_about_every_ten_seconds(self):
+        p = FakePrinter(seconds=100)
+        run(p)
+        self.assertLessEqual(len(p.replies), 11, "pushes carry changes; no need to poll every 4 s")
+        self.assertGreaterEqual(len(p.replies), 9)
 
 
 if __name__ == "__main__":

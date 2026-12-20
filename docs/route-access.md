@@ -177,6 +177,9 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/printers/toggle-monitoring` | POST | UI | open |
 | `/api/printers/settings` | POST | None found | open |
 | `/api/printers/rules` | GET, POST | UI | open |
+| `/api/printer_videos/status` | GET | UI | member (new) |
+| `/api/printer_videos/sync` | POST | UI | admin (new) |
+| `/api/printer_videos/delete` | POST | UI | admin (new) |
 | `/api/spotify/settings` | GET, POST | UI | admin |
 | `/api/spotify/wake_login` | GET | UI | admin |
 | `/api/spotify/wake_connect` | POST | UI | admin |

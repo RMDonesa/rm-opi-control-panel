@@ -1,0 +1,88 @@
+/* Printer timelapse gallery (static/js/printer_videos.js). Theme tokens, so it follows
+ * dark/light mode. Full screen on phones, a centred dialog from 720px. Nothing animated or
+ * blurred, so lite mode needs no overrides. */
+html.pv-open { overflow: hidden; }
+
+.pr-videos-btn {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px;
+  border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--panel-2);
+  color: var(--ink-2); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.pr-videos-btn:hover { border-color: var(--line-media); color: var(--ink); }
+
+.pv-sheet {
+  position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: stretch;
+  background: color-mix(in oklab, var(--ground) 70%, transparent);
+}
+.pv-sheet[hidden] { display: none; }
+.pv-box {
+  display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 900px;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: var(--ground); color: var(--ink); overflow-y: auto; overscroll-behavior: contain;
+}
+@media (min-width: 720px) {
+  .pv-sheet { align-items: center; padding: 24px; }
+  .pv-box { max-height: 90vh; border: 1px solid var(--rule); border-radius: var(--r-md); }
+}
+.pv-head { display: flex; align-items: center; gap: 8px; }
+.pv-title {
+  flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pv-sync { margin: 0; min-height: 1.2em; font-size: 12px; color: var(--ink-3); }
+.pv-icon {
+  min-width: 40px; height: 40px; border-radius: var(--r-sm); border: 1px solid var(--rule);
+  background: var(--panel); color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer;
+}
+.pv-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px;
+  padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--rule); background: var(--panel);
+  color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.pv-btn[hidden] { display: none; }
+.pv-btn:disabled { opacity: .5; cursor: default; }
+.pv-btn--accent { background: var(--line-media); border-color: var(--line-media); color: #fff; }
+.pv-btn--danger { color: var(--bad); border-color: color-mix(in oklab, var(--bad) 55%, transparent); margin-left: auto; }
+
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.pv-tile {
+  display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-align: left;
+  border-radius: var(--r-md); border: 1px solid var(--rule); background: var(--panel); color: var(--ink);
+  cursor: pointer;
+}
+.pv-tile:hover { border-color: var(--line-media); }
+.pv-thumb {
+  position: relative; display: block; aspect-ratio: 16 / 9; background: var(--panel-2); overflow: hidden;
+}
+.pv-thumb img, .pv-thumb-video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.pv-play {
+  position: absolute; left: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; color: #fff;
+  background: color-mix(in oklab, black 60%, transparent);
+}
+.pv-meta { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 10px; min-width: 0; }
+.pv-name {
+  font-size: 13px; font-weight: 700; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pv-when { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pv-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.pv-tag {
+  padding: 1px 6px; border-radius: 4px; font-size: 11px; color: var(--ink-2);
+  background: var(--panel-2); border: 1px solid var(--rule);
+}
+
+.pv-player { display: flex; flex-direction: column; gap: 8px; }
+.pv-player[hidden], .pv-body[hidden] { display: none; }
+.pv-video { width: 100%; max-height: 70vh; background: #000; border-radius: var(--r-sm); }
+.pv-note { margin: 0; font-size: 13px; color: var(--ink-2); }
+.pv-note--error { color: var(--bad); }
+.pv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pv-state { padding: 32px 8px; text-align: center; font-size: 14px; color: var(--ink-3); }
+.pv-state--error { color: var(--bad); }
+.pv-state .pv-btn { margin-top: 12px; }
+
+.pr-videos-btn:focus-visible, .pv-btn:focus-visible, .pv-icon:focus-visible, .pv-tile:focus-visible {
+  outline: 2px solid var(--line-media); outline-offset: 2px;
+}

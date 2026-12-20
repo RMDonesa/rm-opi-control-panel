@@ -53,6 +53,7 @@ import cctv_alarm
 import cctv_clip
 import cctv_emergency
 import obico_power
+import printer_videos
 import ntfy_alerts
 import cctv_ptz
 import cctv_ptz_home
@@ -5775,10 +5776,14 @@ def _elegoo_mqtt_worker():
     if paho_mqtt is None:
         logger.error("[ElegooMQTT] paho_mqtt import failed!")
         return
-    sn = "F010N6JTFZS1VD3"
+    # The printer pushes only changed values (method 6000 on api_status), so a full status
+    # request (1002) every POLL_EVERY seconds is enough to fill gaps and prove we're registered.
+    sn = os.environ.get("ELEGOO_SN") or "F010N6JTFZS1VD3"
+    access_code = os.environ.get("ELEGOO_ACCESS_CODE") or "123456"  # factory default LAN code
     client_id = "1_PC_1619"
     reg_topic = f"elegoo/{sn}/api_register"
     req_topic = f"elegoo/{sn}/{client_id}/api_request"
+    POLL_EVERY, REREGISTER_AFTER, STALE_AFTER = 10, 25, 30
 
     def do_register(client):
         try:
@@ -5799,10 +5804,11 @@ def _elegoo_mqtt_worker():
         client = args[0]
         rc = args[3] if len(args) > 3 else kwargs.get("rc", 0)
         if str(rc) in ["0", "Success", "ReasonCode.SUCCESS"]:
-            client.subscribe(f"elegoo/{sn}/#")
-            do_register(client)
-            time.sleep(0.5)
-            request_sync(client)
+            # Only status pushes and replies meant for us, not other apps' traffic.
+            client.subscribe(f"elegoo/{sn}/api_status")
+            client.subscribe(f"elegoo/{sn}/{client_id}/api_response")
+            client.subscribe(f"elegoo/{sn}/{client_id}_req/register_response")
+            do_register(client)  # the register reply triggers request_sync
 
     def on_message(client, userdata, msg):
         try:
@@ -5915,7 +5921,7 @@ def _elegoo_mqtt_worker():
             c = paho_mqtt.Client(client_id=client_id, callback_api_version=paho_mqtt.CallbackAPIVersion.VERSION2)
         except Exception:
             c = paho_mqtt.Client(client_id=client_id)
-        c.username_pw_set("elegoo", "123456")
+        c.username_pw_set("elegoo", access_code)
         c.on_connect = on_connect
         c.on_disconnect = on_disconnect
         c.on_message = on_message
@@ -5930,9 +5936,9 @@ def _elegoo_mqtt_worker():
     while True:
         now = time.time()
         el_state = printer_monitor_state["printers"]["elegoo_cc2"]
-        stale = (now - el_state.get("last_seen", 0) > 15)
+        stale = (now - el_state.get("last_seen", 0) > STALE_AFTER)
 
-        if client is None or not mqtt_state["connected"] or not client.is_connected() or (stale and now - last_reg >= 12):
+        if client is None or not mqtt_state["connected"] or not client.is_connected() or (stale and now - last_reg >= REREGISTER_AFTER):
             try:
                 if client is not None:
                     try:
@@ -5958,11 +5964,11 @@ def _elegoo_mqtt_worker():
 
         # The printer can forget our registration while its broadcasts keep arriving. It then ignores
         # our status requests, and any quiet spell reads as "offline". Register again, same connection.
-        if now - max(mqtt_state["last_reply"], last_reg) >= 12:
+        if now - max(mqtt_state["last_reply"], last_reg) >= REREGISTER_AFTER:
             last_reg = now
             do_register(client)
 
-        if now - last_poll >= 4:
+        if now - last_poll >= POLL_EVERY:
             last_poll = now
             request_sync(client)
 
@@ -6145,6 +6151,33 @@ obico = obico_power.ObicoPower(
     http_ready=obico_power.make_http_ready(f"http://{NAS_IP}:3334/"),
 )
 obico.start()
+
+# Timelapse videos: copied printer -> NAS, gallery on each printer card. See printer_videos.py.
+printer_videos_sync = printer_videos.PrinterVideos(
+    get_printer=lambda key: printer_monitor_state["printers"].get(key),
+    state_file=os.path.join(BASE_DIR, "data/printer_videos.json"),
+)
+printer_videos_sync.start()
+
+@app.route('/api/printer_videos/status', methods=['GET'])
+def api_printer_videos_status():
+    data = printer_videos_sync.status()
+    data["is_admin"] = session.get('user_role') == 'admin'
+    return jsonify(data)
+
+@app.route('/api/printer_videos/sync', methods=['POST'])
+def api_printer_videos_sync():
+    printer_videos_sync.trigger()
+    return jsonify({"success": True, "message": "Checking the printers for new videos"})
+
+@app.route('/api/printer_videos/delete', methods=['POST'])
+def api_printer_videos_delete():
+    data = request.get_json(silent=True) or {}
+    ok, msg = printer_videos_sync.delete_saved(data.get("printer"), data.get("name"))
+    if not ok:
+        logger.error(f"[PRINTER-VIDEOS] delete failed: {msg}")
+        return jsonify({"success": False, "error": "Could not delete the video"}), 400
+    return jsonify({"success": True})
 
 @app.route('/api/printers/obico-mode', methods=['POST'])
 def api_printers_obico_mode():
