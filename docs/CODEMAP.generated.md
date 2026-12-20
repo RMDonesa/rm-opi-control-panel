@@ -454,22 +454,22 @@ Feature-level map: `docs/CODEMAP.md`.
 - 113 thread `self`
 
 
-## cctv_ptz.py (216 lines)
+## cctv_ptz.py (223 lines)
 
 **Other top-level functions**
 
-- 47 `_cam_lock()`
-- 52 `_dvrip_param()`
-- 61 `dvrip_session()`
-- 95 `nudge_dvrip()`
-- 107 `_onvif_post()`
-- 115 `nudge_onvif()`
-- 130 `_tapo_has_ptz()`
-- 142 `has_ptz()`
-- 158 `nudge()`
-- 170 `api_cctv_ptz()`
-- 203 `api_cctv_ptz_cams()`
-- 212 `setup()`
+- 48 `_cam_lock()`
+- 53 `_dvrip_param()`
+- 62 `dvrip_session()`
+- 96 `nudge_dvrip()`
+- 108 `_onvif_post()`
+- 116 `nudge_onvif()`
+- 131 `_tapo_has_ptz()`
+- 143 `has_ptz()`
+- 159 `nudge()`
+- 173 `api_cctv_ptz()`
+- 210 `api_cctv_ptz_cams()`
+- 219 `setup()`
 
 
 ## cctv_ptz_home.py (162 lines)
@@ -630,17 +630,17 @@ Feature-level map: `docs/CODEMAP.md`.
 - 101 `elegoo_history()`
 
 
-## printer_videos.py (197 lines)
+## printer_videos.py (198 lines)
 
 **Other top-level functions**
 
-- 36 `_flag()`
-- 41 `_run()`
-- 47 `_http_delete()`
+- 37 `_flag()`
+- 42 `_run()`
+- 48 `_http_delete()`
 
 **Background threads started**
 
-- 196 thread `loop`
+- 197 thread `loop`
 
 
 ## probe_endpoints.py (55 lines)
@@ -1078,7 +1078,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_cctv_nas_scripts.py (123 lines)
 
 
-## tests/test_cctv_ptz.py (135 lines)
+## tests/test_cctv_ptz.py (152 lines)
 
 **Other top-level functions**
 
@@ -1138,7 +1138,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_printer_video_script.py (70 lines)
 
 
-## tests/test_printer_videos.py (136 lines)
+## tests/test_printer_videos.py (142 lines)
 
 **Other top-level functions**
 
@@ -1297,7 +1297,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `cctv_clients.py` | 352 |  |
 | `cctv_clip.py` | 181 |  |
 | `cctv_emergency.py` | 199 |  |
-| `cctv_ptz.py` | 216 |  |
+| `cctv_ptz.py` | 223 |  |
 | `cctv_ptz_home.py` | 162 |  |
 | `generate_daily_codes.py` | 102 |  |
 | `goodwe_local.py` | 210 |  |
@@ -1313,7 +1313,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `patch_goodwe.py` | 23 |  |
 | `patch_worker.py` | 1 |  |
 | `printer_video_sources.py` | 152 |  |
-| `printer_videos.py` | 197 |  |
+| `printer_videos.py` | 198 |  |
 | `probe_endpoints.py` | 55 |  |
 | `run_with_env.sh` | 7 |  |
 | `safe_fields.py` | 68 |  |
@@ -1370,7 +1370,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/bg_pattern.css` | 40 |  |
 | `static/css/cctv_audio.css` | 56 |  |
 | `static/css/cctv_clips.css` | 94 |  |
-| `static/css/cctv_ptz.css` | 80 |  |
+| `static/css/cctv_ptz.css` | 102 |  |
 | `static/css/christmas.css` | 57 |  |
 | `static/css/custom.css` | 265 |  |
 | `static/css/home.css` | 427 |  |
@@ -1392,14 +1392,14 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/alert_routes.js` | 163 |  |
 | `static/js/app_setup.js` | 88 |  |
 | `static/js/cctv-mse.js` | 284 |  |
-| `static/js/cctv-player.js` | 347 |  |
+| `static/js/cctv-player.js` | 349 |  |
 | `static/js/cctv-preview.js` | 74 |  |
 | `static/js/cctv_alarm.js` | 461 |  |
 | `static/js/cctv_audio.js` | 188 |  |
 | `static/js/cctv_clips.js` | 193 |  |
 | `static/js/cctv_clips_model.js` | 99 |  |
 | `static/js/cctv_clips_player.js` | 107 |  |
-| `static/js/cctv_ptz.js` | 184 |  |
+| `static/js/cctv_ptz.js` | 227 |  |
 | `static/js/christmas.js` | 158 |  |
 | `static/js/lite_mode.js` | 62 |  |
 | `static/js/motion.js` | 95 |  |
@@ -1444,7 +1444,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_cctv_clip.py` | 188 |  |
 | `tests/test_cctv_emergency.py` | 167 |  |
 | `tests/test_cctv_nas_scripts.py` | 123 |  |
-| `tests/test_cctv_ptz.py` | 135 |  |
+| `tests/test_cctv_ptz.py` | 152 |  |
 | `tests/test_cctv_ptz_home.py` | 136 |  |
 | `tests/test_elegoo_mqtt.py` | 115 |  |
 | `tests/test_goodwe_local.py` | 68 |  |
@@ -1457,7 +1457,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_ntfy_hooks.py` | 180 |  |
 | `tests/test_obico_power.py` | 153 |  |
 | `tests/test_printer_video_script.py` | 70 |  |
-| `tests/test_printer_videos.py` | 136 |  |
+| `tests/test_printer_videos.py` | 142 |  |
 | `tests/test_secret_fields.py` | 183 |  |
 | `tests/test_smoke_alarm.py` | 92 |  |
 | `tests/test_solar_alarms.py` | 143 |  |
@@ -1649,7 +1649,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 183 `startWs()`
 
 
-## static/js/cctv-player.js (347 lines)
+## static/js/cctv-player.js (349 lines)
 
 **Functions**
 
@@ -1668,15 +1668,15 @@ Feature-level map: `docs/CODEMAP.md`.
 - 108 `teardown()`
 - 130 `start()`
 - 171 `attachHls()`
-- 219 `retry()`
-- 233 `bindVideo()`
-- 263 `tick()`
-- 291 `destroyTile()`
-- 298 `pauseTile()`
-- 310 `pauseAll()`
-- 312 `pauseExcept()`
-- 316 `resumeAll()`
-- 331 `resumeGrid()`
+- 221 `retry()`
+- 235 `bindVideo()`
+- 265 `tick()`
+- 293 `destroyTile()`
+- 300 `pauseTile()`
+- 312 `pauseAll()`
+- 314 `pauseExcept()`
+- 318 `resumeAll()`
+- 333 `resumeGrid()`
 
 
 ## static/js/cctv-preview.js (74 lines)
@@ -1787,24 +1787,27 @@ Feature-level map: `docs/CODEMAP.md`.
 - 58 `failed()`
 
 
-## static/js/cctv_ptz.js (184 lines)
+## static/js/cctv_ptz.js (227 lines)
 
 **Functions**
 
-- 11 `isAdmin()`
-- 15 `setStatus()`
-- 21 `nudge()`
-- 32 `homeAction()`
-- 43 `addHomeButtons()`
-- 57 `run()`
-- 82 `bindButton()`
-- 84 `run()`
-- 92 `start()`
-- 100 `stop()`
-- 108 `buildPad()`
-- 147 `loadPtzCams()`
-- 157 `sync()`
-- 168 `init()`
+- 17 `currentStep()`
+- 22 `addStepPicker()`
+- 27 `paint()`
+- 52 `isAdmin()`
+- 56 `setStatus()`
+- 62 `nudge()`
+- 74 `homeAction()`
+- 85 `addHomeButtons()`
+- 99 `run()`
+- 124 `bindButton()`
+- 126 `run()`
+- 134 `start()`
+- 142 `stop()`
+- 150 `buildPad()`
+- 190 `loadPtzCams()`
+- 200 `sync()`
+- 211 `init()`
 
 **Warning, defined more than once (the last one wins):** `run`
 

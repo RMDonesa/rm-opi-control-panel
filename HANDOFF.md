@@ -1,31 +1,31 @@
 # HANDOFF
 
-**Date:** 2026-12-20
+- **Date:** 2026-12-20
+- **Current branch:** main (in sync with origin/main; Pi deployed at 7e06e78)
+- **Last AI used:** Claude Code desktop, Claude Opus 5.5
 
-**Current branch:** main (merged, pushed, deployed to Pi at `367086e`)
+## Completed & verified
+- CCTV PTZ lag diagnosed: camera control is fast (TCP 2-26 ms, DVRIP login 9-306 ms); the lag was HLS video delay (cam_54/cam_79 had 4.17 s chunks, ~10-13 s behind).
+- NAS `/mnt/cache_drive/appdata/go2rtc/go2rtc.yaml`: added `ffmpeg: h264` template with 1 s keyframes (`-g 12 ... -force_key_frames`). Backup `go2rtc.yaml.bak-20261220`. go2rtc restarted; verified MediaMTX now serves 1.0 s chunks for cam_49/54/79 (cam_91 still ~2.6 s, untouched).
+- `static/js/cctv-player.js` (d00395f): hls.js liveSyncDuration 3 -> 2.5, liveMaxLatencyDuration 12 -> 7, catch-up rate 1.2 -> 1.5. Deployed.
+- PTZ step picker (7e06e78): Fine/Small/Med/Big under the joystick (secs 0.12/0.2/0.3/0.45, speed 1/3/4/5, default Small, saved in localStorage `cctvPtzStep`). Backend `cctv_ptz.py` takes optional `speed` 1-8 (DVRIP Step, ONVIF velocity). 26 PTZ tests pass (scratch venv; Flask is not installed on the Mac). Deployed; container healthy.
 
-**Last AI used:** Claude Code (desktop) — Claude Opus 5.5
+## Files modified
+- cctv_ptz.py, tests/test_cctv_ptz.py, static/js/cctv_ptz.js, static/css/cctv_ptz.css, static/js/cctv-player.js, docs/CODEMAP*.md
+- NAS only (not in repo): go2rtc.yaml
 
-**Completed & verified**
-- 3D printer timelapse gallery ("🎞 Videos" on each printer card) is live. Videos are copied printer → NAS `/mnt/main_data/Backup/printer_videos/<printer>/` and served by the `cctv-clips` container at `/cctv/clips/printers/`.
-- First sync checked on the Pi state file, the NAS folders and the printers: 47/47 Snapmaker videos (with thumbnails) and 9/9 Elegoo videos saved. The Snapmaker copies were deleted from the printer after each copy's size was confirmed; its 2 `.zip` files were left alone.
-- NAS: `printer_video.sh` installed, nginx config tested with `nginx -t`, container recreated with the new mount. Real Snapmaker and Elegoo downloads were tested by hand.
-- Elegoo MQTT: only its own topics, full status every 10 s (was 4 s), `ELEGOO_SN` / `ELEGOO_ACCESS_CODE` read from `.env`.
-- Tests: `tests/test_printer_videos.py`, `test_printer_video_script.py`, `test_elegoo_mqtt.py`, `printer_videos_model.test.js`, plus the access-control test, all pass. Gallery UI checked on a mock page at 375px and desktop, in dark, light and lite mode, including the error state.
-- Fix `367086e`: video names with brackets are now quoted for the NAS shell.
+## Not verified / risks
+- Real end-to-end lag on a phone not timed (expected ~2.5-3.5 s).
+- Step picker not tried on a real camera or in a browser (mock page froze: instant mock fetch made the hold loop spin). Only 375px layout + Fine selection checked.
+- Slow DVRIP Step values may behave the same on some iCSee models.
+- cam_91 (2.6 s chunks) may micro-stall with 2.5 s liveSync.
+- `.claude/launch.json` has uncommitted local preview configs (left out on purpose).
 
-**Files modified**
-- New: `printer_videos.py`, `printer_video_sources.py`, `nas/printer_video.sh`, `static/js/printer_videos*.js`, `static/css/printer_videos.css`, 4 tests.
-- Changed: `app.py` (Elegoo worker + 3 `/api/printer_videos/*` routes), `access_control.py`, `docker-compose.yml`, `templates/index.html`, `nas/cctv_clips_web.conf/.md`, docs, `.env.example`.
+## Current bug / blocker
+- None known.
 
-**Not verified / risks**
-- Live gallery not yet opened while signed in. The NAS listing and files are served correctly.
-- The dashboard log is in `logs/`, which is off-limits, so the `[PRINTER-VIDEOS]` log lines have not been seen.
-- The Elegoo keeps only its last 50 prints. A video must be copied before it drops out.
-- The full pytest run shows 9 failures in the shell-script tests (`test_cctv_nas_scripts.py`, `test_printer_video_script.py`). The app harness blocks subprocess for every test that runs after it. This predates this work, and those tests pass when run alone.
+## Exact next step
+- Ask the user how Fine/Small feel on cam_49/54/79; if Fine still moves too far, lower its secs (min 0.1 server clamp) in `STEPS` in `static/js/cctv_ptz.js`.
 
-**Current bug / blocker:** none.
-
-**Exact next step:** Open https://opi.rmdonesa.com → Printers → "🎞 Videos" on both cards and play one video on a phone.
-
-**Suggested model for next step:** Sonnet 5.5 for the check. Opus 5.5 if adding Elegoo rendering (MQTT method 1051, untested; 33 prints have only raw photos).
+## Suggested model for next step
+- Sonnet 5.5 (small UI/tuning tweak). WebRTC PTZ view (<0.5 s) would be Opus 5.5.
