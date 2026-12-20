@@ -1,7 +1,7 @@
 /* CCTV tile player (loaded after scripts.js, replaces attachCctvHls).
  * - iPhone Safari (!window.MediaSource): synchronous native HLS for hardware playback
  *   with zero hls.js download and preserved tap-gesture autoplay.
- * - Android Chrome & Desktop: local hls.js with liveSyncDuration: 3 s (pulls already-hot
+ * - Android Chrome & Desktop: local hls.js with liveSyncDuration: 2.5 s (pulls already-hot
  *   MediaMTX segments in one round-trip for ~1.5 s first frame even over Cloudflare).
  * - Per-tile stall watchdog with capped retries + backoff; pauses streams when tab hides. */
 (function () {
@@ -175,9 +175,11 @@
         const hls = new Hls({
           lowLatencyMode: false,
           enableWorker: true,
-          liveSyncDuration: 3,
-          liveMaxLatencyDuration: 12,
-          maxLiveSyncPlaybackRate: 1.2,
+          // ~2.5 s behind live (1 s keyframes on the NAS); if a stall leaves us
+          // >7 s behind, jump to live; smaller drift is caught up at 1.5x speed.
+          liveSyncDuration: 2.5,
+          liveMaxLatencyDuration: 7,
+          maxLiveSyncPlaybackRate: 1.5,
           maxBufferLength: 6,
           maxMaxBufferLength: 10,
           backBufferLength: 6,
