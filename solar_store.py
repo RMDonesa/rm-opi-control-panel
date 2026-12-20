@@ -42,6 +42,15 @@ class SolarStore:
             rows = db.execute("SELECT * FROM samples WHERE t >= ? AND t < ? ORDER BY t", (date, date + "~")).fetchall()
         return [{**dict(r), "t": datetime.strptime(r["t"], STAMP)} for r in rows]
 
+    def recent_samples(self, start_date, end_date):
+        """Lightweight (t, pv_w, soc, batt_w, load_w) rows for [start_date, end_date)."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT t, pv_w, soc, batt_w, load_w FROM samples WHERE t >= ? AND t < ? ORDER BY t",
+                (start_date, end_date),
+            ).fetchall()
+        return [{**dict(r), "t": datetime.strptime(r["t"], STAMP)} for r in rows]
+
     def sample_days(self):
         """{date: number of samples}"""
         with self._open() as db:

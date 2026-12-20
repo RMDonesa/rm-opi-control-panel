@@ -38,6 +38,7 @@ from werkzeug.utils import safe_join
 from sems_client import DirectSEMS
 import solar_alarms
 import solar_health
+import solar_load_advisor
 from librouteros import connect
 
 # Custom module imports
@@ -3482,9 +3483,17 @@ def get_dashboard_glance():
     except Exception as e:
         logger.error(f"[GLANCE ICMP] Error: {e}")
 
+    # 4. Plain-English Solar & Battery Load Forecast
+    power_advice = {}
+    try:
+        power_advice = solar_load_advisor.build_load_advice(solar_live_data, solar_health.get_store())
+    except Exception as e:
+        logger.error(f"[GLANCE ADVICE] Error: {e}")
+
     return jsonify({
         "status": "success",
         "solar": solar_live_data,
+        "power_advice": power_advice,
         "isp": isp_data,
         "dito": dito_payload,
         "icmp": icmp_payload,

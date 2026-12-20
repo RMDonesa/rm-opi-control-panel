@@ -47,6 +47,11 @@ def flush():
         _state["recorder"].flush(closing=True)
 
 
+def get_store():
+    """Return the shared SolarStore once setup() has run, else None."""
+    return _state["store"]
+
+
 def _poll_loop(source, active):
     failures = REDISCOVER_AFTER
     while True:

@@ -3501,6 +3501,9 @@ function updateDashboardGlance() {
         if (res.solar && Object.keys(res.solar).length > 0) {
             applySolarPayloadToUI(res.solar);
         }
+        if (typeof window.renderPowerAdvice === 'function' && res.power_advice) {
+            window.renderPowerAdvice(res.power_advice);
+        }
 
         // 2. Render ISP Status LEDs + accessible Up/Down labels
         if (res.isp) {
@@ -3561,6 +3564,9 @@ function updateDashboardGlance() {
     })
     .catch(() => {
         setSolarStatusBadges('Connection error', true);
+        if (typeof window.setPowerAdviceState === 'function') {
+            window.setPowerAdviceState('error');
+        }
     });
 }
 
