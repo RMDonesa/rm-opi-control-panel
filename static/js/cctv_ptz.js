@@ -8,6 +8,47 @@
         ['down', '\u25bc', 'Tilt down'], ['zoom_in', '+', 'Zoom in'], ['zoom_out', '\u2212', 'Zoom out'],
     ];
 
+    // Step size: how long one tap moves (secs) and how fast the motor turns (speed 1-8).
+    const STEPS = [
+        ['fine', 'Fine', 0.12, 1], ['small', 'Small', 0.2, 3],
+        ['medium', 'Med', 0.3, 4], ['big', 'Big', 0.45, 5],
+    ];
+    const STEP_KEY = 'cctvPtzStep';
+    function currentStep() {
+        const id = localStorage.getItem(STEP_KEY);
+        return STEPS.find(s => s[0] === id) || STEPS[1];
+    }
+
+    function addStepPicker(pad) {
+        const row = document.createElement('div');
+        row.className = 'ptz-step';
+        row.setAttribute('role', 'radiogroup');
+        row.setAttribute('aria-label', 'Step size per tap');
+        const paint = () => {
+            const cur = currentStep()[0];
+            row.querySelectorAll('button').forEach(b => {
+                const on = b.dataset.step === cur;
+                b.setAttribute('aria-checked', String(on));
+                b.tabIndex = on ? 0 : -1;
+            });
+        };
+        STEPS.forEach(([id, label]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.dataset.step = id;
+            b.textContent = label;
+            b.setAttribute('role', 'radio');
+            b.addEventListener('click', (e) => {
+                e.stopPropagation();
+                localStorage.setItem(STEP_KEY, id);
+                paint();
+            });
+            row.appendChild(b);
+        });
+        paint();
+        pad.appendChild(row);
+    }
+
     function isAdmin() {
         return localStorage.getItem('userRole') === 'admin';
     }
@@ -19,10 +60,11 @@
     }
 
     async function nudge(camId, direction) {
+        const step = currentStep();
         const res = await fetch(`/api/cctv_ptz/${encodeURIComponent(camId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ direction }),
+            body: JSON.stringify({ direction, secs: step[2], speed: step[3] }),
         });
         if (res.status === 429) return { ok: true };
         const data = await res.json().catch(() => ({}));
@@ -122,6 +164,7 @@
             bindButton(pad, b, camId);
         });
         addHomeButtons(pad, camId, !!hasHome);
+        addStepPicker(pad);
         pad.addEventListener('click', (e) => e.stopPropagation());
         pad.hidden = true; // shown with the toggle button
 

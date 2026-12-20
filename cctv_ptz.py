@@ -20,6 +20,7 @@ bp = Blueprint("cctv_ptz", __name__)
 
 NUDGE_SECS = 0.45        # how long one press moves the camera
 MAX_NUDGE_SECS = 1.0     # hard cap whatever the client sends
+DEFAULT_SPEED = 5        # motor speed 1 (slowest) .. 8; DVRIP "Step", ONVIF velocity / 10
 DVRIP_PTZ_MSG = 1400
 TAPO_PROFILE = "profile_1"
 
@@ -71,11 +72,11 @@ def dvrip_session(ip, user, password, is_hashed):
             raise PtzError(f"Camera login failed (Ret={resp.get('Ret')})")
         sid = int(sid_hex, 16)
 
-        def send(command, preset):
+        def send(command, preset, step=DEFAULT_SPEED):
             seq[0] += 1
             cctv_clients._dvrip_send(sock, sid, seq[0], DVRIP_PTZ_MSG, {
                 "Name": "OPPTZControl", "SessionID": sid_hex,
-                "OPPTZControl": {"Command": command, "Parameter": _dvrip_param(preset)},
+                "OPPTZControl": {"Command": command, "Parameter": _dvrip_param(preset, step)},
             })
             _, _, reply = cctv_clients._dvrip_recv(sock, timeout=3.0)
             return reply.get("Ret")
@@ -92,16 +93,16 @@ def dvrip_session(ip, user, password, is_hashed):
             pass
 
 
-def nudge_dvrip(ip, user, password, is_hashed, command, secs):
+def nudge_dvrip(ip, user, password, is_hashed, command, secs, speed=DEFAULT_SPEED):
     """Start the move (Preset 65535), wait, always stop (Preset -1)."""
     with dvrip_session(ip, user, password, is_hashed) as send:
-        ret = send(command, 65535)
+        ret = send(command, 65535, speed)
         try:
             if ret not in (100, None):
                 raise PtzError(f"Camera has no PTZ or refused it (Ret={ret})")
             time.sleep(secs)
         finally:
-            send(command, -1)  # always stop, even if the start reply was odd
+            send(command, -1, speed)  # always stop, even if the start reply was odd
 
 
 def _onvif_post(url, user, password, action, body):
@@ -155,15 +156,17 @@ def has_ptz(cam_id, cam):
     return ok
 
 
-def nudge(cam, cam_id, direction, secs):
+def nudge(cam, cam_id, direction, secs, speed=DEFAULT_SPEED):
     cmd, pan, tilt, zoom = DIRECTIONS[direction]
+    scale = speed / DEFAULT_SPEED  # table velocities are 0.5 at the default speed
+    pan, tilt, zoom = pan * scale, tilt * scale, zoom * scale
     user, password, is_hashed = cctv_clients.resolve_camera_creds(cam_id, cam["type"])
     if not password:
         raise PtzError("No camera login configured")
     if cam["type"] == "tapo":
         nudge_onvif(cam["ip"], user, password, pan, tilt, zoom, secs)
     else:
-        nudge_dvrip(cam["ip"], user, password, is_hashed, cmd, secs)
+        nudge_dvrip(cam["ip"], user, password, is_hashed, cmd, secs, speed)
 
 
 @bp.route("/api/cctv_ptz/<cam_id>", methods=["POST"])
@@ -183,11 +186,15 @@ def api_cctv_ptz(cam_id):
         secs = min(max(float(payload.get("secs") or NUDGE_SECS), 0.1), MAX_NUDGE_SECS)
     except (TypeError, ValueError):
         secs = NUDGE_SECS
+    try:
+        speed = min(max(int(payload.get("speed") or DEFAULT_SPEED), 1), 8)
+    except (TypeError, ValueError):
+        speed = DEFAULT_SPEED
     lock = _cam_lock(cam_id)
     if not lock.acquire(blocking=False):
         return jsonify({"status": "busy"}), 429
     try:
-        nudge(cam, cam_id, direction, secs)
+        nudge(cam, cam_id, direction, secs, speed)
         _state["on_move"](cam_id)
     except PtzError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 502

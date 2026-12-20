@@ -46,7 +46,22 @@ class TestRoute(unittest.TestCase):
         with mock.patch.object(cctv_ptz, "nudge") as n:
             r = self.post("admin", body={"direction": "left", "secs": 30})
             self.assertEqual(r.status_code, 200)
-            n.assert_called_once_with(CAMS["cam_49"], "cam_49", "left", cctv_ptz.MAX_NUDGE_SECS)
+            n.assert_called_once_with(CAMS["cam_49"], "cam_49", "left", cctv_ptz.MAX_NUDGE_SECS,
+                                      cctv_ptz.DEFAULT_SPEED)
+
+    def test_speed_is_clamped_and_defaults(self):
+        with mock.patch.object(cctv_ptz, "nudge") as n:
+            self.post("admin", body={"direction": "left", "secs": 0.2, "speed": 99})
+            self.post("admin", body={"direction": "left", "secs": 0.2, "speed": "x"})
+            self.post("admin", body={"direction": "left", "secs": 0.2, "speed": 1})
+        self.assertEqual([c.args[4] for c in n.call_args_list], [8, cctv_ptz.DEFAULT_SPEED, 1])
+
+    def test_slow_speed_scales_onvif_velocity(self):
+        cam = {"ip": "192.0.2.91", "type": "tapo"}
+        with mock.patch.object(cctv_ptz.cctv_clients, "resolve_camera_creds", return_value=("u", "p", False)), \
+             mock.patch.object(cctv_ptz, "nudge_onvif") as o:
+            cctv_ptz.nudge(cam, "cam_91", "left", 0.2, 1)
+        self.assertAlmostEqual(o.call_args.args[3], -0.1)
 
     def test_busy_camera_returns_429(self):
         lock = cctv_ptz._cam_lock("cam_49")
@@ -104,9 +119,11 @@ class TestNudgeStops(unittest.TestCase):
                                side_effect=lambda s, sid, seq, mid, p: sent.append((mid, p))), \
              mock.patch.object(cctv_ptz.cctv_clients, "_dvrip_recv", return_value=(1, 1400, {"Ret": 100})), \
              mock.patch.object(cctv_ptz.time, "sleep"):
-            cctv_ptz.nudge_dvrip("192.0.2.49", "admin", "h", True, "DirectionUp", 0.4)
+            cctv_ptz.nudge_dvrip("192.0.2.49", "admin", "h", True, "DirectionUp", 0.4, 2)
         ptz = [p["OPPTZControl"]["Parameter"]["Preset"] for mid, p in sent if mid == 1400]
         self.assertEqual(ptz, [65535, -1])
+        steps = [p["OPPTZControl"]["Parameter"]["Step"] for mid, p in sent if mid == 1400]
+        self.assertEqual(steps, [2, 2])
         sock.close.assert_called()
 
     def test_dvrip_stops_even_when_refused(self):
