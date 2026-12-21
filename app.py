@@ -843,12 +843,13 @@ def relay_control():
         if state:
             wiringpi.digitalWrite(pin, wiringpi.LOW)
             if relay == jw_state["relay_num"]:
-                jw_state.update(is_charging=True, auto_started=False, auto_hold_date="")
+                jw_state.update(is_charging=True, auto_started=False, auto_hold_date="",
+                                started_in_window=jw_charge.window_open(jw_state, datetime.now()))
                 _save_jw_settings()
                 if jw_state["mode"] == "timer" and jw_state["countdown"] <= 0:
                     jw_state["countdown"] = jw_state["timer_sec"]
                     threading.Thread(target=jw_timer_thread, daemon=True).start()
-                log_event("James Watt System Started via Manual UI.")
+                _jw_event("JW MANUAL START (UI). Stops at target SOC / max voltage / no BMS data.")
             for bid, settings in battery_settings.items():
                 if settings["relay"] == pin:
                     start_charger(bid)
@@ -885,7 +886,8 @@ def control_relay():
         if turn == 'on':
             if relay == jw_state["relay_num"]:
                 wiringpi.digitalWrite(pin, wiringpi.LOW)
-                jw_state.update(is_charging=True, auto_started=False, auto_hold_date="")
+                jw_state.update(is_charging=True, auto_started=False, auto_hold_date="",
+                                started_in_window=jw_charge.window_open(jw_state, datetime.now()))
                 _save_jw_settings()
                 if jw_state["mode"] == "timer" and jw_state["countdown"] <= 0:
                     jw_state["countdown"] = jw_state["timer_sec"]
@@ -2050,38 +2052,56 @@ def _jw_mark_stopped(hold_today=False):
     """Relay is OFF: keep the saved flags truthful. hold_today pauses auto-charge until tomorrow."""
     jw_state["is_charging"] = False
     jw_state["auto_started"] = False
+    jw_state["started_in_window"] = False
     jw_state["countdown"] = 0
     if hold_today:
         jw_state["auto_hold_date"] = datetime.now().strftime("%Y-%m-%d")
     _save_jw_settings()
+
+JW_EVENT_LOG = os.path.join(BASE_DIR, 'solar/jw_charge_events.log')
+JW_EVENT_LOG_MAX = 200_000  # bytes; keep the newer half when it grows past this
+
+def _jw_event(message):
+    """Charge start/stop audit trail: survives restarts, unlike print()."""
+    log_event(message)
+    logger.warning(f"[JW CHARGE] {message}")
+    try:
+        if os.path.exists(JW_EVENT_LOG) and os.path.getsize(JW_EVENT_LOG) > JW_EVENT_LOG_MAX:
+            with open(JW_EVENT_LOG, 'r') as f:
+                keep = f.readlines()[-500:]
+            with open(JW_EVENT_LOG, 'w') as f:
+                f.writelines(keep)
+        with open(JW_EVENT_LOG, 'a') as f:
+            f.write(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+    except Exception as e:
+        logger.error(f"[JW EVENT LOG] Write failed: {e}")
 
 def _jw_telemetry_fresh():
     ts = jw_state.get("last_bms_ts") or 0
     return ts > 0 and (time.time() - ts) <= jw_charge.TELEMETRY_MAX_AGE
 
 def _jw_apply_charge_control(v, soc, source="packet"):
-    """Evaluate the charge rules with fresh telemetry and switch relay 5 if needed."""
-    if v <= 0 or not _jw_telemetry_fresh():
-        return
+    """Evaluate the charge rules and switch relay 5 if needed.
+    Stale/missing telemetry never starts a charge and stops a running one."""
+    fresh = v > 0 and _jw_telemetry_fresh()
     pin = relay_pins[jw_state["relay_num"]]
     with _jw_charge_lock:
         relay_on = _jw_relay_on()
         if jw_state.get("is_charging") and not relay_on:
             _jw_mark_stopped()  # relay was switched off elsewhere; don't stay stuck "charging"
-        action, reason = jw_charge.decide(jw_state, v, soc, relay_on, datetime.now())
-        jw_state["_resume_pending"] = False  # boot resume is decided once, on the first fresh data
+        action, reason = jw_charge.decide(jw_state, v, soc, relay_on, datetime.now(), fresh)
         if action in jw_charge.STOP_ACTIONS:
             wiringpi.digitalWrite(pin, wiringpi.HIGH)
             if action == jw_charge.STOP_VOLTAGE:
                 jw_state["voltage_cutoff_date"] = datetime.now().strftime("%Y-%m-%d")
             _jw_mark_stopped()
-            log_event(f"JW CHARGE STOP ({source}): {reason}. Relay OFF.")
+            _jw_event(f"JW CHARGE STOP ({source}): {reason}. Relay OFF.")
         elif action in jw_charge.START_ACTIONS:
             wiringpi.digitalWrite(pin, wiringpi.LOW)
             jw_state["is_charging"] = True
             jw_state["auto_started"] = True
             _save_jw_settings()
-            log_event(f"JW AUTO-CHARGE START ({source}): {reason}. Target {jw_state.get('target_soc')}% / {jw_state.get('target_v')}V max.")
+            _jw_event(f"JW AUTO-CHARGE START ({source}): {reason}. Target {jw_state.get('target_soc')}% / {jw_state.get('target_v')}V max.")
             if jw_state["mode"] == "timer" and not jw_state.get("thread_running"):
                 jw_state["countdown"] = jw_state["timer_sec"]
                 threading.Thread(target=jw_timer_thread, daemon=True).start()
@@ -2262,13 +2282,16 @@ def jw_control():
             jw_state["auto_started"] = False
             jw_state["voltage_cutoff_date"] = ""
             jw_state["auto_hold_date"] = ""
+            jw_state["started_in_window"] = jw_charge.window_open(jw_state, datetime.now())
             _save_jw_settings()
+            _jw_event("JW MANUAL START (Power tab). Stops at target SOC / max voltage / no BMS data.")
             if jw_state["mode"] == "timer" and not jw_state.get("thread_running"):
                 jw_state["countdown"] = jw_state["timer_sec"]
                 threading.Thread(target=jw_timer_thread, daemon=True).start()
         else:
             wiringpi.digitalWrite(pin, wiringpi.HIGH)
             _jw_mark_stopped(hold_today=True)  # manual stop: no auto re-start until tomorrow
+            _jw_event("JW MANUAL STOP (Power tab). Auto-charge paused until tomorrow.")
     return jsonify({"status": "ok"})
 
 @app.route('/jw/discharge', methods=['POST'])
@@ -6544,14 +6567,13 @@ def _seed_jw_from_log_and_start_watchdog():
     except Exception as e:
         logger.warning(f"[JW SEED] Could not seed last telemetry: {e}")
 
-    # Boot: all relays were forced OFF at startup. If it was charging before the restart,
-    # clear the stale flag (so auto-charge isn't blocked) and let the first fresh reading resume it.
-    if jw_state.get("is_charging") and not _jw_relay_on():
-        jw_state["_resume_pending"] = bool(jw_state.get("auto_started"))
-        jw_state["is_charging"] = False
-        jw_state["auto_started"] = False
-        _save_jw_settings()
-        log_event(f"JW BOOT SYNC: charger relay is OFF after restart (was charging). Resume pending={jw_state['_resume_pending']}.")
+    # Boot: all relays were forced OFF at startup. No resume: clear the charging flags and let
+    # the strict trigger (SOC <= trigger SOC, inside the window, fresh data) decide again.
+    if _jw_relay_on():
+        wiringpi.digitalWrite(relay_pins[jw_state["relay_num"]], wiringpi.HIGH)
+    if jw_state.get("is_charging") or jw_state.get("auto_started"):
+        _jw_mark_stopped()
+        _jw_event("JW BOOT: charger relay OFF after restart (was charging). Waiting for the SOC trigger.")
     _jw_periodic_charge_check("boot")
 
     _sync_jw_breaker_hardware_state()

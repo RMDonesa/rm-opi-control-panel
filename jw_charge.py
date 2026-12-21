@@ -4,12 +4,15 @@ Pure functions only (no GPIO, no file I/O) so the rules can be tested off the Pi
 app.py reads the relay, calls decide(), then switches the relay.
 
 Rules, checked in this order:
-  1. Relay ON  -> stop at max voltage (locks auto-charge for today),
+  1. Relay ON  -> stop when BMS data is stale or missing (can't see SOC = don't charge),
+                  stop at max voltage (locks auto-charge for today),
                   stop at target SOC,
-                  stop when the auto window ends (only if auto-charge started it).
-  2. Relay OFF -> start when auto-charge is on, now is inside the window,
+                  stop when the auto window ends (auto charges, and manual charges
+                  started inside the window).
+  2. Relay OFF -> start only when auto-charge is on, now is inside the window,
                   today is not locked, and SOC <= trigger SOC.
-                  Resume after a restart if it was charging and SOC < target SOC.
+                  There is no "resume after restart": a restart turns the relay OFF
+                  and the same strict trigger decides again.
 """
 from datetime import datetime, time as dtime
 
@@ -18,10 +21,10 @@ TELEMETRY_MAX_AGE = 300  # seconds; older BMS data is never used to switch the r
 STOP_VOLTAGE = "stop_voltage"
 STOP_SOC = "stop_soc"
 STOP_WINDOW = "stop_window"
+STOP_STALE = "stop_stale"
 START = "start"
-RESUME = "resume"
-STOP_ACTIONS = (STOP_VOLTAGE, STOP_SOC, STOP_WINDOW)
-START_ACTIONS = (START, RESUME)
+STOP_ACTIONS = (STOP_STALE, STOP_VOLTAGE, STOP_SOC, STOP_WINDOW)
+START_ACTIONS = (START,)
 
 
 def parse_hhmm(value, default):
@@ -54,34 +57,41 @@ def is_locked_today(state, today_str):
     return today_str in (state.get("voltage_cutoff_date"), state.get("auto_hold_date"))
 
 
-def decide(state, v, soc, relay_on, now):
-    """Return (action, reason). action is one of the constants above or None."""
-    today = now.strftime("%Y-%m-%d")
-    target_soc = _num(state, "target_soc", 85)
-    target_v = _num(state, "target_v", 28.5)
-    trigger_soc = _num(state, "auto_charge_soc", 50)
-    auto_on = bool(state.get("auto_charge_enabled"))
-    window_ok = in_window(
+def window_open(state, now):
+    """True when now is inside the auto-charge window."""
+    return in_window(
         now.time(),
         parse_hhmm(state.get("auto_charge_start"), "09:00"),
         parse_hhmm(state.get("auto_charge_end"), "15:00"),
     )
 
+
+def decide(state, v, soc, relay_on, now, fresh=True):
+    """Return (action, reason). action is one of the constants above or None.
+    fresh: BMS telemetry is recent (see TELEMETRY_MAX_AGE)."""
+    today = now.strftime("%Y-%m-%d")
+    target_soc = _num(state, "target_soc", 85)
+    target_v = _num(state, "target_v", 28.5)
+    trigger_soc = _num(state, "auto_charge_soc", 50)
+    auto_on = bool(state.get("auto_charge_enabled"))
+    window_ok = window_open(state, now)
+
     if relay_on:
-        if v > 0 and v >= target_v:
+        if not fresh or v <= 0 or soc <= 0:
+            return STOP_STALE, f"no fresh BMS data (last {v}V / {soc}%), charging blind is not allowed"
+        if v >= target_v:
             return STOP_VOLTAGE, f"max voltage {v}V >= {target_v}V at {soc}% SOC"
-        if soc > 0 and soc >= target_soc:
+        if soc >= target_soc:
             return STOP_SOC, f"target SOC {soc}% >= {target_soc:g}% at {v}V"
-        if auto_on and state.get("auto_started") and not window_ok:
+        window_charge = state.get("auto_started") or state.get("started_in_window")
+        if auto_on and window_charge and not window_ok:
             return STOP_WINDOW, f"auto window ended ({state.get('auto_charge_end')})"
         return None, ""
 
-    if not auto_on or not window_ok or soc <= 0:
+    if not fresh or not auto_on or not window_ok or soc <= 0:
         return None, ""
     if is_locked_today(state, today):
         return None, ""
     if soc <= trigger_soc:
         return START, f"SOC {soc}% <= trigger {trigger_soc:g}%"
-    if state.get("_resume_pending") and soc < target_soc:
-        return RESUME, f"resuming after restart, SOC {soc}% < target {target_soc:g}%"
     return None, ""
