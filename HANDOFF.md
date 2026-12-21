@@ -1,24 +1,22 @@
 # HANDOFF
 
 - **Date:** 2026-12-21
-- **Current branch:** main (in sync with origin/main; Pi deployed at acbc30f)
-- **Last AI used:** Claude Code, Opus 5.5
+- **Current branch:** main (origin/main and Pi deployed at `612305c`)
+- **Last AI used:** Antigravity, Gemini
 - **Completed & verified:**
-  - JW battery charged to 100% (target 75%, trigger 70%). Cause could not be proven: the history CSV rolled off and `log_event` prints never reached docker logs. Three code gaps fixed (`acbc30f`):
-    - Removed "resume after restart". Charging starts only at SOC <= trigger, inside the window, with fresh BMS data.
-    - Boot forces relay 5 OFF and clears the charging flags (`_jw_mark_stopped`).
-    - Relay ON with stale (>300 s) or 0V/0% BMS data now stops the charge (`STOP_STALE`). This was the most likely overcharge path.
-    - Window end also stops manual charges started inside the window (`started_in_window`).
-    - New audit trail: `_jw_event()` writes to `solar/jw_charge_events.log`, trimmed to 500 lines once it passes 200 KB.
-  - `tests/test_jw_charge.py`: 7/7 pass locally (`python3 -m pytest -q tests/test_jw_charge.py`).
-  - Deployed: pulled on opi, restarted `rm_opi_dashboard`. Container up, HTTP 200, no errors. JW at 99%, charger stays off.
-- **Files modified:** `jw_charge.py`, `app.py`, `tests/test_jw_charge.py`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
+  - Investigated 228 days (63,663 samples) of `solar/solar_metrics.db` on `opi`: confirmed GoodWe/BMS post-100% hysteresis holds float/standby (`~0 W`/`-16 W`) across **96–100%** and only resumes charging at **≤ 95%** (observed at 95% on 2026-05-27, 94% on 2026-12-14).
+  - Fixed solar load advisor (`612305c`, branch `fix/solar-full-battery-advice` merged to `main`):
+    - Treats 96–100% (`FULL_SOC = 96.0`) as full/float; never shows "let battery finish charging" at full SOC.
+    - Weights 30-day empirical PV bins by unthrottled share (`unthr`) so heavily throttled sunny afternoons (72–79% throttled 2–4 PM) use today's weather forecast instead of cloudy-only history, and trims trailing dark slots (`< 50 W`) at actual sunset (~5:30 PM).
+    - Adds conservative `safe_spare_w` (`_safe_spare_w`, next-1h `low_w` with extra safety margin + earlier-today `throttled_cap`, floored to 100 W) when throttled; caps appliance pills above `safe_spare_w` at `caution`.
+    - `static/js/power_advice.js`: badge shows `Battery full` instead of `Charging first` for non-fading caution states when full.
+  - Tests: `python3 -m unittest discover -s tests -p "test_solar*.py"` (66/66 pass, 1 skipped) and `node --test tests/power_advice.test.js` (2/2 pass).
+  - Deployed to `opi`: pulled `612305c`, restarted `rm_opi_dashboard` (HTTP 200, no startup errors), verified live output against `solar_metrics.db` (~2:32 PM, 100% SOC, 1,544 W → `Battery is full — limited sun left`, `~300 W safe spare`, `~96% by sunset`).
+- **Files modified:** `solar_load_advisor.py`, `static/js/power_advice.js`, `tests/test_solar_load_advisor.py`, `tests/power_advice.test.js`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
 - **Not verified / risks:**
-  - No live charge has run under the new rules yet. `jw_charge_events.log` appears only on the first start or stop.
-  - A manual charge now stops within ~60 s if the ESP32 BMS isn't sending data (by design).
-  - The BMS may jump SOC to 100% near full voltage; if that happens, lower `target_v` (28.5 V now).
-  - From the previous session, still to check live: 8 AM solar-insufficient alert, load advisor copy, PTZ step picker.
+  - Verify the updated full-battery throttled copy and spare-wattage estimate live in the browser across midday (high spare) and 2–4 PM (fading).
+  - Carry-over from previous sessions: `solar/jw_charge_events.log` after next JW charge (SOC ≤ 70% in 08:00–16:00 → stop at 75%); 8 AM solar-insufficient alert; PTZ step picker live check.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose.
 - **Current bug / blocker:** None known.
-- **Exact next step:** After the next day JW drops to <=70% inside 08:00–16:00, read `solar/jw_charge_events.log` on opi and confirm a START and then a STOP at 75%.
-- **Suggested model for next step:** Sonnet 5.5 or fast Gemini (log check only).
+- **Exact next step:** Check Home tab solar advisor live during midday full-battery throttling and confirm `solar/jw_charge_events.log` on `opi` after the next JW charge cycle.
+- **Suggested model for next step:** Sonnet 5.5 or fast Gemini (live/log verification).
