@@ -9,6 +9,7 @@
     if (advice.daytime) {
       if (advice.fluctuating) return 'Shifting clouds';
       if (advice.fading) return 'Sun fading';
+      if (advice.battery_full && advice.level !== 'good') return 'Battery full';
       return advice.level === 'good' ? 'Good sun' : (advice.level === 'caution' ? 'Charging first' : 'Low sun');
     }
     if (/electric grid/i.test(advice.headline || '')) {

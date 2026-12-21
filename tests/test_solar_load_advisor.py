@@ -169,6 +169,71 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         self.assertEqual(res["history_days"], 0)
         self.assertGreater(res["remaining_kwh"], 10.0)
 
+    def test_full_battery_throttled_afternoon_never_says_finish_charging(self):
+        """Regression: 100% SOC throttled at 2:04 PM must never say 'let battery finish charging'."""
+        # Seed 10 days where 75% of 14:00-16:00 samples are throttled (sunny) and 25% are cloudy unthrottled
+        rows = []
+        for back in range(1, 13):
+            d = self.today - timedelta(days=back)
+            cloudy = (back % 4 == 0)
+            for hr, sun_w in ((13, 4500), (14, 3800), (15, 2500), (16, 1100), (17, 150)):
+                for minute in (0, 15, 30, 45):
+                    if cloudy:
+                        rows.append({"t": datetime(d.year, d.month, d.day, hr, minute),
+                                     "pv_w": round(sun_w * 0.45, 1), "soc": 78.0, "batt_w": 600.0, "load_w": 900.0})
+                    else:
+                        rows.append({"t": datetime(d.year, d.month, d.day, hr, minute),
+                                     "pv_w": 1500.0, "soc": 100.0, "batt_w": 0.0, "load_w": 1500.0})
+        self.store.add_samples(rows)
+        # Seed clear sunny weather GTI for today
+        gti = [0.0] * 96
+        for idx in range(56, 70):  # 14:00 to 17:15
+            hr = idx / 4.0
+            gti[idx] = max(0.0, 560.0 * (1.0 - (hr - 14.0) / 3.5))
+        self.store.save_weather({self.today.isoformat(): {"gti": gti, "temp": [32.0] * 96}})
+
+        now = datetime(2026, 12, 21, 14, 4)
+        live = {"pv": 1647, "load": 1544, "battery_w": 0, "soc": 100, "grid_v": 228.2}
+        res = sla.build_load_advice(live, self.store, now=now)
+        self.assertTrue(res["battery_full"])
+        self.assertTrue(res["throttled"])
+        self.assertNotIn("charging", res["headline"].lower())
+        self.assertNotIn("fill up", res["detail"].lower())
+        self.assertGreaterEqual(res["safe_spare_w"], 400)
+        self.assertLess(res["safe_spare_w"], 2000)
+        self.assertIn("safe spare", res["detail"].lower())
+        # Any appliance above safe_spare_w must not be marked 'good'
+        for item in res["loads"]:
+            if item["watts"] > res["safe_spare_w"]:
+                self.assertNotEqual(item["status"], "good")
+
+    def test_float_band_late_afternoon_warns_without_charging_copy(self):
+        """At 97% SOC (post-100% float band) with heavy load late afternoon, never ask to charge."""
+        _seed_history(self.store, self.today)
+        now = datetime(2026, 12, 21, 15, 45)
+        live = {"pv": 1400, "load": 2600, "battery_w": -1200, "soc": 97, "grid_v": 230}
+        res = sla.build_load_advice(live, self.store, now=now)
+        self.assertTrue(res["battery_full"])
+        self.assertEqual(res["safe_spare_w"], 0)
+        self.assertEqual(res["level"], "caution")
+        self.assertIn("Battery is full", res["headline"])
+        self.assertNotIn("charging", res["headline"].lower())
+        self.assertNotIn("fill up", res["detail"].lower())
+
+    def test_earlier_overcast_caps_throttled_spare_estimate(self):
+        """If today's earlier unthrottled PV ran well below forecast, cap throttled spare safely."""
+        _seed_history(self.store, self.today)
+        now = datetime(2026, 12, 21, 14, 0)
+        live = {"pv": 1200, "load": 1200, "battery_w": 0, "soc": 100, "grid_v": 230}
+        sunny_res = sla.build_load_advice(live, self.store, now=now)
+        # Now add overcast unthrottled morning/midday samples today (~40% of clear sky)
+        self.store.add_samples([
+            {"t": datetime(2026, 12, 21, 12, m), "pv_w": 2200.0, "soc": 88.0, "batt_w": 1200.0, "load_w": 1000.0}
+            for m in (0, 15, 30, 45)
+        ])
+        cloudy_res = sla.build_load_advice(live, self.store, now=now)
+        self.assertLess(cloudy_res["safe_spare_w"], sunny_res["safe_spare_w"])
+
 
 if __name__ == "__main__":
     unittest.main()

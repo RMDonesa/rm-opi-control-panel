@@ -5,7 +5,7 @@ from statistics import median, pstdev
 from solar_advisor import baseline as health_baseline, percentile
 from solar_model import clear_sky_poa, expected_w, is_throttled
 
-BATTERY_CAPACITY_WH, RESERVE_SOC, EVENING_TARGET_SOC = 30720.0, 21.0, 92.0  # 2x15.36 kWh, 21% floor
+BATTERY_CAPACITY_WH, RESERVE_SOC, EVENING_TARGET_SOC, FULL_SOC = 30720.0, 21.0, 92.0, 96.0  # 2x15.36 kWh; 96-100% float band
 CHARGE_EFF, MAX_CHARGE_W, HISTORY_DAYS, CACHE_TTL_S, DEFAULT_FACTOR = 0.94, 5000.0, 30, 1800, 0.85
 
 DAY_APPLIANCES = (
@@ -59,58 +59,86 @@ def _load_profile(store, now):
         base = health_baseline(store.daily(), store.cleanings()).get("value") or DEFAULT_FACTOR
     except Exception:
         return empty
-    grouped, seen_days = {}, set()
+    grouped, total_by_bin, seen_days = {}, {}, set()
     for r in rows:
         pv = r.get("pv_w")
-        if pv is not None and pv >= 0 and not is_throttled(r.get("soc"), r.get("batt_w")):
+        if pv is None or pv < 0:
+            continue
+        b = r["t"].hour * 2 + (r["t"].minute >= 30)
+        total_by_bin[b] = total_by_bin.get(b, 0) + 1
+        if not is_throttled(r.get("soc"), r.get("batt_w")):
             seen_days.add(r["t"].date())
-            grouped.setdefault(r["t"].hour * 2 + (r["t"].minute >= 30), []).append(float(pv))
-    bins = {b: {"med": median(v), "p25": percentile(v, 0.25)} for b, v in grouped.items() if len(v) >= 4}
+            grouped.setdefault(b, []).append(float(pv))
+    bins = {b: {"med": median(v), "p25": percentile(v, 0.25), "unthr": len(v) / max(1, total_by_bin[b])}
+            for b, v in grouped.items() if len(v) >= 4}
     prof = {"bins": bins, "weather": weather, "factor": max(0.45, min(1.05, float(base))), "history_days": len(seen_days)}
     with _cache_lock:
         _profile_cache.clear()
         _profile_cache[key] = (now_mono, prof)
     return prof
 
-def _detect_fluctuation(store, now):
-    """True when today's last ~90 minutes of unthrottled daytime PV show cloud swings."""
+def _slot_model_w(slot_dt, weather, factor):
+    idx = slot_dt.hour * 4 + slot_dt.minute // 15
+    gti_list, temp_list = (weather or {}).get("gti") or [], (weather or {}).get("temp") or []
+    has_w = idx < len(gti_list) and gti_list[idx] is not None
+    w = (expected_w(gti_list[idx], temp_list[idx] if idx < len(temp_list) else None) * factor
+         if has_w else expected_w(clear_sky_poa(slot_dt), None) * 0.78)
+    return max(0.0, w), has_w
+
+def _today_signals(store, now, profile):
+    """Return (fluctuating, throttled_cap) from today's unthrottled daytime samples."""
     try:
         rows = store.day_samples(now.date().isoformat()) if store else []
     except Exception:
-        return False
-    cutoff = now - timedelta(minutes=90)
-    recent = [float(r["pv_w"]) for r in rows
-              if cutoff <= r["t"] <= now and r.get("pv_w") is not None and not is_throttled(r.get("soc"), r.get("batt_w"))]
-    if len(recent) < 4 or max(recent) < 600:
-        return False
-    hi, lo, avg = max(recent), min(recent), sum(recent) / len(recent)
-    return ((hi - lo) / hi >= 0.35 and (hi - lo) >= 500) or (pstdev(recent) / max(avg, 1.0) >= 0.25)
+        return False, 1.0
+    cutoff_f, cutoff_r = now - timedelta(minutes=90), now - timedelta(hours=4)
+    recent, ratios = [], []
+    for r in rows:
+        pv, t = r.get("pv_w"), r["t"]
+        if pv is None or t > now or is_throttled(r.get("soc"), r.get("batt_w")):
+            continue
+        if t >= cutoff_f:
+            recent.append(float(pv))
+        if t >= cutoff_r and pv >= 200:
+            mw, _ = _slot_model_w(t, profile["weather"], profile["factor"])
+            if mw >= 800:
+                ratios.append(float(pv) / mw)
+    fluctuating = False
+    if len(recent) >= 4 and max(recent) >= 600:
+        hi, lo, avg = max(recent), min(recent), sum(recent) / len(recent)
+        fluctuating = ((hi - lo) / hi >= 0.35 and (hi - lo) >= 500) or (pstdev(recent) / max(avg, 1.0) >= 0.25)
+    throttled_cap = max(0.45, min(1.0, median(ratios))) if len(ratios) >= 2 else 1.0
+    return fluctuating, throttled_cap
 
 
-def _remaining_curve(now, pv_now, throttled, profile):
-    """Return 15-min slots [(dt_h, exp_w, low_w)] from now to 19:00, plus kWh totals and fade flag."""
+def _remaining_curve(now, pv_now, throttled, profile, throttled_cap=1.0):
+    """Return sunlit 15-min slots [(dt_h, exp_w, low_w)] until sunset, plus kWh totals and fade flag."""
     start_idx, end_idx = now.hour * 4 + now.minute // 15, 19 * 4
     if not (6 <= now.hour < 18 or pv_now >= 100.0) or start_idx >= end_idx:
         return [], 0.0, 0.0, False
     bins, weather, factor = profile["bins"], profile["weather"], profile["factor"]
-    gti_list, temp_list = (weather or {}).get("gti") or [], (weather or {}).get("temp") or []
     raw = []
     for idx in range(start_idx, end_idx):
         slot_dt = now.replace(hour=idx // 4, minute=(idx % 4) * 15, second=0, microsecond=0) + timedelta(minutes=7)
-        has_w = idx < len(gti_list) and gti_list[idx] is not None
-        model_w = max(0.0, expected_w(gti_list[idx], temp_list[idx] if idx < len(temp_list) else None) * factor
-                      if has_w else expected_w(clear_sky_poa(slot_dt), None) * 0.78)
+        model_w, has_w = _slot_model_w(slot_dt, weather, factor)
         h = bins.get(idx // 2)
         if h and has_w:
-            exp_w, low_w = 0.55 * h["med"] + 0.45 * model_w, 0.60 * h["p25"] + 0.40 * model_w * 0.75
+            w_h = 0.55 * h.get("unthr", 1.0)
+            exp_w = w_h * h["med"] + (1.0 - w_h) * model_w
+            low_w = min(exp_w * 0.75, w_h * h["p25"] + (1.0 - w_h) * model_w * 0.70)
         elif h:
-            exp_w, low_w = h["med"], h["p25"]
+            unthr = h.get("unthr", 1.0)
+            if unthr >= 0.5:
+                exp_w, low_w = h["med"], h["p25"]
+            else:
+                exp_w = unthr * h["med"] + (1.0 - unthr) * model_w
+                low_w = min(exp_w * 0.75, unthr * h["p25"] + (1.0 - unthr) * model_w * 0.65)
         else:
             exp_w, low_w = model_w, model_w * 0.65
         raw.append((0.25 * ((15 - now.minute % 15) / 15.0 if idx == start_idx else 1.0), exp_w, min(exp_w, low_w)))
 
     base_now = raw[0][1] if raw else 0.0
-    ratio = max(0.35, min(1.20, pv_now / base_now)) if (not throttled and base_now >= 400.0) else 1.0
+    ratio = throttled_cap if throttled else (max(0.35, min(1.20, pv_now / base_now)) if base_now >= 400.0 else 1.0)
     slots, exp_wh, low_wh, elapsed, n2_wh, n2_h = [], 0.0, 0.0, 0.0, 0.0, 0.0
     for dt_h, exp_w, low_w in raw:
         scale = 1.0 + (ratio - 1.0) * math.exp(-elapsed / 1.5)
@@ -119,8 +147,23 @@ def _remaining_curve(now, pv_now, throttled, profile):
         exp_wh, low_wh = exp_wh + ew * dt_h, low_wh + lw * dt_h
         if elapsed < 2.0: n2_wh, n2_h = n2_wh + ew * dt_h, n2_h + dt_h
         elapsed += dt_h
+    while slots and slots[-1][1] < 50.0:
+        slots.pop()
     fading = (14 <= now.hour < 18) or (pv_now >= 600 and n2_h > 0 and (n2_wh / n2_h) < pv_now * 0.65)
     return slots, exp_wh / 1000.0, low_wh / 1000.0, fading
+
+def _safe_spare_w(slots, load_w, fluctuating):
+    """Conservative spare solar estimate (W, floored to 100 W) over the next ~1h when throttled."""
+    safe_wh, hrs = 0.0, 0.0
+    for dt_h, ew, lw in slots:
+        take = min(dt_h, 1.0 - hrs)
+        if take <= 0:
+            break
+        safe_wh, hrs = safe_wh + min(lw, ew * 0.75) * take, hrs + take
+    if hrs <= 0:
+        return 0
+    margin = 0.80 if fluctuating else 0.95
+    return int(max(0.0, (safe_wh / hrs) * margin - load_w) // 100) * 100
 
 def _simulate(soc, base_load_w, slots, use_low=False, extra_w=0.0, extra_hours=0.0):
     """Simulate battery SOC across remaining solar slots with an optional extra load."""
@@ -149,23 +192,26 @@ def _runtime_from_soc(soc, drain_w, now):
     return hrs, _fmt_dur(hrs), until
 
 
-def _rate_day_loads(soc, base_load_w, slots, base_sim, use_low):
+def _rate_day_loads(soc, base_load_w, slots, base_sim, use_low, throttled=False, safe_spare_w=None):
     items = []
     for app in DAY_APPLIANCES:
         sim = _simulate(soc, base_load_w, slots, use_low=use_low, extra_w=app["watts"], extra_hours=app["hours"])
         drop, early_dip, end_pct = base_sim["sunset_soc"] - sim["sunset_soc"], (soc < 65 and sim["batt_draw_kwh"] >= 0.4), round(sim["sunset_soc"])
-        if sim["sunset_soc"] >= EVENING_TARGET_SOC and sim["min_soc"] >= 35 and drop <= 5 and not early_dip:
-            status, impact = "good", f"Good to run (battery ~{end_pct}% by evening)"
+        fits_spare = (not throttled) or (safe_spare_w is None) or (app["watts"] <= safe_spare_w)
+        if sim["sunset_soc"] >= EVENING_TARGET_SOC and sim["min_soc"] >= 35 and drop <= 5 and not early_dip and fits_spare:
+            status, impact = "good", f"Good to run (battery ~{end_pct}% by sunset)"
         elif sim["sunset_soc"] >= 65 and sim["min_soc"] >= 30:
             status = "caution"
             if early_dip:
                 impact = f"Uses a bit of battery now, refills later (~{end_pct}%)"
             elif soc < EVENING_TARGET_SOC and drop > 3:
-                impact = f"Slows battery charging (~{end_pct}% by evening)"
+                impact = f"Slows battery charging (~{end_pct}% by sunset)"
+            elif throttled and not fits_spare:
+                impact = f"May dip into battery (~{end_pct}% by sunset)"
             else:
-                impact = f"Uses some battery (~{end_pct}% by evening)"
+                impact = f"Uses some battery (~{end_pct}% by sunset)"
         else:
-            status, impact = "avoid", f"Drains tonight's battery (~{end_pct}% by evening)"
+            status, impact = "avoid", f"Drains tonight's battery (~{end_pct}% by sunset)"
         items.append({**app, "status": status, "impact": impact})
     return items
 
@@ -193,14 +239,18 @@ def build_load_advice(live, store=None, now=None):
     pv, load, batt_w = max(0.0, _num(live.get("pv"))), max(0.0, _num(live.get("load"))), _num(live.get("battery_w"))
     soc, grid_v = max(0.0, min(100.0, _num(live.get("soc")))), live.get("grid_v")
     off_grid = grid_v is not None and _num(grid_v, 230.0) < 150.0 and (pv + load > 50 or abs(batt_w) > 20)
-    profile, fluctuating = _load_profile(store, now), _detect_fluctuation(store, now)
-    slots, rem_kwh, rem_low_kwh, fading = _remaining_curve(now, pv, is_throttled(soc, batt_w), profile)
+    profile = _load_profile(store, now)
+    fluctuating, throttled_cap = _today_signals(store, now, profile)
+    throttled, battery_full = is_throttled(soc, batt_w), soc >= FULL_SOC
+    slots, rem_kwh, rem_low_kwh, fading = _remaining_curve(now, pv, throttled, profile, throttled_cap)
     daytime = rem_kwh >= 0.4
     use_low = fluctuating or (daytime and fading and soc < 85)
     base_sim = _simulate(soc, load, slots, use_low=use_low) if daytime else {"sunset_soc": soc, "min_soc": soc}
+    safe_spare_w = _safe_spare_w(slots, load, fluctuating) if (daytime and throttled and not off_grid) else None
     hrs_6am = None if daytime else _hours_to_6am(now)
     excess_w = None if daytime else round(max(0.0, (soc - RESERVE_SOC) / 100.0 * BATTERY_CAPACITY_WH) / hrs_6am - load)
-    loads = (_rate_day_loads(soc, load, slots, base_sim, use_low) if (daytime and not off_grid)
+    loads = (_rate_day_loads(soc, load, slots, base_sim, use_low, throttled=throttled, safe_spare_w=safe_spare_w)
+             if (daytime and not off_grid)
              else _rate_night_loads(off_grid, soc, load, excess_w if excess_w is not None else -load, hrs_6am or 6.0, now))
     good = [x["label"] for x in loads if x["status"] == "good"]
 
@@ -213,19 +263,34 @@ def build_load_advice(live, store=None, now=None):
         end_p = round(base_sim["sunset_soc"])
         fade_t = " Solar slows down from 3–5 PM." if now.hour < 17 else ""
         cloud_t = " Clouds are passing through, so this can change." if fluctuating else ""
-        if soc >= 96 and len(good) >= 2:
-            level, headline = "good", ("Battery is full — sun fades soon" if fading else "Great time for laundry or AC")
-            detail = (f"Battery is full, though solar slows down from 3–5 PM. Fine for laundry or an AC now.{cloud_t}" if fading
-                      else f"Battery is full and solar is strong — great window for laundry or AC before late afternoon.{cloud_t}")
+        spare_txt = _fmt_watts(safe_spare_w) if (safe_spare_w is not None and safe_spare_w >= 300) else ""
+        if battery_full:
+            if len(good) >= 2:
+                level, headline = "good", ("Battery is full — sun fades soon" if fading else "Great time for laundry or AC")
+                if spare_txt:
+                    detail = (f"Battery is full and solar is throttled to match your house — roughly {spare_txt} safe spare left for another appliance now, though sun fades from 3–5 PM.{cloud_t}" if fading
+                              else f"Battery is full and solar is throttled to match your house — roughly {spare_txt} safe spare left for other appliances. Great window for laundry or AC.{cloud_t}")
+                else:
+                    detail = (f"Battery is full, though solar slows down from 3–5 PM. Fine for laundry or an AC now.{cloud_t}" if fading
+                              else f"Battery is full and solar is strong — great window for laundry or AC before late afternoon.{cloud_t}")
+            elif good or spare_txt:
+                level = "good" if good else "caution"
+                headline = f"Battery is full — room for {good[0]}" if good else "Battery is full — limited sun left"
+                detail = (f"Battery is full and solar is throttled to current use — roughly {spare_txt} safe spare left for another appliance now (~{end_p}% by sunset).{fade_t}{cloud_t}" if spare_txt
+                          else f"Battery is full right now (~{end_p}% by sunset at current use).{fade_t}{cloud_t}")
+            else:
+                level = "caution"
+                headline = "Battery is full — sun is fading" if fading else "Battery is full — little spare solar"
+                detail = f"Battery is already full, with little safe spare solar left above current use (~{end_p}% by sunset). Extra appliances now will draw from tonight's battery.{fade_t}{cloud_t}"
         elif base_sim["sunset_soc"] >= EVENING_TARGET_SOC and good:
             level, headline = "good", f"Okay to run {' or '.join(good[:2])}"
-            detail = f"Battery is still topping up, and today's sun should cover it (around ~{end_p}% by evening).{fade_t}{cloud_t}"
+            detail = f"Battery is still topping up, and today's sun should cover it (around ~{end_p}% by sunset).{fade_t}{cloud_t}"
         elif base_sim["sunset_soc"] >= 75:
             level, headline = "caution", ("Sun is fading — let battery finish charging" if fading else "Best to wait — battery still charging")
             detail = f"Battery still needs to fill up before evening (around ~{end_p}% at current use). Heavy appliances now slow charging or use tonight's battery.{fade_t}{cloud_t}"
         else:
             level, headline = "low", "Save power — battery needs the sun"
-            detail = f"Not much sun left today and battery is at {round(soc)}% (around ~{end_p}% by evening). Better to hold off on laundry or extra ACs.{cloud_t}"
+            detail = f"Not much sun left today and battery is at {round(soc)}% (around ~{end_p}% by sunset). Better to hold off on laundry or extra ACs.{cloud_t}"
     else:
         est_h, dur, until = _runtime_from_soc(soc, load, now)
         if soc <= RESERVE_SOC + 2:
@@ -244,6 +309,7 @@ def build_load_advice(live, store=None, now=None):
                       else "Battery is getting low. Best not to add another AC until morning sun.")
     return {"ready": True, "level": level, "headline": headline, "detail": detail.strip(),
             "daytime": daytime, "off_grid": off_grid, "fading": fading, "fluctuating": fluctuating,
+            "battery_full": battery_full, "throttled": throttled, "safe_spare_w": safe_spare_w,
             "remaining_kwh": round(rem_kwh, 1), "remaining_low_kwh": round(rem_low_kwh, 1),
             "sunset_soc_est": round(base_sim["sunset_soc"]), "night_excess_w": excess_w,
             "hours_to_6am": None if hrs_6am is None else round(hrs_6am, 1),
