@@ -1551,14 +1551,10 @@ function saveJwConfig() {
 function sendTTS() {
         const textInput = document.getElementById('tts-input');
         const text = textInput.value.trim();
-        const btn = document.getElementById('btn-main-tts');
 
         if (!text) return alert("Please enter some text to speak.");
 
-        // Lock button to prevent spamming
-        btn.disabled = true;
-        btn.innerHTML = '<span>⏳</span> Sending...';
-        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        renderSpeakButton('Sending…');   // locked, so it cannot be tapped twice
 
         const voiceEl = document.getElementById('tts-voice');
         const voice = voiceEl ? voiceEl.value : undefined;
@@ -1577,11 +1573,7 @@ function sendTTS() {
         .catch(err => alert("Network Error: Could not send speech"))
         .finally(() => {
             // Restore button
-            setTimeout(() => {
-                btn.disabled = false;
-                btn.innerHTML = '<span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi</span>';
-                btn.classList.remove('opacity-50', 'cursor-not-allowed');
-            }, 1000);
+            setTimeout(() => renderSpeakButton(), 1000);
         });
     }
     
@@ -1772,38 +1764,39 @@ function renderSavedTtsPhrases(phrases) {
     if (addBtn) addBtn.classList.toggle('hidden', !isAdmin);
     if (!phrases.length) {
         const empty = document.createElement('p');
-        empty.className = 'text-xs text-gray-500 col-span-full';
+        empty.className = 'spk-note';
         empty.textContent = isAdmin
-            ? 'No saved phrases yet. Click "Add Phrase" to cache one for instant playback.'
+            ? 'No saved phrases yet. Add one you say often and it will play instantly.'
             : 'No saved phrases yet.';
         container.appendChild(empty);
         return;
     }
     phrases.forEach(p => {
         const row = document.createElement('div');
-        row.className = 'flex items-center gap-1.5 bg-gray-800/90 border border-gray-700 rounded-lg p-1.5';
+        row.className = 'spk-phrase';
 
         const playBtn = document.createElement('button');
         playBtn.type = 'button';
-        playBtn.className = 'flex-1 text-left px-2.5 py-2 rounded-md hover:bg-gray-700/80 transition-all active:scale-95 min-w-0';
+        playBtn.className = 'spk-phrase__play';
         playBtn.onclick = () => playSavedTtsPhrase(p.id, playBtn);
 
         const title = document.createElement('div');
-        title.className = 'text-xs font-bold text-white truncate';
-        title.textContent = '🔊 ' + (p.label || p.text);
+        title.className = 'spk-phrase__name';
+        title.textContent = p.label || p.text;
 
         const sub = document.createElement('div');
-        sub.className = 'text-[10px] text-gray-400 truncate';
+        sub.className = 'spk-phrase__text';
         sub.textContent = p.text;
 
         playBtn.appendChild(title);
-        playBtn.appendChild(sub);
+        if (p.label && p.label !== p.text) playBtn.appendChild(sub);
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.title = 'Delete saved phrase';
-        delBtn.className = 'px-2.5 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-900/30 rounded-md transition-all active:scale-95';
-        delBtn.textContent = '🗑️';
+        delBtn.setAttribute('aria-label', 'Delete ' + (p.label || p.text));
+        delBtn.className = 'spk-phrase__del';
+        delBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/></svg>';
         delBtn.onclick = () => deleteSavedTtsPhrase(p.id, p.label || p.text);
 
         row.appendChild(playBtn);
@@ -1849,7 +1842,7 @@ function saveNewTtsPhrase() {
     if (!text) return alert('Please enter a phrase to save.');
     if (btn) {
         btn.disabled = true;
-        btn.textContent = '⏳ Caching...';
+        btn.textContent = 'Saving…';
     }
     fetch('/api/tts/phrases', {
         method: 'POST',
@@ -1869,7 +1862,7 @@ function saveNewTtsPhrase() {
     .finally(() => {
         if (btn) {
             btn.disabled = false;
-            btn.textContent = '💾 Save & Cache';
+            btn.textContent = 'Save phrase';
         }
     });
 }
@@ -1952,33 +1945,20 @@ function dispatchTtsAnnouncement() {
     }
 }
 
-function toggleSfxOutputRoute(isPiChecked) {
-    const label = document.getElementById('sfx-routing-label');
+// Main button on the Speak tab: busyText locks it, no argument restores it for the chosen output.
+function renderSpeakButton(busyText) {
     const btn = document.getElementById('btn-main-tts');
-    const btnIcon = document.getElementById('btn-main-tts-icon');
-    const btnLabel = document.getElementById('btn-main-tts-label');
+    const label = document.getElementById('btn-main-tts-label');
+    if (!btn || !label) return;
+    const isPi = document.getElementById('sfx-routing-toggle').checked;
+    btn.disabled = !!busyText;
+    label.textContent = busyText || (isPi ? 'Speak on Pi' : 'Play on this device');
+}
 
-    if (isPiChecked) {
-        if (label) {
-            label.classList.remove('text-amber-500');
-            label.classList.add('text-gray-400');
-        }
-        if (btn) {
-            btn.className = "w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2";
-            if (btnIcon) btnIcon.innerText = "🔊";
-            if (btnLabel) btnLabel.innerText = "Speak on Pi";
-        }
-    } else {
-        if (label) {
-            label.classList.remove('text-teal-400', 'text-blue-400');
-            label.classList.add('text-amber-500');
-        }
-        if (btn) {
-            btn.className = "w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2";
-            if (btnIcon) btnIcon.innerText = "💻";
-            if (btnLabel) btnLabel.innerText = "Play on this device";
-        }
-    }
+// "Pi speaker / This device" picker; also used by saved phrases and sounds.
+function pickSpeakOutput(isPi) {
+    document.getElementById('sfx-routing-toggle').checked = isPi;
+    if (!document.getElementById('btn-main-tts').disabled) renderSpeakButton();
     renderSoundboardGrid();
 }
 
@@ -1986,7 +1966,7 @@ function loadDynamicSoundboardButtons() {
     const container = document.getElementById('sfx-buttons-container');
     if(!container) return;
     
-    container.innerHTML = '<span class="text-xs text-gray-600 italic col-span-full">Scanning directory...</span>';
+    container.innerHTML = '<span class="spk-note">Loading sounds…</span>';
 
     fetch('/api/list_sfx')
     .then(r => r.json())
@@ -1995,12 +1975,12 @@ function loadDynamicSoundboardButtons() {
             window.soundboardFilesCache = data.sounds;
             renderSoundboardGrid();
         } else {
-            container.innerHTML = '<span class="text-xs text-gray-600 italic col-span-full">No .mp3 files found inside /home/orangepi/sounds/</span>';
+            container.innerHTML = '<span class="spk-note">No sounds yet. Add .mp3 files to /home/orangepi/sounds/ on the Pi.</span>';
         }
     })
     .catch(err => {
         console.error("Soundboard scanner error:", err);
-        container.innerHTML = '<span class="text-xs text-red-500 italic col-span-full">Error loading files.</span>';
+        container.innerHTML = '<span class="spk-note spk-note--bad">Could not load the sounds. Tap Reload to try again.</span>';
     });
 }
 
@@ -2014,17 +1994,10 @@ function renderSoundboardGrid() {
     const targetRoute = isPiTarget ? 'pi' : 'device';
 
     window.soundboardFilesCache.forEach(name => {
-        const displayLabel = name.replace(/[_-]/g, ' ').toUpperCase();
         const btn = document.createElement('button');
-        
-        if (isPiTarget) {
-            btn.className = "bg-gray-800 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/20 font-mono py-2.5 px-3 rounded-lg transition-all active:scale-95 text-xs truncate uppercase font-bold";
-            btn.innerText = `📢 ${displayLabel}`;
-        } else {
-            btn.className = "bg-gray-800 hover:bg-amber-600 text-amber-500 hover:text-white border border-amber-500/20 font-mono py-2.5 px-3 rounded-lg transition-all active:scale-95 text-xs truncate uppercase font-bold";
-            btn.innerText = `📱 ${displayLabel}`;
-        }
-        
+        btn.type = 'button';
+        btn.className = 'spk-sound';
+        btn.textContent = name.replace(/[_-]/g, ' ').toLowerCase();
         btn.onclick = () => triggerSoundEffect(name, targetRoute);
         container.appendChild(btn);
     });
@@ -2034,7 +2007,6 @@ function renderSoundboardGrid() {
 function sendPhoneTTS() {
     const textInput = document.getElementById('tts-input');
     const text = textInput.value.trim();
-    const btn = document.getElementById('btn-main-tts');
     const audioPlayer = document.getElementById('phone-audio-player');
 
     if (!text) return alert("Please enter some text to speak.");
@@ -2045,9 +2017,7 @@ function sendPhoneTTS() {
         audioPlayer.currentTime = 0;
     }
 
-    btn.disabled = true;
-    btn.innerHTML = '<span>⏳</span> Generating...';
-    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    renderSpeakButton('Preparing…');
 
     const voiceEl = document.getElementById('tts-voice');
     const voice = voiceEl ? voiceEl.value : undefined;
@@ -2080,9 +2050,7 @@ function sendPhoneTTS() {
         alert("Error: Unable to play audio.");
     })
     .finally(() => {
-        btn.disabled = false;
-        btn.innerHTML = '<span id="btn-main-tts-icon">💻</span> <span id="btn-main-tts-label">Play on this device</span>';
-        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        renderSpeakButton();
     });
 }
 

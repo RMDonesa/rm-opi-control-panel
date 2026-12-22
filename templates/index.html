@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
   <link rel="stylesheet" href="/static/css/alert_routes.css?v=1" />
-  <link rel="stylesheet" href="/static/css/tts_speak.css?v=2" />
+  <link rel="stylesheet" href="/static/css/tts_speak.css?v=3" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_ptz.css?v=3" />
@@ -56,7 +56,7 @@
   <script src="/static/js/tab_groups.js?v=2" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
   <script src="/static/js/settings_subtabs.js?v=2" defer></script>
-  <script src="/static/js/scripts.js?v=2.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1" defer></script>
+  <script src="/static/js/scripts.js?v=3.3_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
@@ -84,8 +84,8 @@
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
   <script src="/static/js/alert_routes.js?v=1" defer></script>
-  <script src="/static/js/tts_speak.js?v=1" defer></script>
-  <script src="/static/js/tts_mic.js?v=1" defer></script>
+  <script src="/static/js/tts_speak.js?v=2" defer></script>
+  <script src="/static/js/tts_mic.js?v=2" defer></script>
   <script src="/static/js/spotify_player.js?v=5" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -621,170 +621,139 @@
 <!-- 10. SPEAKER TAB -->
 
 <div id="tts-tab" class="tab hidden bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700 max-w-3xl mx-auto shadow-2xl">
-    <h2 class="text-xl sm:text-2xl font-bold text-teal-300 mb-4 text-center">Text-to-Speech</h2>
+    <h2 class="spk__title">Speak</h2>
+    <audio id="phone-audio-player" class="hidden"></audio>
 
-    <div class="bg-gray-900 p-4 sm:p-5 rounded-lg border border-gray-600 space-y-3">
+    <!-- Message box: type, or talk with the mic (tts_mic.js; mic stays hidden without speech recognition) -->
+    <div id="spk-box" class="spk-box">
+        <label for="tts-input" class="sr-only">Message to speak</label>
+        <textarea id="tts-input" rows="3" class="spk-box__text" placeholder="What should it say?"></textarea>
+        <div id="tts-mic-row" class="spk-box__bar" hidden>
+            <button type="button" id="tts-mic" class="spk-mic" aria-pressed="false" aria-label="Talk instead of typing" aria-describedby="tts-mic-status">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+            </button>
+            <fieldset id="tts-mic-lang" class="spk-seg spk-seg--small">
+                <legend class="sr-only">Language you will speak</legend>
+                <label><input type="radio" name="tts-mic-lang" value="en-PH" checked><span>English</span></label>
+                <label><input type="radio" name="tts-mic-lang" value="fil-PH"><span>Filipino</span></label>
+            </fieldset>
+        </div>
+    </div>
+    <p id="tts-mic-status" class="spk-status" role="status"></p>
 
-        <label for="tts-input" class="block text-xs text-gray-400 uppercase tracking-widest font-bold">Custom Announcement</label>
-        <textarea id="tts-input" rows="3" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white text-base sm:text-lg focus:border-teal-500 outline-none resize-none" placeholder="Type something for the Pi to say..."></textarea>
+    <!-- Output (also used by saved phrases and sounds). The checkbox is what scripts.js reads: checked = Pi. -->
+    <fieldset class="spk-seg spk-out">
+        <legend class="sr-only">Play on</legend>
+        <label><input type="radio" name="spk-out" value="pi" checked onchange="pickSpeakOutput(true)"><span>Pi speaker</span></label>
+        <label><input type="radio" name="spk-out" value="device" onchange="pickSpeakOutput(false)"><span>This device</span></label>
+    </fieldset>
+    <input type="checkbox" id="sfx-routing-toggle" checked hidden>
 
-        <!-- Talk instead of typing (tts_mic.js; rows stay hidden without browser speech recognition) -->
-        <div class="speak-mic">
-            <div id="tts-mic-row" class="speak-mic__row" hidden>
-                <button type="button" id="tts-mic" class="speak-mic__btn" aria-pressed="false" aria-describedby="tts-mic-status">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
-                    <span id="tts-mic-label">Talk</span>
-                </button>
-                <select id="tts-mic-lang" class="speak-mic__lang" aria-label="Language you will speak">
-                    <option value="en-PH">English</option>
-                    <option value="fil-PH">Filipino</option>
+    <div class="speak-actions">
+        <button type="button" onclick="dispatchTtsAnnouncement()" id="btn-main-tts" class="btn btn--line spk-go">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>
+            <span id="btn-main-tts-label">Speak on Pi</span>
+        </button>
+        <button type="button" onclick="stopAllActiveAudio()" class="btn spk-stop" aria-label="Stop all sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg> Stop
+        </button>
+    </div>
+
+    <label id="tts-mic-auto-row" class="spk-auto" hidden>
+        <span>Speak as soon as I stop talking</span>
+        <input type="checkbox" id="tts-mic-auto" class="sr-only">
+        <span class="spk-auto__track" aria-hidden="true"></span>
+    </label>
+
+    <!-- Voice settings (collapsed by default; tts_speak.js) -->
+    <details id="speak-voice-panel" class="speak-adjust">
+        <summary>
+            <span class="speak-adjust__title">Voice</span>
+            <span id="speak-voice-summary" class="speak-adjust__summary">Loading…</span>
+            <span id="speak-voice-custom" class="speak-adjust__badge hidden">Changed</span>
+            <svg class="speak-adjust__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="speak-adjust__body">
+            <div>
+                <label for="tts-voice" class="sr-only">Voice</label>
+                <select id="tts-voice" onchange="onSpeakVoicePick()" class="spk-select">
+{{ voice_options() }}
                 </select>
             </div>
-            <p id="tts-mic-status" class="speak-mic__status" role="status"></p>
-            <label id="tts-mic-auto-row" class="speak-mic__auto" hidden>
-                <input type="checkbox" id="tts-mic-auto">
-                <span>Speak right away, without checking the text</span>
-            </label>
-        </div>
-
-        <!-- Hidden Native HTML5 Audio Player Element -->
-        <audio id="phone-audio-player" class="hidden"></audio>
-
-        <!-- Output target (also used by saved phrases and the soundboard) -->
-        <div class="speak-route">
-            <span class="speak-route__title">Play on</span>
-            <div class="flex items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
-                <span id="sfx-routing-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">💻 THIS DEVICE</span>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="sfx-routing-toggle" class="sr-only peer" checked onchange="toggleSfxOutputRoute(this.checked)" aria-label="Play on Pi speaker">
-                    <div class="w-9 h-5 bg-amber-600/40 border border-amber-500/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600 peer-checked:border-blue-500/30"></div>
-                </label>
-                <span class="text-[10px] font-mono font-bold text-blue-400 tracking-wider">🔊 PI SPEAKER</span>
+            <div>
+                <div class="spk-range__head">
+                    <label for="tts-rate">Speed</label>
+                    <span id="tts-rate-display">Normal (0%)</span>
+                </div>
+                <input type="range" id="tts-rate" class="spk-range" min="-25" max="20" step="5" value="0" oninput="onSpeakRatePick(this.value)">
+            </div>
+            <div>
+                <div class="spk-range__head">
+                    <label for="tts-volume">Volume <span id="tts-volume-lock" class="hidden spk-note">(admin only)</span></label>
+                    <span id="tts-vol-display">100%</span>
+                </div>
+                <input type="range" id="tts-volume" class="spk-range" min="0" max="100" value="100" oninput="adjustTtsTabVolume(this.value); updateSpeakSummary()">
+            </div>
+            <p class="spk-note">Voice and speed changes stay on this page. The default for everyone is set in Alerts.</p>
+            <div class="spk-foot">
+                <button type="button" onclick="resetSpeakVoice()" class="btn btn--ghost">Use default</button>
+                <button type="button" data-speak-admin onclick="saveSpeakAsDefault()" id="btn-save-tts-voice" class="btn hidden">Set as default</button>
             </div>
         </div>
+    </details>
 
-        <!-- Main actions: Stop + Speak -->
-        <div class="speak-actions">
-            <button type="button" onclick="stopAllActiveAudio()" class="speak-stop" aria-label="Stop all current audio">
-                <span>🛑</span> Stop
-            </button>
-            <button type="button" onclick="dispatchTtsAnnouncement()" id="btn-main-tts" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
-                <span id="btn-main-tts-icon">🔊</span> <span id="btn-main-tts-label">Speak on Pi</span>
-            </button>
+    <section class="spk-sec" aria-labelledby="spk-h-phrases">
+        <div class="spk-sec__head">
+            <h3 id="spk-h-phrases">Saved phrases</h3>
+            <button type="button" id="btn-add-tts-phrase" onclick="openAddPhraseModal()" class="btn spk-small hidden">Add phrase</button>
         </div>
-
-        <!-- Adjust voice (collapsed by default; tts_speak.js) -->
-        <details id="speak-voice-panel" class="speak-adjust">
-            <summary>
-                <span class="speak-adjust__title">🎙️ Adjust voice</span>
-                <span id="speak-voice-summary" class="speak-adjust__summary">Loading…</span>
-                <span id="speak-voice-custom" class="speak-adjust__badge hidden">custom</span>
-                <span class="speak-adjust__chev" aria-hidden="true">▾</span>
-            </summary>
-            <div class="speak-adjust__body space-y-4">
-                <div>
-                    <label for="tts-voice" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Voice (English / Taglish / Tagalog)</label>
-                    <select id="tts-voice" onchange="onSpeakVoicePick()" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
-{{ voice_options() }}
-            </select>
-                </div>
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label for="tts-rate" class="text-xs font-bold text-gray-400 uppercase tracking-wider">Speaking Speed</label>
-                        <span id="tts-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
-                    </div>
-                    <input type="range" id="tts-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="onSpeakRatePick(this.value)">
-                    <div class="flex justify-between text-[10px] text-gray-500 font-mono mt-0.5">
-                        <span>Slower</span><span>Normal</span><span>Faster</span>
-                    </div>
-                </div>
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label for="tts-volume" class="text-xs font-bold text-gray-400 uppercase tracking-wider">Pi Speaker Volume <span id="tts-volume-lock" class="hidden normal-case font-normal text-gray-500">(admin only)</span></label>
-                        <span id="tts-vol-display" class="text-teal-400 font-mono font-bold text-xs">100%</span>
-                    </div>
-                    <input type="range" id="tts-volume" min="0" max="100" value="100" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="adjustTtsTabVolume(this.value); updateSpeakSummary()">
-                </div>
-                <p class="text-[11px] text-gray-500">Voice and speed changes here apply to this page only. The default for everyone is set on the Alerts tab (Save Voice).</p>
-                <div class="flex flex-wrap gap-2 justify-end">
-                    <button type="button" onclick="resetSpeakVoice()" class="bg-gray-700 hover:bg-gray-600 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all active:scale-95">↺ Use default</button>
-                    <button type="button" data-speak-admin onclick="saveSpeakAsDefault()" id="btn-save-tts-voice" class="hidden bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">💾 Set as default</button>
-                </div>
-            </div>
-        </details>
-    </div>
-
-    <!-- Below the fold: saved phrases + soundboard -->
-    <div class="mt-4 bg-gray-900 p-4 sm:p-5 rounded-lg border border-gray-600 space-y-3">
-        <!-- SAVED PHRASES (INSTANT CACHED ANNOUNCEMENTS) -->
-        <div class="pt-2 pb-4 border-b border-gray-800 space-y-3">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <div>
-                    <h3 class="text-teal-400 font-bold text-sm uppercase tracking-wider">Saved Phrases (Instant Cached)</h3>
-                    <p class="text-[11px] text-gray-400">Cached permanently on disk until deleted. Plays on the speaker chosen in “Play on” above.</p>
-                </div>
-                <button type="button" id="btn-add-tts-phrase" onclick="openAddPhraseModal()" class="hidden bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-3 py-2 rounded-lg shadow transition-all active:scale-95">
-                    ➕ Add Phrase
-                </button>
-            </div>
-            <div id="saved-phrases-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <p class="text-xs text-gray-500 col-span-full">No saved phrases yet.</p>
-            </div>
+        <div id="saved-phrases-container" class="spk-phrases">
+            <p class="spk-note">Loading phrases…</p>
         </div>
+    </section>
 
-        <!-- SEPARATE DYNAMIC SOUNDBOARD BOX FRAME SECTION WITH INTEGRATED ROUTING TOGGLE -->
-        <div class="pt-2 space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-3">
-                <h3 class="text-teal-400 font-bold text-sm uppercase tracking-wider">Dynamic Audio Soundboard</h3>
-                
-                <div class="flex items-center gap-4">
-                    <button onclick="loadDynamicSoundboardButtons()" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-300 text-[11px] px-2.5 py-1 rounded transition-all active:scale-95">🔄 Reload</button>
-                </div>
-            </div>
-            
-            <div class="p-4 bg-gray-950 rounded-xl border border-gray-800/80">
-                <div id="sfx-buttons-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <!-- Dynamic audio soundboard target buttons populate here natively -->
-                </div>
-            </div>
+    <section class="spk-sec" aria-labelledby="spk-h-sounds">
+        <div class="spk-sec__head">
+            <h3 id="spk-h-sounds">Sounds</h3>
+            <button type="button" onclick="loadDynamicSoundboardButtons()" class="btn btn--ghost spk-small">Reload</button>
         </div>
-
-    </div>
+        <div id="sfx-buttons-container" class="spk-sounds"></div>
+    </section>
 </div>
 
 <!-- ADD SAVED PHRASE MODAL -->
 <div id="tts-phrase-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this) closeAddPhraseModal()">
     <div class="bg-gray-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md p-5 space-y-4">
         <div class="flex items-center justify-between">
-            <h3 class="text-lg font-bold text-teal-300">Add Saved Phrase</h3>
+            <h3 class="text-lg font-bold text-white">Add phrase</h3>
             <button type="button" onclick="closeAddPhraseModal()" class="text-gray-400 hover:text-white text-xl leading-none px-2">✕</button>
         </div>
         <div class="space-y-3">
             <div>
-                <label for="tts-phrase-label" class="block text-xs font-bold text-gray-400 uppercase mb-1">Short Label (Optional)</label>
-                <input id="tts-phrase-label" type="text" maxlength="60" placeholder="e.g. Dinner Time" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none">
+                <label for="tts-phrase-label" class="block text-sm text-gray-400 mb-1">Name (optional)</label>
+                <input id="tts-phrase-label" type="text" maxlength="60" placeholder="e.g. Dinner Time" class="w-full bg-gray-800 border border-gray-600 text-white text-base rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
             </div>
             <div>
-                <label for="tts-phrase-text" class="block text-xs font-bold text-gray-400 uppercase mb-1">Phrase to Speak</label>
-                <textarea id="tts-phrase-text" rows="3" placeholder="e.g. Kain na po, ready na ang pagkain!" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none resize-none"></textarea>
+                <label for="tts-phrase-text" class="block text-sm text-gray-400 mb-1">Phrase</label>
+                <textarea id="tts-phrase-text" rows="3" placeholder="e.g. Kain na po, ready na ang pagkain!" class="w-full bg-gray-800 border border-gray-600 text-white text-base rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none resize-none"></textarea>
             </div>
             <div>
-                <label for="tts-phrase-voice" class="block text-xs font-bold text-gray-400 uppercase mb-1">Voice</label>
-                <select id="tts-phrase-voice" class="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:border-teal-500 outline-none">
+                <label for="tts-phrase-voice" class="block text-sm text-gray-400 mb-1">Voice</label>
+                <select id="tts-phrase-voice" class="w-full bg-gray-800 border border-gray-600 text-white text-base rounded-lg px-3 py-2.5 focus:border-teal-500 outline-none">
 {{ voice_options() }}
             </select>
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label for="tts-phrase-rate" class="text-xs font-bold text-gray-400 uppercase">Speaking Speed</label>
-                    <span id="tts-phrase-rate-display" class="text-teal-400 font-mono font-bold text-xs">Normal (0%)</span>
+                    <label for="tts-phrase-rate" class="text-sm text-gray-400">Speed</label>
+                    <span id="tts-phrase-rate-display" class="text-sm text-gray-400">Normal (0%)</span>
                 </div>
-                <input type="range" id="tts-phrase-rate" min="-25" max="20" step="5" value="0" class="w-full accent-teal-500 cursor-pointer h-2 bg-gray-700 rounded-lg appearance-none" oninput="updateRateLabel('tts-phrase-rate-display', this.value)">
+                <input type="range" id="tts-phrase-rate" min="-25" max="20" step="5" value="0" class="spk-range" oninput="updateRateLabel('tts-phrase-rate-display', this.value)">
             </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeAddPhraseModal()" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold px-4 py-2.5 rounded-lg">Cancel</button>
-            <button type="button" onclick="saveNewTtsPhrase()" id="btn-save-tts-phrase" class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow">💾 Save &amp; Cache</button>
+            <button type="button" onclick="closeAddPhraseModal()" class="btn btn--ghost">Cancel</button>
+            <button type="button" onclick="saveNewTtsPhrase()" id="btn-save-tts-phrase" class="btn btn--line spk-save">Save phrase</button>
         </div>
     </div>
 </div>

@@ -23,7 +23,7 @@
         const el = $('speak-voice-summary');
         if (!el) return;
         const vol = $('tts-volume') ? $('tts-volume').value : 100;
-        el.textContent = `${voiceName()} · ${rateText($('tts-rate') && $('tts-rate').value)} · ${vol}%`;
+        el.textContent = `${voiceName()}, ${rateText($('tts-rate') && $('tts-rate').value).toLowerCase()} speed, ${vol}% volume`;
         const badge = $('speak-voice-custom');
         if (badge) badge.classList.toggle('hidden', !picked);
     }
@@ -62,7 +62,7 @@
             .catch(() => {
                 updateSummary();
                 const el = $('speak-voice-summary');
-                if (el && !picked) el.textContent = `${voiceName()} · default not loaded`;
+                if (el && !picked) el.textContent = `${voiceName()} (default not loaded)`;
             });
     };
 

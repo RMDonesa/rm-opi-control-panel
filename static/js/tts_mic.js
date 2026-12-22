@@ -4,7 +4,7 @@
 (function () {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const $ = (id) => document.getElementById(id);
-    const HINT = 'Tap the mic and talk. Your words appear in the box above.';
+    const HINT = 'Type a message, or tap the mic and talk.';
     const ERRORS = {
         'not-allowed': 'Microphone is blocked. Allow it for this site in your browser settings.',
         'service-not-allowed': 'Voice input is not available here. Use the mic on your keyboard instead.',
@@ -15,8 +15,9 @@
     };
 
     document.addEventListener('DOMContentLoaded', () => {
-        const mic = $('tts-mic'), input = $('tts-input'), lang = $('tts-mic-lang');
-        const auto = $('tts-mic-auto'), status = $('tts-mic-status'), label = $('tts-mic-label');
+        const mic = $('tts-mic'), input = $('tts-input'), box = $('spk-box');
+        const auto = $('tts-mic-auto'), status = $('tts-mic-status');
+        const langs = Array.from(document.querySelectorAll('input[name="tts-mic-lang"]'));
         if (!mic || !input) return;
 
         function say(text, kind) {
@@ -32,16 +33,20 @@
         $('tts-mic-auto-row').hidden = false;
         say(HINT);
 
-        lang.value = localStorage.getItem('ttsMicLang') === 'fil-PH' ? 'fil-PH' : 'en-PH';
+        const pickedLang = () => (langs.find((l) => l.checked) || {}).value || 'en-PH';
+        langs.forEach((l) => {
+            l.checked = l.value === (localStorage.getItem('ttsMicLang') === 'fil-PH' ? 'fil-PH' : 'en-PH');
+            l.addEventListener('change', () => { cancel(); localStorage.setItem('ttsMicLang', pickedLang()); });
+        });
         auto.checked = localStorage.getItem('ttsMicAuto') === '1';
-        lang.addEventListener('change', () => { cancel(); localStorage.setItem('ttsMicLang', lang.value); });
         auto.addEventListener('change', () => localStorage.setItem('ttsMicAuto', auto.checked ? '1' : '0'));
 
         let rec = null;
 
         function setListening(on) {
             mic.setAttribute('aria-pressed', on ? 'true' : 'false');
-            label.textContent = on ? 'Stop listening' : 'Talk';
+            mic.setAttribute('aria-label', on ? 'Stop listening' : 'Talk instead of typing');
+            box.classList.toggle('is-listening', on);
         }
 
         // Drop the current recording. Late events from it are ignored (they check rec !== r).
@@ -58,7 +63,7 @@
             const r = new SR();
             const before = input.value.trim();      // keep what is already in the box
             let heard = '', failed = false;
-            r.lang = lang.value;
+            r.lang = pickedLang();
             r.interimResults = true;                // words appear while you speak
             r.continuous = false;                   // stops by itself after a pause
 
@@ -102,7 +107,7 @@
         // Typing, Speak, Stop or leaving the page ends listening, so late words cannot refill the box.
         input.addEventListener('input', cancel);
         document.querySelectorAll('#tts-tab .speak-actions button')
-            .forEach((b) => b.addEventListener('click', cancel, true));
+            .forEach((b) => b.addEventListener('click', () => { cancel(); say(HINT); }, true));
         document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
         new MutationObserver(() => { if ($('tts-tab').classList.contains('hidden')) cancel(); })
             .observe($('tts-tab'), { attributes: true, attributeFilter: ['class'] });

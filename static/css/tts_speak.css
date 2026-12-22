@@ -1,66 +1,121 @@
-/* Speak (TTS) tab: Play-on row, Stop/Speak buttons, collapsible "Adjust voice" (tts_speak.js) */
-.speak-route { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.speak-route__title { font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+/* Speak (TTS) tab: message box with mic, output picker, voice settings, saved phrases, sounds.
+   Purple is the Music/voice line, same as "Play on the Hub" on Home. */
+#tts-tab { --go: #7644c2; --go-hover: #6436ab; --tab-focus: var(--line-media); }
+#tts-tab .hidden, #tts-tab [hidden] { display: none; }
+#tts-tab .spk__title { margin: 0 0 14px; font-size: 1.5rem; font-weight: 800; letter-spacing: -.015em; color: var(--ink); }
+#tts-tab :is(button, select, summary):focus-visible { outline: 2px solid var(--tab-focus); outline-offset: 2px; }
+#tts-tab svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.speak-actions { display: grid; grid-template-columns: minmax(88px, auto) 1fr; gap: 8px; }
-.speak-actions > button { min-height: 48px; }
-.speak-stop {
-  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px;
-  border: 1px solid var(--bad); border-radius: var(--r-sm); background: transparent; color: var(--bad);
-  font-weight: 700; font-size: .8125rem; text-transform: uppercase; letter-spacing: .03em;
-  transition: background-color .15s ease, transform .1s ease;
+/* Message box */
+.spk-box {
+  border: 1px solid var(--rule-strong); border-radius: var(--r-lg); background: var(--ground);
+  transition: border-color .15s, box-shadow .15s;
 }
-.speak-stop:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); }
-.speak-stop:active { transform: scale(.97); }
+.spk-box:focus-within, .spk-box.is-listening { border-color: var(--line-media); box-shadow: 0 0 0 1px var(--line-media); }
+.spk-box__text {
+  display: block; width: 100%; min-height: 104px; padding: 14px 16px 8px; border: 0; background: none; resize: none;
+  color: var(--ink); font: 400 1.1875rem/1.45 var(--font-sans);
+}
+/* beats the shared input border in theme.css: the box around it carries the border and focus ring */
+#tts-tab .spk-box__text, #tts-tab .spk-box__text:focus { border: 0 !important; outline: none !important; box-shadow: none !important; background: none !important; }
+.spk-box__text::placeholder { color: var(--ink-3); }
+.spk-box__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px 10px 16px; flex-direction: row-reverse; }
+.spk-mic {
+  width: 52px; height: 52px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+  background: color-mix(in oklab, var(--line-media) 20%, var(--panel-2));
+  color: color-mix(in oklab, var(--line-media) 60%, var(--tint-toward)); transition: background-color .15s, color .15s;
+}
+.spk-mic svg { width: 24px; height: 24px; }
+.spk-mic:hover { background: color-mix(in oklab, var(--line-media) 32%, var(--panel-2)); }
+.spk-mic[aria-pressed="true"] { background: var(--go); color: #fff; animation: spk-listen 1.4s cubic-bezier(.2, .8, .2, 1) infinite; }
+@keyframes spk-listen {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--line-media) 60%, transparent); }
+  100% { box-shadow: 0 0 0 14px color-mix(in oklab, var(--line-media) 0%, transparent); }
+}
+html.lite .spk-mic { animation: none !important; }
+.spk-status { margin: 8px 2px 16px; min-height: 1.25rem; font-size: .875rem; line-height: 1.4; color: var(--ink-2); }
+.spk-status[data-kind="error"] { color: color-mix(in oklab, var(--bad) 65%, var(--tint-toward)); }
 
-/* Talk instead of typing (tts_mic.js) */
-.speak-mic__row { display: grid; grid-template-columns: 1fr minmax(112px, auto); gap: 8px; }
-.speak-mic__row[hidden], .speak-mic__auto[hidden] { display: none; }
-.speak-mic__btn {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px;
-  border: 1px solid var(--line-network); border-radius: var(--r-sm); background: transparent; color: var(--ink);
-  font-weight: 700; font-size: .9375rem; cursor: pointer; transition: background-color .15s ease;
+/* Two-way pickers (radio buttons underneath) */
+.spk-seg { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 3px; min-width: 0; border: 0; border-radius: var(--r-md); background: var(--panel-2); }
+.spk-seg label { position: relative; cursor: pointer; }
+.spk-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.spk-seg span {
+  display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 12px; border-radius: 8px;
+  color: var(--ink-2); font-size: .9375rem; font-weight: 600; transition: background-color .15s, color .15s;
 }
-.speak-mic__btn svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.speak-mic__btn:hover { background: color-mix(in srgb, var(--line-network) 14%, transparent); }
-.speak-mic__btn:focus-visible, .speak-mic__lang:focus-visible { outline: 2px solid var(--line-network); outline-offset: 2px; }
-.speak-mic__btn[aria-pressed="true"] { border-color: var(--bad); color: var(--bad); }
-.speak-mic__btn[aria-pressed="true"] svg { animation: speak-listen 1.2s ease-in-out infinite; }
-@keyframes speak-listen { 50% { opacity: .35; } }
-html.lite .speak-mic__btn svg { animation: none !important; }
-.speak-mic__lang {
-  min-height: 48px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--r-sm);
-  background: var(--panel-2); color: var(--ink); font-size: 1rem;
-}
-.speak-mic__status { margin-top: 6px; min-height: 1.25rem; font-size: .8125rem; color: var(--ink-2); }
-.speak-mic__status[data-kind="error"] { color: var(--bad); }
-.speak-mic__auto { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .875rem; color: var(--ink); cursor: pointer; }
-.speak-mic__auto input { width: 20px; height: 20px; flex: none; accent-color: var(--line-network); }
+.spk-seg input:checked + span { background: color-mix(in oklab, var(--line-media) 24%, var(--panel)); color: var(--ink); font-weight: 700; }
+.spk-seg input:focus-visible + span { outline: 2px solid var(--line-media); outline-offset: 1px; }
+.spk-seg--small span { min-height: 38px; font-size: .875rem; }
 
-.speak-adjust { border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--panel-2); }
-.speak-adjust > summary {
-  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px;
-  cursor: pointer; list-style: none; user-select: none; color: var(--ink);
-}
+/* Speak + Stop */
+.speak-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+#tts-tab .speak-actions .btn { min-height: 54px; border-radius: var(--r-md); font-size: 1rem; }
+#tts-tab .spk-go { background: var(--go); color: #fff; font-size: 1.0625rem; }
+#tts-tab .spk-go:hover { background: var(--go-hover); }
+#tts-tab .spk-go:disabled { opacity: .6; cursor: progress; }
+.spk-go svg { width: 22px; height: 22px; }
+.spk-stop svg { width: 20px; height: 20px; color: var(--bad); }
+#tts-tab .spk-stop svg { fill: currentColor; }
+
+/* "Speak as soon as I stop talking" switch */
+.spk-auto { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-top: 8px; padding: 0 2px; color: var(--ink); font-size: .9375rem; cursor: pointer; }
+.spk-auto__track { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--rule-strong); transition: background-color .15s; }
+.spk-auto__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.spk-auto input:checked + .spk-auto__track { background: var(--go); }
+.spk-auto input:checked + .spk-auto__track::after { transform: translateX(18px); }
+.spk-auto input:focus-visible + .spk-auto__track { outline: 2px solid var(--line-media); outline-offset: 2px; }
+
+/* Voice settings */
+.speak-adjust { border-top: 1px solid var(--rule); }
+.speak-adjust > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 2px; cursor: pointer; list-style: none; user-select: none; color: var(--ink); }
 .speak-adjust > summary::-webkit-details-marker { display: none; }
-.speak-adjust > summary:focus-visible { outline: 2px solid var(--line-network); outline-offset: 2px; border-radius: var(--r-sm); }
-.speak-adjust__title { font-weight: 700; font-size: .875rem; white-space: nowrap; }
-.speak-adjust__summary {
-  flex: 1; min-width: 0; text-align: right; font-size: .75rem; color: var(--ink-2);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.speak-adjust__badge {
-  flex: none; padding: 1px 6px; border-radius: 999px; font-size: .625rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .05em; color: var(--warn); border: 1px solid var(--warn);
-}
-.speak-adjust__badge.hidden { display: none; }
-.speak-adjust__chev { flex: none; color: var(--ink-3); transition: transform .2s ease; }
+.speak-adjust__title { font-size: .9375rem; }
+.speak-adjust__summary { flex: 1; min-width: 0; text-align: right; font-size: .875rem; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.speak-adjust__badge { flex: none; font-size: .8125rem; font-weight: 700; color: color-mix(in oklab, var(--warn) 75%, var(--tint-toward)); }
+.speak-adjust__chev { flex: none; width: 20px; height: 20px; color: var(--ink-3); transition: transform .2s ease; }
 .speak-adjust[open] .speak-adjust__chev { transform: rotate(180deg); }
 .speak-adjust[open] .speak-adjust__summary { visibility: hidden; }
-.speak-adjust__body { padding: 4px 12px 12px; border-top: 1px solid var(--rule); padding-top: 12px; }
-.speak-adjust input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
+.speak-adjust__body { display: grid; gap: 18px; padding: 4px 2px 18px; }
+.spk-select { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: var(--r-md); background: var(--panel-2); color: var(--ink); font-size: 1rem; }
+.spk-range__head { display: flex; justify-content: space-between; gap: 12px; font-size: .9375rem; color: var(--ink); }
+.spk-range__head > span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.spk-range { width: 100%; height: 32px; margin: 0; accent-color: var(--line-media); cursor: pointer; }
+.spk-range:disabled { opacity: .45; cursor: not-allowed; }
+.spk-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.spk-note { margin: 0; font-size: .8125rem; font-weight: 400; color: var(--ink-3); }
+.spk-note--bad { color: color-mix(in oklab, var(--bad) 65%, var(--tint-toward)); }
+.btn.spk-save { background: #7644c2; }
+.btn.spk-save:hover { background: #6436ab; }
 
+/* Saved phrases and sounds */
+.spk-sec { border-top: 1px solid var(--rule); padding-top: 16px; }
+.spk-sec + .spk-sec { margin-top: 22px; }
+.spk-sec__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 10px; }
+#tts-tab .spk-sec__head h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+#tts-tab .spk-small { min-height: 40px; padding: 0 14px; font-size: .875rem; }
+.spk-phrases { display: grid; gap: 8px; }
+.spk-phrase { display: flex; min-width: 0; border-radius: var(--r-md); background: var(--panel-2); overflow: hidden; }
+.spk-phrase__play { flex: 1; min-width: 0; min-height: 56px; padding: 8px 14px; border: 0; background: none; text-align: left; color: var(--ink); cursor: pointer; transition: background-color .15s; }
+.spk-phrase__play:hover { background: color-mix(in oklab, var(--line-media) 14%, transparent); }
+.spk-phrase__name, .spk-phrase__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spk-phrase__name { font-size: .9375rem; font-weight: 700; }
+.spk-phrase__text { font-size: .8125rem; color: var(--ink-2); }
+.spk-phrase__del { flex: none; width: 48px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+.spk-phrase__del:hover { color: var(--bad); }
+.spk-phrase__del svg { width: 20px; height: 20px; }
+#tts-tab :is(.spk-phrase__play, .spk-phrase__del):focus-visible { outline-offset: -2px; }
+.spk-sounds { display: flex; flex-wrap: wrap; gap: 8px; }
+.spk-sound {
+  max-width: 100%; min-height: 44px; padding: 0 16px; border: 1px solid var(--rule-strong); border-radius: 999px; background: none;
+  color: var(--ink); font: 600 .9375rem/1.2 var(--font-sans); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: border-color .15s, background-color .15s;
+}
+.spk-sound::first-letter { text-transform: uppercase; }
+.spk-sound:hover { border-color: var(--line-media); background: color-mix(in oklab, var(--line-media) 14%, transparent); }
+
+@media (min-width: 640px) { .spk-phrases { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) {
-  .speak-adjust__chev, .speak-stop, .speak-mic__btn { transition: none; }
-  .speak-mic__btn[aria-pressed="true"] svg { animation: none; }
+  #tts-tab *, #tts-tab *::after { transition: none; }
+  .spk-mic[aria-pressed="true"] { animation: none; }
 }
