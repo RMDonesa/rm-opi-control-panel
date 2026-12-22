@@ -1,5 +1,6 @@
 /* Speak (TTS) tab: talk instead of typing. The browser turns speech into text in #tts-input,
-   then the chosen voice reads it: after you tap Speak, or by itself with "Speak right away".
+   then the chosen voice reads it as soon as you stop talking. With the switch off, you check
+   the text and tap Speak yourself.
    Without speech recognition (Firefox, some iPhone home-screen apps) only a hint is shown. */
 (function () {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -38,7 +39,7 @@
             l.checked = l.value === (localStorage.getItem('ttsMicLang') === 'fil-PH' ? 'fil-PH' : 'en-PH');
             l.addEventListener('change', () => { cancel(); localStorage.setItem('ttsMicLang', pickedLang()); });
         });
-        auto.checked = localStorage.getItem('ttsMicAuto') === '1';
+        auto.checked = localStorage.getItem('ttsMicAuto') !== '0';    // on unless turned off on this device
         auto.addEventListener('change', () => localStorage.setItem('ttsMicAuto', auto.checked ? '1' : '0'));
 
         let rec = null;

@@ -4,7 +4,7 @@
 - **Current branch:** main (origin/main and Pi deployed at `255fafd`; this handoff commit is local only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Speak tab: mic in the message box (browser speech-to-text, English/Filipino), then the chosen voice reads it. Switch "Speak as soon as I stop talking", off by default (`static/js/tts_mic.js`).
+  - Speak tab: mic in the message box (browser speech-to-text, English/Filipino), then the chosen voice reads it. Speaks as soon as you stop talking; switch to turn that off, remembered per device (`static/js/tts_mic.js`).
   - Speak tab redesigned around one message box: Pi speaker / This device picker, one-line Voice settings, restyled saved phrases, sounds and Add phrase dialog.
   - Local mock with simulated speech and sample data: 375px dark and light, desktop dark, lite mode (mic pulse off); speak, phrase and sound requests correct. Node tests: 52 pass. Python tests not run (no Python changed).
   - On the Pi: home 200 with the new markup, live JS/CSS identical to the repo, container up. Container log was empty seconds after the restart.

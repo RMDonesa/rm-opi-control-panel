@@ -1519,7 +1519,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/spotify_player.js` | 154 |  |
 | `static/js/spotify_voice.js` | 60 |  |
 | `static/js/tab_groups.js` | 34 |  |
-| `static/js/tts_mic.js` | 116 |  |
+| `static/js/tts_mic.js` | 117 |  |
 | `static/js/tts_speak.js` | 86 |  |
 | `static/js/tuya_tab.js` | 173 |  |
 | `static/js/tv.js` | 184 |  |
@@ -2454,15 +2454,15 @@ Feature-level map: `docs/CODEMAP.md`.
 - 27 `anyAllowed()`
 
 
-## static/js/tts_mic.js (116 lines)
+## static/js/tts_mic.js (117 lines)
 
 **Functions**
 
-- 23 `say()`
-- 36 `pickedLang()`
-- 46 `setListening()`
-- 53 `cancel()`
-- 62 `start()`
+- 24 `say()`
+- 37 `pickedLang()`
+- 47 `setListening()`
+- 54 `cancel()`
+- 63 `start()`
 
 
 ## static/js/tts_speak.js (86 lines)
