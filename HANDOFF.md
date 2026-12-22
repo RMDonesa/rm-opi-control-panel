@@ -1,22 +1,24 @@
 # HANDOFF
 
-- **Date:** 2026-12-21
-- **Current branch:** main (origin/main and Pi deployed at `612305c`)
-- **Last AI used:** Antigravity, Gemini
+- **Date:** 2026-12-22
+- **Current branch:** main (origin/main and Pi deployed at `e5bc5e3`; this handoff commit is local only)
+- **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Investigated 228 days (63,663 samples) of `solar/solar_metrics.db` on `opi`: confirmed GoodWe/BMS post-100% hysteresis holds float/standby (`~0 W`/`-16 W`) across **96–100%** and only resumes charging at **≤ 95%** (observed at 95% on 2026-05-27, 94% on 2026-12-14).
-  - Fixed solar load advisor (`612305c`, branch `fix/solar-full-battery-advice` merged to `main`):
-    - Treats 96–100% (`FULL_SOC = 96.0`) as full/float; never shows "let battery finish charging" at full SOC.
-    - Weights 30-day empirical PV bins by unthrottled share (`unthr`) so heavily throttled sunny afternoons (72–79% throttled 2–4 PM) use today's weather forecast instead of cloudy-only history, and trims trailing dark slots (`< 50 W`) at actual sunset (~5:30 PM).
-    - Adds conservative `safe_spare_w` (`_safe_spare_w`, next-1h `low_w` with extra safety margin + earlier-today `throttled_cap`, floored to 100 W) when throttled; caps appliance pills above `safe_spare_w` at `caution`.
-    - `static/js/power_advice.js`: badge shows `Battery full` instead of `Charging first` for non-fading caution states when full.
-  - Tests: `python3 -m unittest discover -s tests -p "test_solar*.py"` (66/66 pass, 1 skipped) and `node --test tests/power_advice.test.js` (2/2 pass).
-  - Deployed to `opi`: pulled `612305c`, restarted `rm_opi_dashboard` (HTTP 200, no startup errors), verified live output against `solar_metrics.db` (~2:32 PM, 100% SOC, 1,544 W → `Battery is full — limited sun left`, `~300 W safe spare`, `~96% by sunset`).
-- **Files modified:** `solar_load_advisor.py`, `static/js/power_advice.js`, `tests/test_solar_load_advisor.py`, `tests/power_advice.test.js`, `docs/CODEMAP.generated.md`, `HANDOFF.md`
+  - PTZ joystick open to members: move, zoom and Go home. Save/clear home stays admin only (hidden and refused by the server).
+  - Return-home minutes (1-120, default 5) in Settings → Camera alarm (`/api/cctv_ptz/settings`, `data/cctv_ptz_settings.json`).
+  - "View as member" in Settings → System (`view_as.py`): switches the session role on the server; bar with "Back to admin".
+  - Camera Listen/Talk volume, 50-300% per camera, in Settings → CCTV (`cctv_audio_levels.py`). 100% = passthrough; else ffmpeg from pip `imageio-ffmpeg==0.6.0` (new last Dockerfile layer) with a limiter.
+  - `WHITELISTED_USERS` in the Pi `.env` reloaded: 1 admin, 7 members, format OK.
+  - Tests: Python and node suites pass. UI checked at 375px on a local mock with simulated cameras.
+  - On the Pi: home 200, no log errors; adjusted Listen audio from all 4 cameras in ~1.2 s, no ffmpeg left running; Talk conversion checked with a test tone.
+- **Files modified:** `app.py`, `access_control.py`, `cctv_ptz.py`, `cctv_ptz_home.py`, `cctv_audio.py`, `cctv_audio_levels.py`, `view_as.py`, `docker/Dockerfile`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/{cctv_ptz,cctv_ptz_settings,cctv_audio_levels,view_as}.js`, `static/css/{cctv_audio,view_as}.css`, `tests/test_{cctv_ptz,cctv_ptz_home,cctv_audio_levels,view_as}.py`, `docs/CODEMAP*.md`
 - **Not verified / risks:**
-  - Verify the updated full-battery throttled copy and spare-wattage estimate live in the browser across midday (high spare) and 2–4 PM (fading).
-  - Carry-over from previous sessions: `solar/jw_charge_events.log` after next JW charge (SOC ≤ 70% in 08:00–16:00 → stop at 75%); 8 AM solar-insufficient alert; PTZ step picker live check.
+  - No real camera has been moved with the new joystick code; Talk volume not heard on a real camera speaker; Listen volume not tried on an iPhone.
+  - cam_91 mic sends silence (flat -72 dB) even unadjusted: check the microphone setting in the Tapo app.
+  - Run `tests/test_cctv_nas_scripts.py`, `tests/test_printer_video_script.py` and `tests/test_cctv_audio_levels.py` in their own pytest process: `app_harness` blocks subprocesses, so they fail or skip in a full run.
+  - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
+  - Carry-over: solar advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose.
-- **Current bug / blocker:** None known.
-- **Exact next step:** Check Home tab solar advisor live during midday full-battery throttling and confirm `solar/jw_charge_events.log` on `opi` after the next JW charge cycle.
-- **Suggested model for next step:** Sonnet 5.5 or fast Gemini (live/log verification).
+- **Current bug / blocker:** None known (cam_91 mic is probably a camera setting).
+- **Exact next step:** In "View as member", open a camera fullscreen, move it and tap Go home, then test Talk at 100% and 150% with someone near the camera.
+- **Suggested model for next step:** Sonnet 5.5 or a fast Gemini (live checks, small tweaks).
