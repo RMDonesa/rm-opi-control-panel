@@ -17,6 +17,7 @@ import urllib.parse
 import requests
 from flask import Blueprint, Response, jsonify, request, send_file, session
 
+import cctv_audio_levels as levels
 import cctv_clients
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ CLIP_TTL = 120                  # seconds a clip stays downloadable
 TALK_GAP = 1.0                  # min seconds between clips per camera
 CAPS_TTL = 60
 CLIP_TYPES = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/aac": ".aac"}
+SERVED = (*CLIP_TYPES.values(), ".wav")  # .wav = volume-adjusted copy
 
 _state = {"get_cameras": lambda: {}, "clip_dir": "/tmp/cctv_talk"}
 _caps = {"ts": 0.0, "names": set()}
@@ -71,12 +73,40 @@ def _known(cam_id):
     return cam_id in (_state["get_cameras"]() or {})
 
 
+def _listen_adjusted(cam_id, pct):
+    try:
+        proc = levels.open_listen(f"{GO2RTC}/api/stream.aac?src={cam_id}_audio", pct)
+    except Exception as exc:
+        logger.warning("[CCTV-AUDIO] listen volume failed: %s", type(exc).__name__)
+        return jsonify({"status": "error", "message": "Camera audio unavailable"}), 502
+    first = proc.stdout.read1(2048)
+    if not first:
+        levels.close_listen(proc)
+        return jsonify({"status": "error", "message": "Camera audio unreachable"}), 502
+
+    def gen():
+        chunk = first
+        while chunk:
+            yield chunk
+            chunk = proc.stdout.read1(2048)
+
+    # No direct_passthrough here: werkzeug would then skip call_on_close and leave ffmpeg running.
+    resp = Response(gen(), mimetype="audio/aac", headers={
+        "Cache-Control": "no-store", "X-Accel-Buffering": "no",
+    })
+    resp.call_on_close(lambda: levels.close_listen(proc))  # also when the phone just disconnects
+    return resp
+
+
 @bp.route("/api/cctv_audio/<cam_id>/listen", methods=["GET"])
 def api_listen(cam_id):
     if not _member():
         return jsonify({"status": "error", "message": "Unauthorized"}), 401
     if not _known(cam_id) or f"{cam_id}_audio" not in stream_names():
         return jsonify({"status": "error", "message": "No audio for this camera"}), 404
+    pct = levels.level(cam_id, "listen")
+    if pct != levels.DEFAULT_PCT:
+        return _listen_adjusted(cam_id, pct)
     try:
         upstream = requests.get(f"{GO2RTC}/api/stream.aac", params={"src": f"{cam_id}_audio"},
                                 stream=True, timeout=(4, 15))
@@ -141,6 +171,8 @@ def api_talk(cam_id):
     token = secrets.token_urlsafe(24) + CLIP_TYPES[kind]
     with open(os.path.join(_state["clip_dir"], token), "wb") as fh:
         fh.write(data)
+    token = os.path.basename(levels.adjust_clip(os.path.join(_state["clip_dir"], token),
+                                                levels.level(cam_id, "talk")))
     try:
         play_on_camera(cam_id, f"{CLIP_BASE}/api/cctv_audio/clip/{urllib.parse.quote(token)}")
     except Exception as exc:
@@ -158,7 +190,7 @@ def api_clip(token):
     name = os.path.basename(token)
     path = os.path.join(_state["clip_dir"], name)
     ext = os.path.splitext(name)[1]
-    if name != token or ext not in CLIP_TYPES.values() or not os.path.isfile(path):
+    if name != token or ext not in SERVED or not os.path.isfile(path):
         return "", 404
     if time.time() - os.path.getmtime(path) > CLIP_TTL:
         return "", 404

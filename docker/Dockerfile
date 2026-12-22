@@ -29,4 +29,6 @@ RUN sed -i '/wiringpi/d' requirements.txt && pip3 install --no-cache-dir -r requ
 EXPOSE 5000
 
 RUN pip3 install --no-cache-dir paho-mqtt
+# Bundled ffmpeg for camera sound volume (cctv_audio_levels.py). Own layer: keeps the big ones cached.
+RUN pip3 install --no-cache-dir imageio-ffmpeg==0.6.0
 CMD ["python3", "app.py"]

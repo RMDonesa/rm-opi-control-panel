@@ -59,6 +59,7 @@ import ntfy_alerts
 import cctv_ptz
 import cctv_ptz_home
 import view_as
+import cctv_audio_levels
 import cctv_audio
 import alert_routes
 import movies_gate
@@ -2438,6 +2439,10 @@ cctv_ptz_home.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras',
 # Listen and hold-to-talk for all members. See cctv_audio.py.
 cctv_audio.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
                  os.path.join(BASE_DIR, 'data/cctv_talk'))
+# Per-camera Listen/Talk volume (Settings → CCTV). See cctv_audio_levels.py.
+cctv_audio_levels.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
+                        lambda cams: cctv_audio.caps_for(cams, cctv_audio.stream_names()),
+                        os.path.join(BASE_DIR, 'data/cctv_audio_levels.json'))
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
 # Admin "View as member" switch. See view_as.py.

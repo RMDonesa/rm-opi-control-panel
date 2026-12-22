@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_ptz.css?v=3" />
   <link rel="stylesheet" href="/static/css/view_as.css?v=1" />
-  <link rel="stylesheet" href="/static/css/cctv_audio.css?v=1" />
+  <link rel="stylesheet" href="/static/css/cctv_audio.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_clips.css?v=1" />
   <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
   <link rel="stylesheet" href="/static/css/tuya_tab.css?v=3" />
@@ -66,6 +66,7 @@
   <script src="/static/js/cctv_ptz_settings.js?v=1" defer></script>
   <script src="/static/js/view_as.js?v=1" defer></script>
   <script src="/static/js/cctv_audio.js?v=1" defer></script>
+  <script src="/static/js/cctv_audio_levels.js?v=1" defer></script>
   <script src="/static/js/cctv_clips_model.js?v=1" defer></script>
   <script src="/static/js/cctv_clips_player.js?v=1" defer></script>
   <script src="/static/js/cctv_clips.js?v=1" defer></script>
@@ -1598,6 +1599,13 @@
                 </div>
             </div>
         </div>
+
+<div id="cctv-audio-levels" data-sub="cctv" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+    <h3 class="text-white font-bold">Camera sound volume</h3>
+    <p class="text-xs text-gray-400">Listen is what you hear from the camera. Talk is your voice on its speaker. 100% is the original sound; high levels add hiss or distortion. Saves by itself, for everyone, from the next listen or talk.</p>
+    <div class="cam-levels"></div>
+    <span class="ca-feedback" role="status"></span>
+</div>
 
 <div data-sub="cctv" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
     <div class="flex justify-between items-center mb-3">

@@ -53,3 +53,10 @@
 }
 .cam-audio-status[data-kind="error"] { color: var(--aud-live); }
 @media (prefers-reduced-motion: reduce) { .cam-talk[data-state="on"] { transform: none; } }
+
+/* Volume sliders in Settings → CCTV (static/js/cctv_audio_levels.js). */
+.cam-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 32px; margin: 12px 0 4px; }
+.cam-levels__name { color: var(--ink); font-weight: 700; font-size: 14px; }
+.cam-level { display: flex; align-items: center; gap: 12px; color: var(--ink-2); font-size: 14px; }
+.cam-level > span:first-child { width: 3.5em; flex: none; }
+.cam-level .sp__num { min-width: 4.5ch; }

@@ -107,7 +107,7 @@ POLICY.update(dict.fromkeys((
     "/api/printers/power-on", "/api/printers/power-off", "/api/printers/toggle-monitoring",
     "/api/printers/settings", "/api/printers/rules", "/api/spotify/settings",
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
-    "/api/cctv_ptz/settings",
+    "/api/cctv_ptz/settings", "/api/cctv_audio/levels",
     "/api/printer_videos/sync", "/api/printer_videos/delete",
 ), ADMIN))
 
