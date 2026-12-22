@@ -1,23 +1,23 @@
 # HANDOFF
 
 - **Date:** 2026-12-22
-- **Current branch:** main (origin/main and Pi deployed at `255fafd`; this handoff commit is local only)
+- **Current branch:** main (origin/main and Pi deployed at `3ccf266`; this handoff commit is local only, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Speak tab: mic in the message box (browser speech-to-text, English/Filipino), then the chosen voice reads it. Speaks as soon as you stop talking; switch to turn that off, remembered per device (`static/js/tts_mic.js`).
-  - Speak tab redesigned around one message box: Pi speaker / This device picker, one-line Voice settings, restyled saved phrases, sounds and Add phrase dialog.
-  - Local mock with simulated speech and sample data: 375px dark and light, desktop dark, lite mode (mic pulse off); speak, phrase and sound requests correct. Node tests: 52 pass. Python tests not run (no Python changed).
-  - On the Pi: home 200 with the new markup, live JS/CSS identical to the repo, container up. Container log was empty seconds after the restart.
+  - Speak tab: mic in the message box (browser speech-to-text, English/Filipino), then the chosen voice reads it as soon as you stop talking. Switch to turn that off, remembered per device (`static/js/tts_mic.js`).
+  - Speak tab redesigned around one message box: Pi speaker / This device picker, one-line Voice settings, restyled phrases, sounds and Add phrase dialog.
+  - Fix for "Unable to play audio" with This device: first tap on the tab unlocks the player with a silent clip; if still blocked, the finished audio waits behind "Tap to play"; separate messages for failed generation and failed playback.
+  - Checked on a local mock with simulated speech and simulated autoplay blocking; layout at 375px (dark, light) and desktop dark; lite mode. Node tests: 52 pass. Python tests not run (no Python changed).
+  - On the Pi: home 200, live scripts identical to the repo, container up, no log errors in the first seconds. Voice generation timed on the Pi: 1-3 s.
 - **Files modified:** `templates/index.html`, `static/js/{scripts,tts_mic,tts_speak}.js`, `static/css/tts_speak.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
-  - Mic not tried with a real voice or phone; Taglish accuracy unknown. It needs the https address, and shows a keyboard-mic hint where the browser has no speech recognition.
-  - Nothing played on the Pi speaker since the redesign. iPhone may block auto-play with "This device" plus the auto-speak switch.
-  - Hint reset on Speak/Stop tap was added after the browser checks.
+  - Autoplay blocking is inferred (the Pi made an audio file around the time of the user's failed try), not confirmed on the phone. Phone model and browser unknown.
+  - Taglish accuracy unknown. The mic needs the https address; browsers without speech recognition get a keyboard-mic hint.
   - Carry-over CCTV: no real camera moved with the new joystick code; Talk volume not heard on a real camera; Listen volume not tried on an iPhone; cam_91 mic sends silence (check the Tapo app).
   - Carry-over solar: advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
   - Run `tests/test_cctv_nas_scripts.py`, `tests/test_printer_video_script.py` and `tests/test_cctv_audio_levels.py` in their own pytest process (`app_harness` blocks subprocesses).
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
-- **Current bug / blocker:** None known.
-- **Exact next step:** On a phone over https, open Speak, say one English and one Filipino sentence, tap Speak on Pi, then try This device with a saved phrase and a sound.
-- **Suggested model for next step:** Sonnet 5.5 or a fast Gemini (live checks, small tweaks).
+- **Current bug / blocker:** "Unable to play audio" on This device: fix deployed, waiting for the user's phone test.
+- **Exact next step:** On the same phone, close and reopen the panel over https, Speak > This device, talk, and note the result (plays / "Tap to play" / which error) plus phone and browser.
+- **Suggested model for next step:** Sonnet 5.5 or a fast Gemini if it works; Opus 5.5 if playback still fails.
