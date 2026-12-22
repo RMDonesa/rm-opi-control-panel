@@ -94,7 +94,7 @@
             };
 
             const player = $('phone-audio-player');
-            if (player) player.pause();             // or the mic hears this device talking
+            if (player && !player.src.startsWith('data:')) player.pause();   // or the mic hears it (data: = silent unlock clip)
             rec = r;
             setListening(true);
             say('Starting the microphone…', 'busy');

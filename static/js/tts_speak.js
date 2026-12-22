@@ -75,7 +75,27 @@
     window.saveSpeakAsDefault = function () { saveVoiceSetting('tts-voice'); };
     window.onSpeakDefaultSaved = function () { picked = false; updateSummary(); };
 
+    // Safari only lets a player make sound if it was first started by a tap. Speech arrives seconds
+    // after the tap (or after you stop talking), so the first tap on this tab plays a silent clip.
+    function silentClip() {
+        const n = 800, le = (v, b) => Array.from({ length: b }, (_, i) => String.fromCharCode((v >> (8 * i)) & 255)).join('');
+        return 'data:audio/wav;base64,' + btoa('RIFF' + le(36 + n, 4) + 'WAVEfmt ' + le(16, 4) + le(1, 2) + le(1, 2) +
+            le(8000, 4) + le(8000, 4) + le(1, 2) + le(8, 2) + 'data' + le(n, 4) + String.fromCharCode(128).repeat(n));
+    }
+
+    function unlockSound() {
+        const player = $('phone-audio-player');
+        if (!player || player.src) return;      // already started by a tap once
+        player.src = silentClip();
+        const started = player.play();
+        if (started) started.catch(() => {});   // replaced by real audio, or still blocked
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+        if ($('tts-tab')) $('tts-tab').addEventListener('click', unlockSound, true);
+        if ($('tts-input')) $('tts-input').addEventListener('input', () => {
+            if (!$('btn-main-tts').disabled) renderSpeakButton();   // edited text drops "Tap to play"
+        });
         const panel = $('speak-voice-panel');
         if (!panel) return;
         panel.open = localStorage.getItem('speakPanelOpen') === '1';

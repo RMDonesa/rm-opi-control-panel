@@ -1952,7 +1952,8 @@ function renderSpeakButton(busyText) {
     if (!btn || !label) return;
     const isPi = document.getElementById('sfx-routing-toggle').checked;
     btn.disabled = !!busyText;
-    label.textContent = busyText || (isPi ? 'Speak on Pi' : 'Play on this device');
+    const tapToPlay = !isPi && blockedSpeech && blockedSpeech.key === speechKey();
+    label.textContent = busyText || (isPi ? 'Speak on Pi' : tapToPlay ? 'Tap to play' : 'Play on this device');
 }
 
 // "Pi speaker / This device" picker; also used by saved phrases and sounds.
@@ -2003,55 +2004,68 @@ function renderSoundboardGrid() {
     });
 }
 
-// Integrated automated audio interruption handler inside sendPhoneTTS
+// Audio that is ready but was blocked by the browser: { key, url }. One tap plays it, with no new request.
+let blockedSpeech = null;
+
+function speechKey() {
+    return JSON.stringify(['tts-input', 'tts-voice', 'tts-rate'].map(id => (document.getElementById(id)?.value || '').trim()));
+}
+
+function playSpeechUrl(url) {
+    const player = document.getElementById('phone-audio-player');
+    player.src = url;
+    player.volume = (parseInt(document.getElementById('tts-volume').value) || 100) / 100.0;
+    return player.play();
+}
+
+// "This device": the Pi makes the audio, this browser plays it.
 function sendPhoneTTS() {
     const textInput = document.getElementById('tts-input');
     const text = textInput.value.trim();
     const audioPlayer = document.getElementById('phone-audio-player');
+    const status = document.getElementById('tts-mic-status');
 
     if (!text) return alert("Please enter some text to speak.");
 
-    // INTERRUPT: Stop any audio currently playing locally before fetching new TTS
-    if (audioPlayer) {
-        audioPlayer.pause();
-        audioPlayer.currentTime = 0;
-    }
-
+    const key = speechKey();
+    const ready = blockedSpeech && blockedSpeech.key === key ? blockedSpeech.url : null;
+    blockedSpeech = null;
+    if (audioPlayer) audioPlayer.pause();       // stop what is playing here first
     renderSpeakButton('Preparing…');
 
-    const voiceEl = document.getElementById('tts-voice');
-    const voice = voiceEl ? voiceEl.value : undefined;
-    const rate = formatRateParam(document.getElementById('tts-rate')?.value);
-
-    fetch('/api/phone_speak', {
+    let url = ready;
+    const audio = ready ? null : fetch('/api/phone_speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text, voice: voice, rate: rate })
-    })
-    .then(response => {
-        if (!response.ok) throw new Error("Audio generation process dropped.");
-        return response.blob();
-    })
-    .then(blob => {
-        const audioUrl = URL.createObjectURL(blob);
-        audioPlayer.src = audioUrl;
-        
-        const currentVolSetting = parseInt(document.getElementById('tts-volume').value) || 100;
-        audioPlayer.volume = currentVolSetting / 100.0;
-        
-        audioPlayer.load();
-        return audioPlayer.play();
-    })
+        body: JSON.stringify({
+            text: text,
+            voice: document.getElementById('tts-voice')?.value,
+            rate: formatRateParam(document.getElementById('tts-rate')?.value)
+        })
+    }).then(r => {
+        if (!r.ok) throw new Error('Speech request failed: ' + r.status);
+        return r.blob();
+    }).then(blob => { url = URL.createObjectURL(blob); });
+
+    // Ready audio must start inside the tap itself, so it does not wait on a promise.
+    (audio ? audio.then(() => playSpeechUrl(url)) : playSpeechUrl(url))
     .then(() => {
-        textInput.value = ''; 
+        if (speechKey() === key) textInput.value = '';
+        if (status) status.textContent = 'Playing on this device.';
     })
     .catch(err => {
         console.error(err);
-        alert("Error: Unable to play audio.");
+        if (err.name === 'AbortError') return;  // stopped, or replaced by another sound
+        if (err.name === 'NotAllowedError') {
+            blockedSpeech = { key: key, url: url };
+            if (status) status.textContent = 'Your message is ready. This browser needs a tap before it plays sound.';
+        } else if (url) {
+            alert('This browser could not play the audio. Try Pi speaker instead.');
+        } else {
+            alert('Could not make the audio. Check the connection and try again.');
+        }
     })
-    .finally(() => {
-        renderSpeakButton();
-    });
+    .finally(() => renderSpeakButton());
 }
 
 // Intercepts original sendTTS to halt competing server-side playback tasks
