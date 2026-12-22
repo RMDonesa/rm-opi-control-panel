@@ -13,6 +13,30 @@
 .speak-stop:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .speak-stop:active { transform: scale(.97); }
 
+/* Talk instead of typing (tts_mic.js) */
+.speak-mic__row { display: grid; grid-template-columns: 1fr minmax(112px, auto); gap: 8px; }
+.speak-mic__row[hidden], .speak-mic__auto[hidden] { display: none; }
+.speak-mic__btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--line-network); border-radius: var(--r-sm); background: transparent; color: var(--ink);
+  font-weight: 700; font-size: .9375rem; cursor: pointer; transition: background-color .15s ease;
+}
+.speak-mic__btn svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.speak-mic__btn:hover { background: color-mix(in srgb, var(--line-network) 14%, transparent); }
+.speak-mic__btn:focus-visible, .speak-mic__lang:focus-visible { outline: 2px solid var(--line-network); outline-offset: 2px; }
+.speak-mic__btn[aria-pressed="true"] { border-color: var(--bad); color: var(--bad); }
+.speak-mic__btn[aria-pressed="true"] svg { animation: speak-listen 1.2s ease-in-out infinite; }
+@keyframes speak-listen { 50% { opacity: .35; } }
+html.lite .speak-mic__btn svg { animation: none !important; }
+.speak-mic__lang {
+  min-height: 48px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--r-sm);
+  background: var(--panel-2); color: var(--ink); font-size: 1rem;
+}
+.speak-mic__status { margin-top: 6px; min-height: 1.25rem; font-size: .8125rem; color: var(--ink-2); }
+.speak-mic__status[data-kind="error"] { color: var(--bad); }
+.speak-mic__auto { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .875rem; color: var(--ink); cursor: pointer; }
+.speak-mic__auto input { width: 20px; height: 20px; flex: none; accent-color: var(--line-network); }
+
 .speak-adjust { border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--panel-2); }
 .speak-adjust > summary {
   display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px;
@@ -37,5 +61,6 @@
 .speak-adjust input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
 
 @media (prefers-reduced-motion: reduce) {
-  .speak-adjust__chev, .speak-stop { transition: none; }
+  .speak-adjust__chev, .speak-stop, .speak-mic__btn { transition: none; }
+  .speak-mic__btn[aria-pressed="true"] svg { animation: none; }
 }

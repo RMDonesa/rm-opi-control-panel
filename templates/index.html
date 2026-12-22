@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
   <link rel="stylesheet" href="/static/css/alert_routes.css?v=1" />
-  <link rel="stylesheet" href="/static/css/tts_speak.css?v=1" />
+  <link rel="stylesheet" href="/static/css/tts_speak.css?v=2" />
   <link rel="stylesheet" href="/static/css/motion.css?v=1" />
   <link rel="stylesheet" href="/static/css/christmas.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_ptz.css?v=3" />
@@ -85,6 +85,7 @@
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
   <script src="/static/js/alert_routes.js?v=1" defer></script>
   <script src="/static/js/tts_speak.js?v=1" defer></script>
+  <script src="/static/js/tts_mic.js?v=1" defer></script>
   <script src="/static/js/spotify_player.js?v=5" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -626,6 +627,25 @@
 
         <label for="tts-input" class="block text-xs text-gray-400 uppercase tracking-widest font-bold">Custom Announcement</label>
         <textarea id="tts-input" rows="3" class="w-full bg-gray-800 p-3 rounded-lg border border-gray-600 text-white text-base sm:text-lg focus:border-teal-500 outline-none resize-none" placeholder="Type something for the Pi to say..."></textarea>
+
+        <!-- Talk instead of typing (tts_mic.js; rows stay hidden without browser speech recognition) -->
+        <div class="speak-mic">
+            <div id="tts-mic-row" class="speak-mic__row" hidden>
+                <button type="button" id="tts-mic" class="speak-mic__btn" aria-pressed="false" aria-describedby="tts-mic-status">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+                    <span id="tts-mic-label">Talk</span>
+                </button>
+                <select id="tts-mic-lang" class="speak-mic__lang" aria-label="Language you will speak">
+                    <option value="en-PH">English</option>
+                    <option value="fil-PH">Filipino</option>
+                </select>
+            </div>
+            <p id="tts-mic-status" class="speak-mic__status" role="status"></p>
+            <label id="tts-mic-auto-row" class="speak-mic__auto" hidden>
+                <input type="checkbox" id="tts-mic-auto">
+                <span>Speak right away, without checking the text</span>
+            </label>
+        </div>
 
         <!-- Hidden Native HTML5 Audio Player Element -->
         <audio id="phone-audio-player" class="hidden"></audio>
