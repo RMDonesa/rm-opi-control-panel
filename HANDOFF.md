@@ -1,24 +1,23 @@
 # HANDOFF
 
 - **Date:** 2026-12-22
-- **Current branch:** main (origin/main and Pi deployed at `e5bc5e3`; this handoff commit is local only)
+- **Current branch:** main (origin/main and Pi deployed at `255fafd`; this handoff commit is local only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - PTZ joystick open to members: move, zoom and Go home. Save/clear home stays admin only (hidden and refused by the server).
-  - Return-home minutes (1-120, default 5) in Settings → Camera alarm (`/api/cctv_ptz/settings`, `data/cctv_ptz_settings.json`).
-  - "View as member" in Settings → System (`view_as.py`): switches the session role on the server; bar with "Back to admin".
-  - Camera Listen/Talk volume, 50-300% per camera, in Settings → CCTV (`cctv_audio_levels.py`). 100% = passthrough; else ffmpeg from pip `imageio-ffmpeg==0.6.0` (new last Dockerfile layer) with a limiter.
-  - `WHITELISTED_USERS` in the Pi `.env` reloaded: 1 admin, 7 members, format OK.
-  - Tests: Python and node suites pass. UI checked at 375px on a local mock with simulated cameras.
-  - On the Pi: home 200, no log errors; adjusted Listen audio from all 4 cameras in ~1.2 s, no ffmpeg left running; Talk conversion checked with a test tone.
-- **Files modified:** `app.py`, `access_control.py`, `cctv_ptz.py`, `cctv_ptz_home.py`, `cctv_audio.py`, `cctv_audio_levels.py`, `view_as.py`, `docker/Dockerfile`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/{cctv_ptz,cctv_ptz_settings,cctv_audio_levels,view_as}.js`, `static/css/{cctv_audio,view_as}.css`, `tests/test_{cctv_ptz,cctv_ptz_home,cctv_audio_levels,view_as}.py`, `docs/CODEMAP*.md`
+  - Speak tab: mic in the message box (browser speech-to-text, English/Filipino), then the chosen voice reads it. Switch "Speak as soon as I stop talking", off by default (`static/js/tts_mic.js`).
+  - Speak tab redesigned around one message box: Pi speaker / This device picker, one-line Voice settings, restyled saved phrases, sounds and Add phrase dialog.
+  - Local mock with simulated speech and sample data: 375px dark and light, desktop dark, lite mode (mic pulse off); speak, phrase and sound requests correct. Node tests: 52 pass. Python tests not run (no Python changed).
+  - On the Pi: home 200 with the new markup, live JS/CSS identical to the repo, container up. Container log was empty seconds after the restart.
+- **Files modified:** `templates/index.html`, `static/js/{scripts,tts_mic,tts_speak}.js`, `static/css/tts_speak.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
-  - No real camera has been moved with the new joystick code; Talk volume not heard on a real camera speaker; Listen volume not tried on an iPhone.
-  - cam_91 mic sends silence (flat -72 dB) even unadjusted: check the microphone setting in the Tapo app.
-  - Run `tests/test_cctv_nas_scripts.py`, `tests/test_printer_video_script.py` and `tests/test_cctv_audio_levels.py` in their own pytest process: `app_harness` blocks subprocesses, so they fail or skip in a full run.
+  - Mic not tried with a real voice or phone; Taglish accuracy unknown. It needs the https address, and shows a keyboard-mic hint where the browser has no speech recognition.
+  - Nothing played on the Pi speaker since the redesign. iPhone may block auto-play with "This device" plus the auto-speak switch.
+  - Hint reset on Speak/Stop tap was added after the browser checks.
+  - Carry-over CCTV: no real camera moved with the new joystick code; Talk volume not heard on a real camera; Listen volume not tried on an iPhone; cam_91 mic sends silence (check the Tapo app).
+  - Carry-over solar: advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
+  - Run `tests/test_cctv_nas_scripts.py`, `tests/test_printer_video_script.py` and `tests/test_cctv_audio_levels.py` in their own pytest process (`app_harness` blocks subprocesses).
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
-  - Carry-over: solar advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
-  - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose.
-- **Current bug / blocker:** None known (cam_91 mic is probably a camera setting).
-- **Exact next step:** In "View as member", open a camera fullscreen, move it and tap Go home, then test Talk at 100% and 150% with someone near the camera.
+  - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
+- **Current bug / blocker:** None known.
+- **Exact next step:** On a phone over https, open Speak, say one English and one Filipino sentence, tap Speak on Pi, then try This device with a saved phrase and a sound.
 - **Suggested model for next step:** Sonnet 5.5 or a fast Gemini (live checks, small tweaks).
