@@ -58,6 +58,7 @@ import printer_videos
 import ntfy_alerts
 import cctv_ptz
 import cctv_ptz_home
+import view_as
 import cctv_audio
 import alert_routes
 import movies_gate
@@ -2430,7 +2431,7 @@ Thread(target=solar_watchdog_thread, daemon=True).start()
 
 # Phone alerts (ntfy on the NAS). Its switches are separate from the voice switches.
 ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
-# Admin-only PTZ nudges for the CCTV tab. Camera list = CCTV alarm cameras. See cctv_ptz.py.
+# PTZ nudges for the CCTV tab (all signed-in users). Camera list = CCTV alarm cameras. See cctv_ptz.py.
 cctv_ptz.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
 # Saved home position + auto-return when idle. See cctv_ptz_home.py.
 cctv_ptz_home.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}), os.path.join(BASE_DIR, 'data/cctv_ptz_home.json'))
@@ -2439,6 +2440,8 @@ cctv_audio.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}
                  os.path.join(BASE_DIR, 'data/cctv_talk'))
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
+# Admin "View as member" switch. See view_as.py.
+view_as.setup(app, WHITELISTED_USERS)
 
 # Per-alert channels (TTS, Pushover, Telegram, ntfy family/admin), set on the Alerts tab. See alert_routes.py.
 # Lambdas: these senders are defined further down this file.

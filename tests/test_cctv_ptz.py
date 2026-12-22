@@ -1,4 +1,4 @@
-"""cctv_ptz: admin gate, input checks, and every nudge ends with a stop."""
+"""cctv_ptz: sign-in gate, input checks, and every nudge ends with a stop."""
 import os
 import sys
 import unittest
@@ -30,11 +30,12 @@ class TestRoute(unittest.TestCase):
     def post(self, role, cam="cam_49", body=None):
         return make_client(role).post(f"/api/cctv_ptz/{cam}", json=body or {"direction": "up"})
 
-    def test_member_and_guest_refused(self):
+    def test_guest_refused_member_allowed(self):
         with mock.patch.object(cctv_ptz, "nudge") as n:
-            self.assertEqual(self.post("member").status_code, 403)
             self.assertEqual(self.post(None).status_code, 403)
             n.assert_not_called()
+            self.assertEqual(self.post("member").status_code, 200)
+            n.assert_called_once()
 
     def test_bad_direction_and_unknown_cam(self):
         with mock.patch.object(cctv_ptz, "nudge") as n:
@@ -105,8 +106,10 @@ class TestRoute(unittest.TestCase):
             self.assertFalse(cctv_ptz.has_ptz("cam_91", CAMS["cam_91"]))
         self.assertNotIn("cam_91", cctv_ptz._support)
 
-    def test_member_gets_empty_cam_list(self):
-        self.assertEqual(make_client("member").get("/api/cctv_ptz/cams").get_json()["cams"], [])
+    def test_member_gets_cam_list_guest_does_not(self):
+        with mock.patch.object(cctv_ptz, "has_ptz", return_value=True):
+            self.assertEqual(make_client("member").get("/api/cctv_ptz/cams").get_json()["cams"], list(CAMS))
+            self.assertEqual(make_client(None).get("/api/cctv_ptz/cams").get_json()["cams"], [])
 
 
 class TestNudgeStops(unittest.TestCase):

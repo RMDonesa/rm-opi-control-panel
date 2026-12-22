@@ -1,7 +1,7 @@
-/* Admin-only PTZ joystick for the fullscreen CCTV camera.
+/* PTZ joystick for the fullscreen CCTV camera: all signed-in users; "Save as home" is admin only.
  * Each press asks the server for one short nudge (move then stop), so the camera
  * can never keep moving if a release is lost. Holding repeats nudges back to back.
- * The server checks the admin role; hiding the pad here is only for looks. */
+ * The server checks the role; hiding things here is only for looks. */
 (function () {
     const BUTTONS = [
         ['up', '\u25b2', 'Tilt up'], ['left', '\u25c0', 'Pan left'], ['right', '\u25b6', 'Pan right'],
@@ -53,6 +53,10 @@
         return localStorage.getItem('userRole') === 'admin';
     }
 
+    function isSignedIn() {
+        return isAdmin() || localStorage.getItem('userRole') === 'member';
+    }
+
     function setStatus(pad, text, kind) {
         const el = pad.querySelector('.ptz-status');
         el.textContent = text || '';
@@ -90,12 +94,6 @@
         go.setAttribute('aria-label', 'Go to home position');
         go.disabled = !hasHome;
         go.title = hasHome ? 'Go home' : 'No home saved yet';
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.className = 'ptz-btn ptz-save';
-        save.textContent = '\u{1F4CC}';
-        save.setAttribute('aria-label', 'Save this view as home');
-        save.title = 'Save as home';
         const run = async (btn, action, busyText, doneText) => {
             btn.disabled = true;
             setStatus(pad, busyText, 'busy');
@@ -108,16 +106,25 @@
             e.stopPropagation();
             run(go, 'go', 'Going home\u2026', 'Back home');
         });
+        pad.querySelector('.ptz-dpad').appendChild(go);
+        if (!isAdmin()) return; // members may go home, not change it
+
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'ptz-btn ptz-save';
+        save.textContent = '\u{1F4CC}';
+        save.setAttribute('aria-label', 'Save this view as home');
+        save.title = 'Save as home';
         save.addEventListener('click', async (e) => {
             e.stopPropagation();
-            if (!confirm('Save this view as home? The camera returns here after 5 minutes without joystick use.')) return;
+            const mins = (await loadPtzCams()).idleMinutes;
+            if (!confirm(`Save this view as home? The camera returns here after ${mins} min without joystick use.`)) return;
             if (await run(save, 'save', 'Saving\u2026', 'Home saved')) {
                 go.disabled = false;
                 go.title = 'Go home';
                 loadPtzCams().then(d => d.homes.add(camId));
             }
         });
-        pad.querySelector('.ptz-dpad').appendChild(go);
         pad.querySelector('.ptz-zoom').appendChild(save);
     }
 
@@ -191,15 +198,15 @@
         if (!ptzCams) {
             ptzCams = fetch('/api/cctv_ptz/cams')
                 .then(r => (r.ok ? r.json() : { cams: [] }))
-                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []) }))
-                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set() }; });
+                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []), idleMinutes: d.idle_minutes || 5 }))
+                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set(), idleMinutes: 5 }; });
         }
         return ptzCams;
     }
 
     async function sync(card) {
         const camId = card.dataset.camId;
-        const wantFull = card.classList.contains('is-fullscreen') && isAdmin() && camId;
+        const wantFull = card.classList.contains('is-fullscreen') && isSignedIn() && camId;
         const info = wantFull ? await loadPtzCams() : null;
         const want = wantFull && info.cams.has(camId);
         const existing = card.querySelector(':scope > .ptz-wrap');
@@ -222,5 +229,5 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
-    window.cctvPtz = { buildPad, sync };
+    window.cctvPtz = { buildPad, sync, reload: () => { ptzCams = null; } };
 })();

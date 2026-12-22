@@ -78,6 +78,9 @@ POLICY.update(dict.fromkeys((
     "/api/camera/timelapse_status", "/api/camera/download/<path:filename>",
     "/api/printers/status", "/api/printers/camera/<printer_key>", "/api/printer_videos/status",
     "/api/cctv_audio/caps", "/api/cctv_audio/<cam_id>/listen", "/api/cctv_audio/<cam_id>/talk",
+    "/api/view_as",  # back to admin only if the login started as admin (view_as.py)
+    "/api/cctv_ptz/<cam_id>", "/api/cctv_ptz/cams",
+    "/api/cctv_ptz/<cam_id>/home",  # members: "go" only, the handler checks
 ), MEMBER))
 
 POLICY.update(dict.fromkeys((
@@ -104,7 +107,7 @@ POLICY.update(dict.fromkeys((
     "/api/printers/power-on", "/api/printers/power-off", "/api/printers/toggle-monitoring",
     "/api/printers/settings", "/api/printers/rules", "/api/spotify/settings",
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
-    "/api/cctv_ptz/<cam_id>", "/api/cctv_ptz/cams", "/api/cctv_ptz/<cam_id>/home",
+    "/api/cctv_ptz/settings",
     "/api/printer_videos/sync", "/api/printer_videos/delete",
 ), ADMIN))
 

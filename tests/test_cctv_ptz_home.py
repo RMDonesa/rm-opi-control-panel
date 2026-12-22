@@ -43,11 +43,20 @@ class Base(unittest.TestCase):
 
 
 class TestRoute(Base):
-    def test_non_admin_refused(self):
+    def test_member_cannot_save_or_clear_and_guest_refused(self):
+        home._homes["cam_49"] = time.time()
         with mock.patch.object(home, "run_preset") as rp:
             self.assertEqual(self.post("member", "save").status_code, 403)
+            self.assertEqual(self.post("member", "clear").status_code, 403)
             self.assertEqual(self.post(None, "go").status_code, 403)
             rp.assert_not_called()
+        self.assertEqual(home.home_ids(), ["cam_49"])
+
+    def test_member_can_go_home(self):
+        home._homes["cam_49"] = time.time()
+        with mock.patch.object(home, "run_preset") as rp:
+            self.assertEqual(self.post("member", "go").status_code, 200)
+            rp.assert_called_once_with("cam_49", CAMS["cam_49"], "GotoPreset")
 
     def test_bad_action_and_unknown_cam(self):
         with mock.patch.object(home, "run_preset") as rp:
@@ -96,6 +105,41 @@ class TestRoute(Base):
         self.assertEqual(home.home_ids(), ["cam_49"])
 
 
+class TestSettings(Base):
+    URL = "/api/cctv_ptz/settings"
+
+    def test_admin_only(self):
+        for role in ("member", None):
+            self.assertEqual(self.client(role).get(self.URL).status_code, 403)
+            self.assertEqual(self.client(role).post(self.URL, json={"idle_minutes": 9}).status_code, 403)
+        self.assertEqual(home.idle_minutes(), 5)
+
+    def test_save_applies_and_survives_restart(self):
+        c = self.client("admin")
+        self.assertEqual(c.get(self.URL).get_json()["idle_minutes"], 5)
+        self.assertEqual(c.post(self.URL, json={"idle_minutes": 12}).status_code, 200)
+        self.assertEqual(home.idle_secs(), 720)
+        self.assertEqual(c.get("/api/cctv_ptz/cams").get_json()["idle_minutes"], 12)
+        home._state["idle_min"] = 5
+        home.setup(Flask(__name__), lambda: CAMS, self.path, start_loop=False)
+        self.assertEqual(home.idle_minutes(), 12)
+
+    def test_bad_values_refused(self):
+        c = self.client("admin")
+        for bad in (0, 121, -1, 2.5, "7", None, True):
+            self.assertEqual(c.post(self.URL, json={"idle_minutes": bad}).status_code, 400, bad)
+        self.assertEqual(c.post(self.URL, json=[1]).status_code, 400)
+        self.assertEqual(home.idle_minutes(), 5)
+
+    def test_tick_uses_saved_minutes(self):
+        self.client("admin").post(self.URL, json={"idle_minutes": 10})
+        home._homes["cam_49"] = 1.0
+        home._last["cam_49"] = 1_000_000.0
+        with mock.patch.object(home, "run_preset"):
+            self.assertEqual(home.tick(1_000_000.0 + 599), [])
+            self.assertEqual(home.tick(1_000_000.0 + 600), ["cam_49"])
+
+
 class TestTick(Base):
     def setUp(self):
         super().setUp()
@@ -105,10 +149,10 @@ class TestTick(Base):
         now = 1_000_000.0
         home._last["cam_49"] = now
         with mock.patch.object(home, "run_preset") as rp:
-            self.assertEqual(home.tick(now + home.IDLE_SECS - 1), [])
-            self.assertEqual(home.tick(now + home.IDLE_SECS), ["cam_49"])
+            self.assertEqual(home.tick(now + home.idle_secs() - 1), [])
+            self.assertEqual(home.tick(now + home.idle_secs()), ["cam_49"])
             rp.assert_called_once_with("cam_49", CAMS["cam_49"], "GotoPreset")
-            self.assertEqual(home.tick(now + home.IDLE_SECS + 10), [])
+            self.assertEqual(home.tick(now + home.idle_secs() + 10), [])
 
     def test_joystick_move_restarts_timer(self):
         cctv_ptz._state["on_move"]("cam_49")
@@ -121,14 +165,14 @@ class TestTick(Base):
         lock.acquire()
         try:
             with mock.patch.object(home, "run_preset") as rp:
-                self.assertEqual(home.tick(time.time() + home.IDLE_SECS * 2), [])
+                self.assertEqual(home.tick(time.time() + home.idle_secs() * 2), [])
                 rp.assert_not_called()
         finally:
             lock.release()
 
     def test_camera_error_does_not_stop_loop(self):
         with mock.patch.object(home, "run_preset", side_effect=OSError("down")):
-            self.assertEqual(home.tick(time.time() + home.IDLE_SECS * 2), [])
+            self.assertEqual(home.tick(time.time() + home.idle_secs() * 2), [])
 
 
 if __name__ == "__main__":

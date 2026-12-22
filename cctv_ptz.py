@@ -1,4 +1,4 @@
-"""Admin-only PTZ (pan/tilt/zoom) for the CCTV tab.
+"""PTZ (pan/tilt/zoom) for the CCTV tab. Any signed-in user may move a camera.
 
 Every request is one short "nudge": start moving, wait, then stop, in the same
 call. The camera can never be left moving if the browser drops a release event.
@@ -34,7 +34,8 @@ DIRECTIONS = {
     "zoom_out": ("ZoomWide", 0.0, 0.0, -0.5),
 }
 
-_state = {"get_cameras": lambda: {}, "on_move": lambda cam_id: None, "homes": lambda: []}
+_state = {"get_cameras": lambda: {}, "on_move": lambda cam_id: None, "homes": lambda: [],
+          "idle_minutes": lambda: 5}
 _support = {}            # cam_id -> (checked_at, has_ptz)
 SUPPORT_TTL = 600        # re-ask a camera at most every 10 minutes
 _locks = {}
@@ -171,8 +172,8 @@ def nudge(cam, cam_id, direction, secs, speed=DEFAULT_SPEED):
 
 @bp.route("/api/cctv_ptz/<cam_id>", methods=["POST"])
 def api_cctv_ptz(cam_id):
-    if session.get("user_role") != "admin":
-        return jsonify({"status": "error", "message": "Admin authorization required"}), 403
+    if session.get("user_role") not in ("admin", "member"):
+        return jsonify({"status": "error", "message": "Sign in required"}), 403
     payload = request.get_json(silent=True) or {}
     direction = str(payload.get("direction") or "").strip().lower()
     if direction not in DIRECTIONS:
@@ -208,12 +209,13 @@ def api_cctv_ptz(cam_id):
 
 @bp.route("/api/cctv_ptz/cams", methods=["GET"])
 def api_cctv_ptz_cams():
-    """Camera ids that have a joystick. Empty for non-admins so the pad never shows."""
-    if session.get("user_role") != "admin":
+    """Camera ids that have a joystick. Empty when signed out so the pad never shows."""
+    if session.get("user_role") not in ("admin", "member"):
         return jsonify({"cams": []})
     cams = _state["get_cameras"]() or {}
     ids = [cid for cid, cam in cams.items() if cam.get("ip") and has_ptz(cid, cam)]
-    return jsonify({"cams": ids, "homes": [c for c in _state["homes"]() if c in ids]})
+    return jsonify({"cams": ids, "homes": [c for c in _state["homes"]() if c in ids],
+                    "idle_minutes": _state["idle_minutes"]()})
 
 
 def setup(app, get_cameras):
