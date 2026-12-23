@@ -52,6 +52,9 @@
   line-height: 1.45;
   color: var(--ink-2);
 }
+.pa__forecast b { color: var(--ink); }
+.pa__forecast[data-state="stale"],
+.pa__forecast[data-state="missing"] { color: var(--ink-3); }
 
 .pa__chips {
   display: flex;

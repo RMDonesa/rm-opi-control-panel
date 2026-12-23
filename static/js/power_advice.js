@@ -69,6 +69,19 @@
     return li;
   }
 
+  function renderForecast(forecast) {
+    var el = document.getElementById('pa-forecast');
+    if (!el) return;
+    el.textContent = '';
+    el.hidden = !(forecast && forecast.text);
+    if (el.hidden) return;
+    el.dataset.state = forecast.state || 'live';
+    var label = document.createElement('b');
+    label.textContent = 'Forecast: ';
+    el.appendChild(label);
+    el.appendChild(document.createTextNode(forecast.text));
+  }
+
   var lastAdvice = null;
 
   function renderPowerAdvice(advice) {
@@ -83,6 +96,8 @@
     var listEl = document.getElementById('pa-list');
     var footEl = document.getElementById('pa-foot');
     var moreEl = document.getElementById('pa-more');
+
+    renderForecast(advice && advice.ready ? advice.forecast : null);
 
     if (!advice || !advice.ready) {
       box.dataset.state = 'loading';
@@ -128,6 +143,7 @@
     if (state === 'error') {
       box.dataset.state = 'error';
       box.dataset.level = 'loading';
+      renderForecast(null);
       var titleEl = document.getElementById('pa-title');
       var metaEl = document.getElementById('pa-meta');
       var detailEl = document.getElementById('pa-detail');

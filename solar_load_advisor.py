@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from statistics import median, pstdev
 from solar_advisor import baseline as health_baseline, percentile
 from solar_model import clear_sky_poa, expected_w, is_throttled
+from solar_weather import forecast_note
 
 BATTERY_CAPACITY_WH, RESERVE_SOC, EVENING_TARGET_SOC, FULL_SOC = 30720.0, 21.0, 92.0, 96.0  # 2x15.36 kWh; 96-100% float band
 CHARGE_EFF, MAX_CHARGE_W, HISTORY_DAYS, CACHE_TTL_S, DEFAULT_FACTOR = 0.94, 5000.0, 30, 1800, 0.85
@@ -313,4 +314,5 @@ def build_load_advice(live, store=None, now=None):
             "remaining_kwh": round(rem_kwh, 1), "remaining_low_kwh": round(rem_low_kwh, 1),
             "sunset_soc_est": round(base_sim["sunset_soc"]), "night_excess_w": excess_w,
             "hours_to_6am": None if hrs_6am is None else round(hrs_6am, 1),
-            "history_days": profile["history_days"], "loads": loads}
+            "history_days": profile["history_days"], "loads": loads,
+            "forecast": forecast_note(store, now, daytime, rem_low_kwh, rem_kwh, profile["factor"])}
