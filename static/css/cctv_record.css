@@ -1,0 +1,55 @@
+/* Record button on every CCTV camera (static/js/cctv_record.js). Top-right: the bottom corners
+   hold talk and joystick in fullscreen. No blinking and no blur, so lite mode needs nothing extra. */
+.cam-rec {
+  --rec: var(--bad, #e5452f);
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 35;
+  max-width: calc(100% - 12px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-white, #fff);
+  cursor: default;
+}
+.is-fullscreen > .cam-rec {
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 55;
+}
+.cam-rec__btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-white, #fff) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-gray-900, #111827) 72%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.cam-rec__icon { width: 18px; height: 18px; border-radius: 999px; background: var(--rec); }
+.cam-rec[data-mode="rec"] .cam-rec__btn { border-color: var(--rec); }
+.cam-rec[data-mode="rec"] .cam-rec__icon { width: 16px; height: 16px; border-radius: 3px; }
+.cam-rec__btn:disabled { opacity: .55; cursor: progress; }
+.cam-rec button:focus-visible { outline: 2px solid var(--color-white, #fff); outline-offset: 2px; }
+.cam-rec__info {
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-gray-900, #111827) 85%, transparent);
+  font: 700 12px/1.25 var(--font-sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.is-fullscreen > .cam-rec .cam-rec__info { max-width: calc(100vw - 230px); } /* never over "Back to grid" */
+.cam-rec__info:empty { display: none; }
+.cam-rec__info[data-kind="rec"] { background: color-mix(in srgb, var(--rec) 80%, #000); }
+.cam-rec__time::before { content: "● "; }
+.cam-rec__err { display: block; margin-top: 2px; color: var(--color-white, #fff); font-weight: 600; }
+.cam-rec__info[data-kind="stale"] { color: var(--warn, #f2a900); }
+.cam-rec__info[data-kind="error"] { color: color-mix(in srgb, var(--rec) 55%, #fff); }
+.cam-rec__info:has(.cam-rec__view) { padding: 0; }
+.cam-rec__view { min-height: 40px; padding: 0 10px; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

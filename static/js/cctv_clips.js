@@ -7,7 +7,7 @@
   'use strict';
   const M = window.cctvClipsModel;
   const DAYS_PER_PAGE = 3;
-  const CHIPS = [['all', 'All'], ['human', 'Person'], ['motion', 'Motion'], ['earthquake', 'Quake'], ['fire', 'Fire']];
+  const CHIPS = [['all', 'All'], ['human', 'Person'], ['motion', 'Motion'], ['earthquake', 'Quake'], ['fire', 'Fire'], ['manual', 'Manual']];
   const st = { days: [], loaded: 0, clips: [], chip: 'all', busy: false, built: false };
   let ui = {};
   let player = null;

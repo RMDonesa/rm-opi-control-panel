@@ -61,6 +61,7 @@ import cctv_ptz_home
 import view_as
 import cctv_audio_levels
 import cctv_audio
+import cctv_record
 import cctv_cameras
 import cctv_cameras_admin
 import hotspot_enroll
@@ -2448,6 +2449,8 @@ cctv_audio.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}
 cctv_audio_levels.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
                         lambda cams: cctv_audio.caps_for(cams, cctv_audio.stream_names()),
                         os.path.join(BASE_DIR, 'data/cctv_audio_levels.json'))
+# Record button on each camera; the NAS records. See cctv_record.py.
+cctv_record.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
 # Admin "View as member" switch. See view_as.py.

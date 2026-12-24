@@ -25,3 +25,7 @@ Check: `curl -s 127.0.0.1:8092/ssd/` lists days as JSON. After editing the conf:
 from `/printers/<printer>/` by the same container. A container made before that mount existed
 must be recreated once: `docker rm -f cctv-clips`, then the `docker run` above. Copy
 `printer_video.sh` next to the conf and `chmod +x` it.
+
+Record button (`cctv_record.py` on the Pi): copy `cctv_record.sh` to
+`/mnt/cache_drive/appdata/cctv_clips/` and `chmod +x` it. Check: `cctv_record.sh status`
+prints nothing when no camera records.

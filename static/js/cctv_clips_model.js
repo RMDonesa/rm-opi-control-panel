@@ -13,6 +13,7 @@
   const EVENT_GAP_SECS = 120;
   const KIND_LABELS = {
     human: 'Person', motion: 'Motion', earthquake: 'Earthquake', fire: 'Fire', firetest: 'Fire test',
+    manual: 'Manual',
   };
   const CHIPS = { fire: ['fire', 'firetest'] };
 
@@ -62,7 +63,9 @@
     const events = [];
     sorted.forEach((c) => {
       const ev = events.find((e) => e.day === c.day && e.kind === c.kind
-        && c.secs - e.secs <= EVENT_GAP_SECS && c.secs >= e.secs);
+        && c.secs - e.secs <= EVENT_GAP_SECS && c.secs >= e.secs
+        // the record button tapped twice on one camera: two recordings, not one event
+        && !(c.kind === 'manual' && e.cams.some((x) => x.cam === c.cam)));
       const cam = { cam: c.cam, name: c.name, full: c.full, sd: c.sd };
       if (ev) ev.cams.push(cam);
       else events.push({ day: c.day, time: c.time, secs: c.secs, kind: c.kind, cams: [cam] });

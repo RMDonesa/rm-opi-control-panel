@@ -57,6 +57,7 @@ services:
       - /home/orangepi/flask/cctv_ptz_home.py:/home/orangepi/flask/cctv_ptz_home.py:ro
       - /home/orangepi/flask/view_as.py:/home/orangepi/flask/view_as.py:ro
       - /home/orangepi/flask/cctv_audio.py:/home/orangepi/flask/cctv_audio.py:ro
+      - /home/orangepi/flask/cctv_record.py:/home/orangepi/flask/cctv_record.py:ro
       - /home/orangepi/flask/cctv_audio_levels.py:/home/orangepi/flask/cctv_audio_levels.py:ro
       - /home/orangepi/flask/hotspot_enroll.py:/home/orangepi/flask/hotspot_enroll.py:ro
       - /home/orangepi/flask/cctv_cameras.py:/home/orangepi/flask/cctv_cameras.py:ro

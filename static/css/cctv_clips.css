@@ -65,6 +65,7 @@
 .cc-kind--earthquake { --k: var(--color-amber-400, #fbbf24); }
 .cc-kind--fire { --k: var(--color-red-400, #f87171); }
 .cc-kind--firetest { --k: var(--color-violet-400, #a78bfa); }
+.cc-kind--manual { --k: var(--color-teal-300, #5eead4); }
 .cc-cams { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .cc-cam {
   min-width: 44px; min-height: 36px; border-radius: 8px; border: 1px solid var(--cc-line);
