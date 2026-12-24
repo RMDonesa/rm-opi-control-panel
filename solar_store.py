@@ -18,6 +18,7 @@ KEEP_SAMPLE_DAYS = 400
 class SolarStore:
     def __init__(self, path):
         self.path, self._lock = path, threading.Lock()
+        self.sample_writes = 0  # grows with every add_samples, so readers know when to look again
         with self._open() as db:
             db.execute(f"CREATE TABLE IF NOT EXISTS samples (t TEXT PRIMARY KEY, {', '.join(SAMPLE_COLS)}) WITHOUT ROWID")
             db.execute(f"CREATE TABLE IF NOT EXISTS daily (date TEXT PRIMARY KEY, {', '.join(DAILY_COLS)}) WITHOUT ROWID")
@@ -36,6 +37,7 @@ class SolarStore:
         rows = [[s["t"].strftime(STAMP)] + [s.get(c) for c in SAMPLE_COLS] for s in samples]
         with self._open() as db:
             db.executemany(f"INSERT OR IGNORE INTO samples VALUES ({','.join('?' * (len(SAMPLE_COLS) + 1))})", rows)
+        self.sample_writes += 1
 
     def day_samples(self, date):
         with self._open() as db:

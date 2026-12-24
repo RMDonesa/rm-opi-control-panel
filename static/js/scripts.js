@@ -3460,8 +3460,14 @@ function updateIspStatus() {
 // ==========================================
 // UNIFIED GLANCE TELEMETRY WORKER
 // ==========================================
+let glanceSentAt = 0; // 0 = no request on its way
+let glanceRetry = null;
 function updateDashboardGlance() {
     if (!isTabVisible('member-panel-tab') && !isTabVisible('solar-tab')) return; // Pauses when hidden or on other tabs
+    // On a slow link, do not stack a new request on one still on its way
+    if (glanceSentAt && Date.now() - glanceSentAt < 15000) return;
+    const sentAt = glanceSentAt = Date.now();
+    const done = () => { if (glanceSentAt === sentAt) glanceSentAt = 0; };
 
     fetch('/api/glance')
     .then(r => {
@@ -3469,7 +3475,12 @@ function updateDashboardGlance() {
         return r.json();
     })
     .then(res => {
+        done();
         if (res.status !== 'success') return;
+        // Router figures are still being read: ask again before the next 4 s round
+        if (res.pending && !glanceRetry) {
+            glanceRetry = setTimeout(() => { glanceRetry = null; updateDashboardGlance(); }, 1500);
+        }
 
         // 0. Show the stop button on Home only while a siren is active (it is always on the Alerts tab)
         const alarmStopBtn = document.getElementById('member-alarm-stop');
@@ -3543,6 +3554,7 @@ function updateDashboardGlance() {
         }
     })
     .catch(() => {
+        done();
         setSolarStatusBadges('Connection error', true);
         if (typeof window.setPowerAdviceState === 'function') {
             window.setPowerAdviceState('error');
