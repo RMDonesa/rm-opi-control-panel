@@ -1,21 +1,24 @@
 # HANDOFF
 
 - **Date:** 2026-12-24
-- **Current branch:** claude/gracious-feynman-rtq2b2 (code merged to main at `6a3804a` and live on the Pi; only this handoff note is newer)
+- **Current branch:** main (code at `e7df2a1`, pushed and live on the Pi; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Record button on every CCTV camera (grid and fullscreen, all members): tap = NAS records, tap = stop, 10 min limit, same state on every device, "Saved · View", "Manual" chip in Clips.
-  - Checked in Chromium with the real page, Flask module and NAS script and a fake camera stream: start, stop, offline camera, NAS not answering, second device, clip opens; 375px, sideways phone (lite), desktop. Node 61 pass, Python all pass.
-  - Deployed 2026-12-24 by the user (rebuild, NAS script copied). Checked from outside: home 200, live record/clips files identical to main, `/api/cctv_record/status` asks for a login (was 404).
-- **Files modified:** new `cctv_record.py`, `nas/cctv_record.sh`, `static/js/cctv_record.js`, `static/css/cctv_record.css`, tests; `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/cctv_clips{,_model}.js`, `static/css/cctv_clips.css`, docs
+  - Full scan of CCTV and the panel, then nine fixes, merged and deployed (Pi rebuilt, `cctv_record.sh` installed on the NAS, old one kept as `cctv_record.sh.bak-20261224`).
+  - Fire siren: waits at most 4 s for the voice, then goes on. The three warnings (`FIRE_PHRASES`) are saved on the Pi (checked). Logic tested with a fake clock only.
+  - Printer camera timelapse: new `printer_timelapse.py`; live test made a playable 1080p video.
+  - Recording: live test on cam_93 saved; its `_sd` copy was shrunk to 0.68 MB (1.9 MB HD). Start/status races fixed and tested in Linux.
+  - Record button top-left in the grid, camera names in Clips, filters wrap, one fan loop.
+  - Offline cache (`static/sw.js`, scope `/`): live in Chromium; WebKit only against a local server. It never registers in the Claude browser pane (pane limit).
+  - Tests: Python 433 + the own-process files, Node 66, all pass.
+- **Files modified:** `app.py`, `tts_engine.py`, `printer_timelapse.py`, `nas/cctv_record.sh`, `static/sw.js`, `static/js/{scripts,cctv_clips,cctv_clips_model}.js`, `static/css/{cctv_clips,cctv_record}.css`, `templates/index.html`, compose, tests, docs
 - **Not verified / risks:**
-  - Record button: no real recording confirmed yet (camera, go2rtc, Pi to NAS SSH). Several cameras at once = one H.264 conversion each on the NAS; watch its load.
-  - "Unable to play audio" on Speak > This device: fix deployed 2026-12-22, waiting for the user's phone test (plays / "Tap to play" / which error, plus phone and browser). Taglish accuracy unknown.
-  - Carry-over CCTV: no real camera moved with the new joystick code; Talk volume not heard on a real camera; Listen volume not tried on an iPhone; cam_91 mic sends silence (check the Tapo app).
-  - Carry-over solar: advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
-  - Run `tests/test_cctv_nas_scripts.py`, `test_cctv_record_script.py`, `test_cctv_camera_script.py`, `test_printer_video_script.py` and `test_cctv_audio_levels.py` in their own pytest process (`app_harness` blocks subprocesses).
+  - Real siren (Test Fire) not played since the change. Recording's 10-minute stop, several cameras at once and an iPhone not tried live.
+  - Test leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted) and clip `cam_93_222030_manual` (goes after 30 days).
+  - Carry-over: enrolling a device, adding/removing a camera and saved positions 1-4 on real devices; Speak "Unable to play audio" phone test; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
+  - Run these in their own pytest process (`app_harness` blocks subprocesses): `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`. The harness needs numpy and google-auth, else its tests are skipped.
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
 - **Current bug / blocker:** none known.
-- **Exact next step:** user records ~10 s on one real camera and taps "Saved · View"; if it fails, note the message and camera, then run `/mnt/cache_drive/appdata/cctv_clips/cctv_record.sh status` on the NAS and check the Pi log for `[CCTV-RECORD]`.
-- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if the real recording fails
+- **Exact next step:** user presses Test Fire on the Alerts tab (real siren) and confirms siren, voice, siren.
+- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if the siren test fails
