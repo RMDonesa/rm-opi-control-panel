@@ -149,7 +149,9 @@ restore_pihole() {
     fi
     local zip
     zip="$(find "${DUMPS}" -name '*teleporter*.zip' | head -1)"
-    [ -n "${zip}" ] && pihole-FTL --teleporter "${zip}" && systemctl restart pihole-FTL
+    [ -n "${zip}" ] && pihole-FTL --teleporter "${zip}" && systemctl restart pihole-FTL || return 1
+    sleep 5  # DNS must answer before the download
+    pihole -g  # the import brings the list addresses only; this downloads the blocked domains
 }
 
 FAILED=""
