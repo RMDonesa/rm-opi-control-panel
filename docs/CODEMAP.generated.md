@@ -1211,11 +1211,20 @@ Feature-level map: `docs/CODEMAP.md`.
 - 53 thread `loop`
 
 
-## py/make_backup.py (185 lines)
+## py/make_backup.py (93 lines)
 
 **Other top-level functions**
 
-- 117 `main()`
+- 20 `main()`
+
+
+## restore/restore.py (93 lines)
+
+**Other top-level functions**
+
+- 14 `run()`
+- 25 `copy()`
+- 34 `main()`
 
 
 ## tests/app_harness.py (63 lines)
@@ -1545,7 +1554,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `asset_bundle.py` | 114 |  |
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
-| `backup_to_nas.sh` | 113 |  |
+| `backup_to_nas.sh` | 114 |  |
 | `cctv_alarm.py` | 592 |  |
 | `cctv_audio.py` | 205 |  |
 | `cctv_audio_levels.py` | 131 |  |
@@ -1564,7 +1573,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `hotspot_sync.py` | 359 |  |
 | `hub_wake.py` | 123 |  |
 | `jw_charge.py` | 98 |  |
-| `make_system_backup.sh` | 90 |  |
+| `make_system_backup.sh` | 108 |  |
 | `movies_gate.py` | 86 |  |
 | `nas_backup_status.py` | 118 |  |
 | `net_monitor.py` | 106 |  |
@@ -1627,7 +1636,9 @@ Feature-level map: `docs/CODEMAP.md`.
 | `nas/cctv_emergency.sh` | 125 |  |
 | `nas/cctv_record.sh` | 130 |  |
 | `nas/printer_video.sh` | 57 |  |
-| `py/make_backup.py` | 185 |  |
+| `py/make_backup.py` | 93 |  |
+| `restore/restore.py` | 93 |  |
+| `restore/restore_system.sh` | 164 |  |
 | `static/input.css` | 2 |  |
 | `static/sw.js` | 52 |  |
 | `static/css/alert_routes.css` | 35 |  |

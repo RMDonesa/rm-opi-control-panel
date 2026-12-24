@@ -1,24 +1,27 @@
 # HANDOFF
 
 - **Date:** 2026-12-25
-- **Current branch:** main (code at `3ba14d8`, pushed and live on the Pi; this handoff note is newer, docs only)
+- **Current branch:** main (code at `ec5f35f`, pushed and live on the Pi; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Page speed: `asset_bundle.py` combines the CSS/JS tags of `index.html` (68 files to 6). Live at home, single loads: first paint 1.27 s to 0.32 s, full load 1.67 s to 0.65 s. Page files over Cloudflare are not faster (about 0.8-1.1 s).
-  - `/api/glance` no longer waits for the router (saved values, background refresh, `pending` flag): first live data 1.3-2 s to 0.1 s. Solar advice: 30-day profile rebuilt in the background.
-  - Google sign-in: `onGoogleSignIn` is defined before Google's script, so the callback always exists. Error reproduced in a mock with slow scripts, gone after the fix and on the live page.
-  - Tests: Python 444 + the own-process files (13 skipped on the Mac), Node 71, all pass. Mock page compared with the old one at 375 px: same styles, all 19 tabs open.
-- **Files modified:** `asset_bundle.py` (new, in compose volumes), `app.py`, `access_control.py`, `solar_load_advisor.py`, `solar_store.py`, `static/js/scripts.js`, `templates/index.html`, compose, tests, docs
+  - Fresh-OS restore: new `restore/` folder (guide, `restore.py`, `restore_system.sh`, host packages), copied into every panel archive. Both scripts ran without failures on a blank Ubuntu 22.04 virtual machine, using the 2026-12-25 NAS backups. Panel (dummy relay library, no network) and med-reminder started and served pages; databases passed their checks; Homebridge, MariaDB, Pi-hole (1.2 M blocked domains), LIRC and the Obico services ran. The machine and its backup copy were deleted.
+  - System backup now includes the Elegoo bridge script, its token file and Obico version info. Panel archive is mode 600 and records its git commit.
+  - `backup_to_nas.sh`: the redtop pull has a 300 s limit (it used to hang on a Tailscale browser check). Tested against the real hang.
+  - Redtop: user set its Tailscale SSH rule to accept (confirmed on Redtop); its 2026-12-24 backup is on the Pi and NAS, checksums match.
+  - A fresh backup with the 2026-12-22 `.env` is on the NAS (identical to the live file).
+- **Files modified:** `backup_to_nas.sh`, `make_system_backup.sh`, `py/make_backup.py`, `restore/*` (new), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
-  - A real Google sign-in from a signed-out device since the fix.
-  - Live data speed over the web was not timed. The first visit after a panel restart still waits about 1.3 s (probably the solar profile being built).
-  - Speed ideas not done: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` in Nginx Proxy Manager (user's setting).
-  - Carry-over: real siren (Test Fire) not played since its change; recording's 10-minute stop, several cameras at once and an iPhone not tried live.
-  - Carry-over leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted), clip `cam_93_222030_manual` (goes after 30 days).
+  - Restore not tested on real hardware: booting a Pi, relays, Bluetooth (BMS), infrared, printers, Tailscale sign-in. User has no spare SD card.
+  - First scheduled runs of the new scripts: Sat 2026-12-26 02:30 and 02:45, NAS push Sun 2026-12-27 01:30, OneDrive 03:00. Until Sunday the NAS archives hold the earlier restore scripts (then also run `pihole -g` and `usermod -aG bluetooth orangepi`).
+  - An `.env` change is only backed up on the next Saturday, unless `py/make_backup.py` and `backup_to_nas.sh` are run by hand.
+  - The app test suite was not rerun (no app code changed).
+  - Carry-over: real Google sign-in from a signed-out device since its fix; real siren (Test Fire) not played since its change; recording's 10-minute stop, several cameras at once and an iPhone not tried live.
   - Carry-over: enrolling a device, adding/removing a camera and saved positions 1-4 on real devices; Speak "Unable to play audio" phone test; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
-  - Run these in their own pytest process: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`. The harness needs flask, numpy and google-auth, else its tests are skipped.
+  - Carry-over speed ideas: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` in Nginx Proxy Manager (user's setting); live data speed over the web not timed.
+  - Carry-over leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted), clip `cam_93_222030_manual` (goes after 30 days).
+  - Own pytest process each: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`. The harness needs flask, numpy and google-auth, else its tests are skipped.
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
 - **Current bug / blocker:** none known.
-- **Exact next step:** user signs in with Google at `opi.rmdonesa.com` in a private window, then presses Test Fire on the Alerts tab (real siren) and confirms siren, voice, siren.
-- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if either test fails
+- **Exact next step:** on or after Sun 2026-12-27, check that `logs/nas_backup.log` shows no errors and that NAS `opi/flask`, `opi/system` and `opi/redtop` hold the weekend's archives.
+- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if a backup failed
