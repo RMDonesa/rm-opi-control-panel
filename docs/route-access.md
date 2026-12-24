@@ -19,6 +19,7 @@ The "Now" column is what each route did **before** that change.
 | `/login` | POST | UI | open |
 | `/logout` | POST | UI | open |
 | `/static/<path:filename>` | GET | Browser | open |
+| `/static/bundle/<name>` | GET | Browser | open |
 | `/api/cctv_auth` | GET, HEAD | nginx | own 204/401 check, unchanged |
 
 The sign-in page and dashboard are one page, so sign-in needs all of `/static/`.

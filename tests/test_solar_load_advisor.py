@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -233,6 +234,29 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         ])
         cloudy_res = sla.build_load_advice(live, self.store, now=now)
         self.assertLess(cloudy_res["safe_spare_w"], sunny_res["safe_spare_w"])
+
+    def test_old_profile_is_used_while_one_rebuild_runs(self):
+        _seed_history(self.store, self.today)
+        now = datetime(2026, 12, 21, 14, 0)
+        first = sla._load_profile(self.store, now)
+        key = (id(self.store), self.today.isoformat())
+        sla._profile_cache[key] = (sla._profile_cache[key][0] - sla.CACHE_TTL_S - 1, first)
+        with mock.patch.object(sla.threading, "Thread") as thread:
+            self.assertIs(sla._load_profile(self.store, now), first)
+            self.assertIs(sla._load_profile(self.store, now), first)
+        thread.assert_called_once()
+
+    def test_today_is_read_once_until_new_samples(self):
+        _seed_history(self.store, self.today)
+        now = datetime(2026, 12, 21, 14, 0)
+        profile = sla._load_profile(self.store, now)
+        with mock.patch.object(self.store, "day_samples", wraps=self.store.day_samples) as read:
+            sla._today_signals(self.store, now, profile)
+            sla._today_signals(self.store, now, profile)
+            self.assertEqual(read.call_count, 1)
+            self.store.add_samples([{"t": now, "pv_w": 900.0}])
+            sla._today_signals(self.store, now, profile)
+            self.assertEqual(read.call_count, 2)
 
 
 if __name__ == "__main__":

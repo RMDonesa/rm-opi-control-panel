@@ -34,6 +34,7 @@ POLICY = {
     "/tv": PUBLIC,  # light TV page; sends signed-out visitors to the login on /
     "/logout": PUBLIC,
     "/static/<path:filename>": PUBLIC,
+    "/static/bundle/<name>": PUBLIC,  # the same files, combined (asset_bundle.py)
     "/api/cctv_auth": PUBLIC,  # answers 204 or 401 itself, for nginx auth_request
     "/api/movies_auth": PUBLIC,  # same, for movies.rmdonesa.com (movies_gate.py)
     "/movies/go": PUBLIC,  # signed in: ticket to movies; else the "not allowed" page

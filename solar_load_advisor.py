@@ -22,7 +22,7 @@ NIGHT_APPLIANCES = (
     {"id": "ac_living", "label": "Living AC", "watts": 600, "range": "~450–700 W", "note": "Living room AC (on low / eco mode)"},
 )
 APPLIANCES = DAY_APPLIANCES
-_cache_lock, _profile_cache = threading.Lock(), {}
+_cache_lock, _profile_cache, _signals_cache = threading.Lock(), {}, {}
 
 
 def _num(val, default=0.0):
@@ -52,14 +52,22 @@ def _load_profile(store, now):
     key = (id(store), day_iso)
     with _cache_lock:
         hit = _profile_cache.get(key)
-        if hit and now_mono - hit[0] < CACHE_TTL_S:
-            return hit[1]
+        due = hit and now_mono - hit[0] >= CACHE_TTL_S
+        if due:  # hand out the old one; only this caller starts the rebuild (~0.8 s on the Pi)
+            _profile_cache[key] = (now_mono, hit[1])
+    if due:
+        threading.Thread(target=_build_profile, args=(store, now, key), daemon=True).start()
+    return hit[1] if hit else _build_profile(store, now, key) or empty
+
+def _build_profile(store, now, key):
+    """Read 30 days and save the profile under `key`; None when the store cannot be read."""
+    day_iso = key[1]
     try:
         rows = store.recent_samples((now.date() - timedelta(days=HISTORY_DAYS)).isoformat(), day_iso)
         weather = store.weather(day_iso)
         base = health_baseline(store.daily(), store.cleanings()).get("value") or DEFAULT_FACTOR
     except Exception:
-        return empty
+        return None
     grouped, total_by_bin, seen_days = {}, {}, set()
     for r in rows:
         pv = r.get("pv_w")
@@ -75,7 +83,7 @@ def _load_profile(store, now):
     prof = {"bins": bins, "weather": weather, "factor": max(0.45, min(1.05, float(base))), "history_days": len(seen_days)}
     with _cache_lock:
         _profile_cache.clear()
-        _profile_cache[key] = (now_mono, prof)
+        _profile_cache[key] = (time.monotonic(), prof)
     return prof
 
 def _slot_model_w(slot_dt, weather, factor):
@@ -88,6 +96,10 @@ def _slot_model_w(slot_dt, weather, factor):
 
 def _today_signals(store, now, profile):
     """Return (fluctuating, throttled_cap) from today's unthrottled daytime samples."""
+    key = (id(store), getattr(store, "sample_writes", 0), now.strftime("%Y-%m-%d %H:%M"))  # samples come every 5 min, pages ask every 4 s
+    hit = _signals_cache.get("last")
+    if hit and hit[0] == key and hit[1] is profile:
+        return hit[2]
     try:
         rows = store.day_samples(now.date().isoformat()) if store else []
     except Exception:
@@ -109,6 +121,7 @@ def _today_signals(store, now, profile):
         hi, lo, avg = max(recent), min(recent), sum(recent) / len(recent)
         fluctuating = ((hi - lo) / hi >= 0.35 and (hi - lo) >= 500) or (pstdev(recent) / max(avg, 1.0) >= 0.25)
     throttled_cap = max(0.45, min(1.0, median(ratios))) if len(ratios) >= 2 else 1.0
+    _signals_cache["last"] = (key, profile, (fluctuating, throttled_cap))
     return fluctuating, throttled_cap
 
 

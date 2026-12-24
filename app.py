@@ -44,6 +44,7 @@ from librouteros import connect
 from net_monitor import load_net_monitor_config, save_net_monitor_config, start_net_monitor
 import jw_charge
 import access_control
+import asset_bundle
 import safe_fields
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import tts_engine
@@ -257,6 +258,50 @@ def _cache_set(key, value, ttl_seconds):
     return value
 
 
+def _cache_peek(key, max_stale):
+    """The saved value even if it ran out, up to max_stale seconds ago; else None."""
+    now = time.monotonic()
+    with _TTL_CACHE_LOCK:
+        entry = _TTL_CACHE.get(key)
+        if entry and entry[0] + max_stale > now:
+            return entry[1]
+    return None
+
+
+_REFRESHING = set()
+_REFRESHING_LOCK = threading.Lock()
+
+
+def _cached_or_refresh(key, view, max_stale=60):
+    """Never waits: the saved value now, with one background call to `view` (a route that
+    fills `key`) when it ran out. None while nothing recent enough is known."""
+    fresh = _cache_get(key)
+    if fresh is not None:
+        return fresh
+
+    def work():
+        try:
+            with app.app_context():
+                view()
+        except Exception as e:
+            logger.error(f"[CACHE REFRESH] {key}: {e}")
+        finally:
+            with _REFRESHING_LOCK:
+                _REFRESHING.discard(key)
+
+    with _REFRESHING_LOCK:
+        start = key not in _REFRESHING
+        _REFRESHING.add(key)
+    if start:
+        try:
+            threading.Thread(target=work, name=f'Refresh-{key}', daemon=True).start()
+        except RuntimeError as e:
+            logger.error(f"[CACHE REFRESH] {key}: {e}")
+            with _REFRESHING_LOCK:
+                _REFRESHING.discard(key)
+    return _cache_peek(key, max_stale)
+
+
 def _cache_invalidate(*keys):
     with _TTL_CACHE_LOCK:
         for k in keys:
@@ -295,6 +340,7 @@ def enforce_auth_session():
 # Deny by default (see access_control.py). Must stay between the two checks around it: it needs
 # the validated session above, and the real Host header that the fallback below overwrites.
 access_control.init_app(app)
+page_bundle = asset_bundle.init_app(app)
 
 @app.before_request
 def enforce_proxy_host_fallback():
@@ -683,7 +729,8 @@ def robots_txt():
 def home():
     fan_settings = load_fan_settings()
     fan_disabled = not fan_settings["fan_enabled"]
-    resp = make_response(render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC, disk2_installed=DISK2_INSTALLED, tts_voices=tts_engine.TTS_VOICES, tts_voice_groups=tts_engine.TTS_VOICE_GROUPS))
+    page = render_template('index.html', fan_settings=fan_settings, fan_disabled=fan_disabled, google_client_id=GOOGLE_CLIENT_ID, show_legacy_cloud_sync=SHOW_LEGACY_CLOUD_SYNC, disk2_installed=DISK2_INSTALLED, tts_voices=tts_engine.TTS_VOICES, tts_voice_groups=tts_engine.TTS_VOICE_GROUPS)
+    resp = make_response(page_bundle.apply(page))
     # Never serve the page shell from browser cache/bfcache (Back after logout).
     resp.headers['Cache-Control'] = 'no-store'
     return resp
@@ -3536,21 +3583,10 @@ def get_dashboard_glance():
     except Exception:
         isp_data = {"PLDT": "offline", "DITO": "offline", "Converge": "offline"}
 
-    # 2. DITO Telemetry
-    dito_payload = {}
-    try:
-        dito_resp = get_dito_telemetry()
-        dito_payload = dito_resp.get_json() or {}
-    except Exception as e:
-        logger.error(f"[GLANCE DITO] Error: {e}")
-
-    # 3. PLDT Netwatch ICMP
-    icmp_payload = {}
-    try:
-        icmp_resp = get_pldt_icmp()
-        icmp_payload = icmp_resp.get_json() or {}
-    except Exception as e:
-        logger.error(f"[GLANCE ICMP] Error: {e}")
+    # 2-3. DITO usage and PLDT netwatch: a router login takes 1-2 s, so it runs in the
+    # background and solar never waits for it. The page asks again soon while one is pending.
+    dito_payload = _cached_or_refresh('dito_telemetry', get_dito_telemetry)
+    icmp_payload = _cached_or_refresh('pldt_icmp', get_pldt_icmp)
 
     # 4. Plain-English Solar & Battery Load Forecast
     power_advice = {}
@@ -3564,8 +3600,9 @@ def get_dashboard_glance():
         "solar": solar_live_data,
         "power_advice": power_advice,
         "isp": isp_data,
-        "dito": dito_payload,
-        "icmp": icmp_payload,
+        "dito": dito_payload or {},
+        "icmp": icmp_payload or {},
+        "pending": dito_payload is None or icmp_payload is None,
         "emergency_running": bool(globals().get("IS_EARTHQUAKE_RUNNING", False))
     })
         

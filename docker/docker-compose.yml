@@ -39,6 +39,7 @@ services:
       - /home/orangepi/flask/jw_charge.py:/home/orangepi/flask/jw_charge.py:ro
       - /home/orangepi/flask/auth_sessions.py:/home/orangepi/flask/auth_sessions.py:ro
       - /home/orangepi/flask/access_control.py:/home/orangepi/flask/access_control.py:ro
+      - /home/orangepi/flask/asset_bundle.py:/home/orangepi/flask/asset_bundle.py:ro
       - /home/orangepi/flask/safe_fields.py:/home/orangepi/flask/safe_fields.py:ro
       - /home/orangepi/flask/spotify_hub.py:/home/orangepi/flask/spotify_hub.py:ro
       - /home/orangepi/flask/hub_wake.py:/home/orangepi/flask/hub_wake.py:ro
