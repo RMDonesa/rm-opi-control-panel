@@ -93,6 +93,27 @@
   <script src="/static/js/tts_mic.js?v=4" defer></script>
   <script src="/static/js/spotify_player.js?v=5" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
+  <script>
+    // Google's script may arrive before scripts.js and drops a callback that does not exist
+    // yet (the button then does nothing). This one always exists and waits for the real one.
+    function onGoogleSignIn(response) {
+      var passed = false;
+      function pass() {
+        if (passed) return;
+        passed = true;
+        if (typeof handleGoogleAuthResponse === 'function') return handleGoogleAuthResponse(response);
+        var err = document.getElementById('error-message');
+        if (!err) return;
+        err.textContent = 'The page did not load completely. Reload it, then sign in again.';
+        err.classList.remove('hidden');
+      }
+      // Deferred scripts have all run by DOMContentLoaded.
+      if (typeof handleGoogleAuthResponse !== 'function' && document.readyState !== 'complete') {
+        document.addEventListener('DOMContentLoaded', pass);
+        window.addEventListener('load', pass); // in case that moment has just passed
+      } else pass();
+    }
+  </script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- PWA Settings -->
     <link rel="manifest" href="/static/manifest.json">
@@ -121,7 +142,7 @@
      data-client_id="{{ google_client_id }}"
      data-context="signin"
      data-ux_mode="popup"
-     data-callback="handleGoogleAuthResponse"
+     data-callback="onGoogleSignIn"
      data-auto_select="false"
      data-auto_prompt="false"
      data-itp_support="true"

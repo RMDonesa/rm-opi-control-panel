@@ -1701,7 +1701,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/tv_idle.js` | 113 |  |
 | `static/js/tv_redirect.js` | 31 |  |
 | `static/js/view_as.js` | 41 |  |
-| `templates/index.html` | 2539 | RM OPi Control Panel |
+| `templates/index.html` | 2560 | RM OPi Control Panel |
 | `templates/movies_denied.html` | 72 | Not allowed · RM Movies |
 | `templates/tv.html` | 92 | RM OPi · TV |
 | `tests/app_harness.py` | 63 |  |
@@ -1713,6 +1713,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/christmas.test.js` | 22 |  |
 | `tests/enroll_escaping.test.js` | 70 |  |
 | `tests/enroll_scan.test.js` | 59 |  |
+| `tests/google_signin.test.js` | 59 |  |
 | `tests/lite_mode.test.js` | 33 |  |
 | `tests/power_advice.test.js` | 26 |  |
 | `tests/printer_videos_model.test.js` | 54 |  |
@@ -1781,111 +1782,111 @@ Feature-level map: `docs/CODEMAP.md`.
 ## med_reminder/templates/now.html (75 lines)
 
 
-## templates/index.html (2539 lines)
+## templates/index.html (2560 lines)
 
 **Tabs** (start line of each `<div id="...-tab">`; it ends just before the next one)
 
 | Line | Tab id |
 | --- | --- |
-| 197 | `member-panel-tab` |
-| 399 | `relay-control-tab` |
-| 433 | `solar-tab` |
-| 629 | `tts-tab` |
-| 769 | `nas-tab` |
-| 977 | `cctv-tab` |
-| 1026 | `printers-tab` |
-| 1390 | `mikrotik-tab` |
-| 1439 | `backup-tab` |
-| 1449 | `unraid-tab` |
-| 1475 | `settings-tab` |
-| 1664 | `alerts-tab` |
-| 2006 | `james-watt-tab` |
-| 2148 | `info-tab` |
-| 2179 | `enroll-devices-tab` |
-| 2254 | `wifi-codes-tab` |
-| 2273 | `hotlines-tab` |
+| 218 | `member-panel-tab` |
+| 420 | `relay-control-tab` |
+| 454 | `solar-tab` |
+| 650 | `tts-tab` |
+| 790 | `nas-tab` |
+| 998 | `cctv-tab` |
+| 1047 | `printers-tab` |
+| 1411 | `mikrotik-tab` |
+| 1460 | `backup-tab` |
+| 1470 | `unraid-tab` |
+| 1496 | `settings-tab` |
+| 1685 | `alerts-tab` |
+| 2027 | `james-watt-tab` |
+| 2169 | `info-tab` |
+| 2200 | `enroll-devices-tab` |
+| 2275 | `wifi-codes-tab` |
+| 2294 | `hotlines-tab` |
 
 **Landmark comments**
 
-- 97 <!-- PWA Settings -->
-- 195 <!-- 1. MEMBER TAB -->
-- 394 <!-- 2. SYSTEM RESOURCES TAB -->
-- 398 <!-- 5. MANUAL RELAY TAB -->
-- 405 <!-- Empty container for JavaScript to populate safely -->
-- 409 <!-- 3. TUYA DEVICES TAB -->
-- 431 <!-- 7. SOLAR TAB (Full Hardware & Telemetry Details) -->
-- 470 <!-- Solar health: cleaning, strings, inverter, grid, battery (solar_health -->
-- 514 <!-- Inverter and battery alarms (solar_alarms.js) -->
-- 529 <!-- Expanded 8-Card Detailed Telemetry -->
-- 577 <!-- Chart Toggle Chips -->
-- 611 <!-- INVERTER & BMS HEALTH METRICS GRAPH -->
-- 623 <!-- 9.  EMERGENCY SETTINGS TAB -->
-- 627 <!-- 10. SPEAKER TAB -->
-- 633 <!-- Message box: type, or talk with the mic (tts_mic.js; mic stays hidden  -->
-- 650 <!-- Output (also used by saved phrases and sounds). The checkbox is what s -->
-- 674 <!-- Voice settings (collapsed by default; tts_speak.js) -->
-- 730 <!-- ADD SAVED PHRASE MODAL -->
-- 767 <!-- 11. NAS TAB -->
-- 793 <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/ -->
-- 898 <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py wh -->
-- 975 <!-- 12. CCTV TAB -->
-- 979 <!-- One line: alarm status + gear menu, cameras per page, HD, clips, close -->
-- 1025 <!-- 12.5 3D PRINTER CAM TAB -->
-- 1036 <!-- Snapmaker U1 Card -->
-- 1161 <!-- Elegoo Centauri Carbon 2 Card -->
-- 1271 <!-- Tapo C100 Stream & Timelapse -->
-- 1291 <!-- Recording Indicator Badge -->
-- 1300 <!-- Live Stream Screen -->
-- 1311 <!-- Action Controls with Auto-Stop Timer -->
-- 1353 <!-- Saved Recordings & Timelapses Explorer -->
-- 1386 <!-- 13. MIKROTIK TAB -->
-- 1388 <!-- 13. MIKROTIK TAB -->
-- 1393 <!-- Router Switcher Pill Toggle Inside Tab -->
-- 1403 <!-- Priority Scripts Box -->
-- 1411 <!-- Other Scripts Box -->
-- 1419 <!-- System Telemetry -->
-- 1427 <!-- Backups Section -->
-- 1436 <!-- 14. BACKUP TAB (legacy rclone bisync; shown only when SHOW_LEGACY_CLOU -->
-- 1447 <!-- 15. UNRAID TAB -->
-- 1473 <!-- 16. SETTINGS TAB -->
-- 1521 <!-- Spotify on the Nest Hub -->
-- 1578 <!-- DITO Mobile Data Budget Config -->
-- 1661 <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
-- 1662 <!-- 8. ALERTS (Settings → Alerts sub-tab; group in tab_groups.js) -->
-- 1666 <!-- Where each alert goes (alert_routes.js) -->
-- 1718 <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
-- 1737 <!-- Added Column Header -->
-- 1742 <!-- Dynamic schedule rows load here -->
-- 1753 <!-- Phone notifications (ntfy_alerts.js) -->
-- 1765 <!-- NEW LED STATUS INDICATOR -->
-- 1812 <!-- CCTV alarm settings (Settings → Camera alarm sub-tab; cctv_alarm.js).  -->
-- 1815 <!-- Joystick return-home time (cctv_ptz_settings.js). Outside the alarm fo -->
-- 1895 <!-- 4. FAN SETTINGS TAB -->
-- 1898 <!-- 1. CPU FAN BOX -->
-- 1932 <!-- 2. INVERTER SMART TUYA FAN BOX -->
-- 2004 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
-- 2040 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
-- 2146 <!-- 17. ENERGY MONITOR TAB -->
-- 2177 <!-- 18. ENROLL DEVICE TAB -->
-- 2204 <!-- Primary Detected New IoT Devices Table -->
-- 2224 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
-- 2253 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
-- 2272 <!-- 20. EMERGENCY HOTLINES TAB -->
-- 2323 <!-- VIEW 2: In-Page Detail View -->
-- 2359 <!-- QR Code & Link Modal -->
-- 2367 <!-- QR Code Container -->
-- 2370 <!-- Action Buttons Row -->
-- 2391 <!-- App setup window (app_setup.js sets the download links for the device) -->
-- 2440 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
-- 2451 <!-- Translucent Floating Edge Navigation Buttons -->
+- 118 <!-- PWA Settings -->
+- 216 <!-- 1. MEMBER TAB -->
+- 415 <!-- 2. SYSTEM RESOURCES TAB -->
+- 419 <!-- 5. MANUAL RELAY TAB -->
+- 426 <!-- Empty container for JavaScript to populate safely -->
+- 430 <!-- 3. TUYA DEVICES TAB -->
+- 452 <!-- 7. SOLAR TAB (Full Hardware & Telemetry Details) -->
+- 491 <!-- Solar health: cleaning, strings, inverter, grid, battery (solar_health -->
+- 535 <!-- Inverter and battery alarms (solar_alarms.js) -->
+- 550 <!-- Expanded 8-Card Detailed Telemetry -->
+- 598 <!-- Chart Toggle Chips -->
+- 632 <!-- INVERTER & BMS HEALTH METRICS GRAPH -->
+- 644 <!-- 9.  EMERGENCY SETTINGS TAB -->
+- 648 <!-- 10. SPEAKER TAB -->
+- 654 <!-- Message box: type, or talk with the mic (tts_mic.js; mic stays hidden  -->
+- 671 <!-- Output (also used by saved phrases and sounds). The checkbox is what s -->
+- 695 <!-- Voice settings (collapsed by default; tts_speak.js) -->
+- 751 <!-- ADD SAVED PHRASE MODAL -->
+- 788 <!-- 11. NAS TAB -->
+- 814 <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/ -->
+- 919 <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py wh -->
+- 996 <!-- 12. CCTV TAB -->
+- 1000 <!-- One line: alarm status + gear menu, cameras per page, HD, clips, close -->
+- 1046 <!-- 12.5 3D PRINTER CAM TAB -->
+- 1057 <!-- Snapmaker U1 Card -->
+- 1182 <!-- Elegoo Centauri Carbon 2 Card -->
+- 1292 <!-- Tapo C100 Stream & Timelapse -->
+- 1312 <!-- Recording Indicator Badge -->
+- 1321 <!-- Live Stream Screen -->
+- 1332 <!-- Action Controls with Auto-Stop Timer -->
+- 1374 <!-- Saved Recordings & Timelapses Explorer -->
+- 1407 <!-- 13. MIKROTIK TAB -->
+- 1409 <!-- 13. MIKROTIK TAB -->
+- 1414 <!-- Router Switcher Pill Toggle Inside Tab -->
+- 1424 <!-- Priority Scripts Box -->
+- 1432 <!-- Other Scripts Box -->
+- 1440 <!-- System Telemetry -->
+- 1448 <!-- Backups Section -->
+- 1457 <!-- 14. BACKUP TAB (legacy rclone bisync; shown only when SHOW_LEGACY_CLOU -->
+- 1468 <!-- 15. UNRAID TAB -->
+- 1494 <!-- 16. SETTINGS TAB -->
+- 1542 <!-- Spotify on the Nest Hub -->
+- 1599 <!-- DITO Mobile Data Budget Config -->
+- 1682 <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
+- 1683 <!-- 8. ALERTS (Settings → Alerts sub-tab; group in tab_groups.js) -->
+- 1687 <!-- Where each alert goes (alert_routes.js) -->
+- 1739 <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
+- 1758 <!-- Added Column Header -->
+- 1763 <!-- Dynamic schedule rows load here -->
+- 1774 <!-- Phone notifications (ntfy_alerts.js) -->
+- 1786 <!-- NEW LED STATUS INDICATOR -->
+- 1833 <!-- CCTV alarm settings (Settings → Camera alarm sub-tab; cctv_alarm.js).  -->
+- 1836 <!-- Joystick return-home time (cctv_ptz_settings.js). Outside the alarm fo -->
+- 1916 <!-- 4. FAN SETTINGS TAB -->
+- 1919 <!-- 1. CPU FAN BOX -->
+- 1953 <!-- 2. INVERTER SMART TUYA FAN BOX -->
+- 2025 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
+- 2061 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
+- 2167 <!-- 17. ENERGY MONITOR TAB -->
+- 2198 <!-- 18. ENROLL DEVICE TAB -->
+- 2225 <!-- Primary Detected New IoT Devices Table -->
+- 2245 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
+- 2274 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
+- 2293 <!-- 20. EMERGENCY HOTLINES TAB -->
+- 2344 <!-- VIEW 2: In-Page Detail View -->
+- 2380 <!-- QR Code & Link Modal -->
+- 2388 <!-- QR Code Container -->
+- 2391 <!-- Action Buttons Row -->
+- 2412 <!-- App setup window (app_setup.js sets the download links for the device) -->
+- 2461 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
+- 2472 <!-- Translucent Floating Edge Navigation Buttons -->
 
 **Modals**
 
-- 731 modal `tts-phrase-modal`
-- 2340 modal `safety-modal`
-- 2344 modal `modal-filename`
-- 2360 modal `qr-modal`
-- 2385 modal `modal-toast-msg`
+- 752 modal `tts-phrase-modal`
+- 2361 modal `safety-modal`
+- 2365 modal `modal-filename`
+- 2381 modal `qr-modal`
+- 2406 modal `modal-toast-msg`
 
 
 ## templates/movies_denied.html (72 lines)
@@ -2855,6 +2856,13 @@ Feature-level map: `docs/CODEMAP.md`.
 - 11 `settle()`
 - 13 `setup()`
 - 16 `el()`
+
+
+## tests/google_signin.test.js (59 lines)
+
+**Functions**
+
+- 10 `page()`
 
 
 ## tests/lite_mode.test.js (33 lines)
