@@ -1,5 +1,9 @@
 /* CCTV tab: cameras per page (static/js/cctv_views.js) and Settings → CCTV → Cameras. */
 .cctv-bar { display: flex; align-items: center; gap: 4px; height: 40px; flex: none; color: var(--ink); }
+/* No entrance animation (nav.css): it leaves a layer of its own, and the gear menu and page
+   arrows would then open behind the cameras. */
+#cctv-tab:not(.hidden) > .cctv-bar { animation: none; }
+#cctv-tab:has(.cctv-card.is-fullscreen) .cctv-pager { display: none; }
 .cctv-bar__gap { flex: 1; }
 .cctv-bar .ca-seg { flex: none; }
 .cctv-bar #cctv-views .ca-seg-btn { min-width: 28px; min-height: 32px; padding: 0 5px; }

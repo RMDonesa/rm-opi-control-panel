@@ -1562,7 +1562,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/cctv_audio.css` | 63 |  |
 | `static/css/cctv_clips.css` | 94 |  |
 | `static/css/cctv_ptz.css` | 114 |  |
-| `static/css/cctv_views.css` | 99 |  |
+| `static/css/cctv_views.css` | 103 |  |
 | `static/css/christmas.css` | 57 |  |
 | `static/css/custom.css` | 253 |  |
 | `static/css/home.css` | 427 |  |
