@@ -107,6 +107,7 @@
 /* Phone held sideways: keep the whole pad on screen under the browser's own bars */
 @media (max-height: 420px) {
   .ptz-wrap { --ptz-size: 36px; }
-  .ptz-pad { gap: 6px; }
+  .ptz-pad { gap: 6px; width: 210px; max-width: none; }
+  .ptz-status { max-width: none; white-space: nowrap; }
   .ptz-positions .ptz-btn { height: 36px; }
 }

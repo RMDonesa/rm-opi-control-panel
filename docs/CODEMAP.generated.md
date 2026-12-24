@@ -1561,7 +1561,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/bg_pattern.css` | 40 |  |
 | `static/css/cctv_audio.css` | 63 |  |
 | `static/css/cctv_clips.css` | 94 |  |
-| `static/css/cctv_ptz.css` | 113 |  |
+| `static/css/cctv_ptz.css` | 114 |  |
 | `static/css/cctv_views.css` | 55 |  |
 | `static/css/christmas.css` | 57 |  |
 | `static/css/custom.css` | 265 |  |
