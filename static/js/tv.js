@@ -1,7 +1,7 @@
 /* TV page (/tv): big tiles for a remote control. View only: reads /api/glance and
    /api/cctv_frame, never changes anything. Pure helpers are exported for node tests. */
 (function (root) {
-  const CAMS = ['cam_49', 'cam_54', 'cam_79', 'cam_91'];
+  const CAMS = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91'];
   const STALE_MS = 3 * 60 * 1000; // solar updates every ~60 s on the server
   const GLANCE_MS = 10000;
   const FRAME_MS = 2000;

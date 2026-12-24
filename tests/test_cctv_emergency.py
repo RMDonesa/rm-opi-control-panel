@@ -87,7 +87,7 @@ class TestWatcher(unittest.TestCase):
         sim = Sim(active_until=1060)  # siren runs 60 s
         rec = make(sim)
         self.assertEqual(run_sync(rec, "fire"), "started")
-        self.assertIn(" start fire 1800 cam_49 cam_54 cam_79 cam_91", sim.calls[0][1])
+        self.assertIn(" start fire 1800 cam_49 cam_54 cam_79 cam_93 cam_91", sim.calls[0][1])
         stop_t, stop_cmd = sim.calls[-1]
         self.assertTrue(stop_cmd.endswith(" stop"))
         self.assertGreaterEqual(stop_t, 1060 + 180)

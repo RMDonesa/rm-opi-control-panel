@@ -3032,7 +3032,7 @@ def handle_cctv_tuya_config():
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.settimeout(0.5)
             if sock.connect_ex(('10.0.100.5', 8888)) == 0:
-                camera_list = ['cam_49', 'cam_54', 'cam_79', 'cam_91']
+                camera_list = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91']
     except Exception as e: logger.error(f"[CCTV-TUYA] Streams load exception: {e}")
     return jsonify({"mappings": mappings, "discovered_cameras": camera_list})
 

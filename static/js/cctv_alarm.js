@@ -42,10 +42,15 @@
       });
       return list;
     }
-    Object.values((lastData && lastData.cameras) || {}).forEach((c) => {
+    camsTapoLast(lastData && lastData.cameras).forEach((c) => {
       list.push({ id: c.id, name: c.name || c.id });
     });
     return list;
+  }
+
+  // Flask sends object keys sorted; the panel shows the Tapo last, after the iCSee cameras.
+  function camsTapoLast(cameras) {
+    return Object.values(cameras || {}).sort((a, b) => (a.type === 'tapo') - (b.type === 'tapo'));
   }
 
   function buildCamOptionsHtml(selected) {
@@ -227,7 +232,7 @@
 
     const camList = $('ca-cam-list');
     if (camList) {
-      camList.innerHTML = Object.values(data.cameras || {}).map((c) => {
+      camList.innerHTML = camsTapoLast(data.cameras).map((c) => {
         const cls = c.state === 'connected' ? 'ok'
           : (c.state === 'locked' || c.state === 'connecting') ? 'warn'
           : c.state === 'disabled' ? 'off' : 'bad';

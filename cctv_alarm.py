@@ -25,6 +25,7 @@ DEFAULT_CAMERAS = {
     "cam_49": {"name": "Camera 49", "ip": "10.0.100.49", "type": "icsee", "enabled": True, "filter_mode": "default"},
     "cam_54": {"name": "Camera 54", "ip": "10.0.100.54", "type": "icsee", "enabled": True, "filter_mode": "default"},
     "cam_79": {"name": "Camera 79", "ip": "10.0.100.79", "type": "icsee", "enabled": True, "filter_mode": "default"},
+    "cam_93": {"name": "Garden", "ip": "10.0.100.93", "type": "icsee", "enabled": True, "filter_mode": "default"},
     "cam_91": {"name": "Camera 91", "ip": "10.0.100.91", "type": "tapo", "enabled": True, "filter_mode": "default"},
 }
 

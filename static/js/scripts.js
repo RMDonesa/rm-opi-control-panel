@@ -4476,6 +4476,7 @@ function loadAutomatedCctvGrid() {
         cam_49_low: {},
         cam_54_low: {},
         cam_79_low: {},
+        cam_93_low: {},
         cam_91_low: {}
     });
 

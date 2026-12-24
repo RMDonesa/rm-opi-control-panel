@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 KIND_RE = re.compile(r"^[a-z]{1,12}$")
 DEFAULT_SCRIPT = "/mnt/cache_drive/appdata/cctv_clips/cctv_emergency.sh"
-DEFAULT_CAMS = ("cam_49", "cam_54", "cam_79", "cam_91")
+DEFAULT_CAMS = ("cam_49", "cam_54", "cam_79", "cam_93", "cam_91")
 TAIL_SECONDS = 180
 CAP_SECONDS = 1800
 POLL_SECONDS = 5

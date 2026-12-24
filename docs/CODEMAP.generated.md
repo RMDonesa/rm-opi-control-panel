@@ -368,23 +368,23 @@ Feature-level map: `docs/CODEMAP.md`.
 - 11 `load()`
 
 
-## cctv_alarm.py (577 lines)
+## cctv_alarm.py (578 lines)
 
 **Other top-level functions**
 
-- 48 `_parse_hhmm()`
-- 57 `_valid_hhmm()`
-- 68 `_normalize_methods()`
-- 79 `is_time_in_window()`
-- 87 `_effective_schedules()`
-- 101 `get_active_methods()`
-- 127 `is_armed_now()`
-- 151 `format_announcement()`
-- 158 `effective_camera_filter()`
-- 167 `build_cache_phrases()`
-- 188 `_normalize_schedules()`
-- 215 `_normalize_config()`
-- 554 `status_for_role()`
+- 49 `_parse_hhmm()`
+- 58 `_valid_hhmm()`
+- 69 `_normalize_methods()`
+- 80 `is_time_in_window()`
+- 88 `_effective_schedules()`
+- 102 `get_active_methods()`
+- 128 `is_armed_now()`
+- 152 `format_announcement()`
+- 159 `effective_camera_filter()`
+- 168 `build_cache_phrases()`
+- 189 `_normalize_schedules()`
+- 216 `_normalize_config()`
+- 555 `status_for_role()`
 
 
 ## cctv_audio.py (205 lines)
@@ -1396,7 +1396,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `auth_sessions.py` | 94 |  |
 | `backup_config.py` | 22 |  |
 | `backup_to_nas.sh` | 113 |  |
-| `cctv_alarm.py` | 577 |  |
+| `cctv_alarm.py` | 578 |  |
 | `cctv_audio.py` | 205 |  |
 | `cctv_audio_levels.py` | 131 |  |
 | `cctv_clients.py` | 352 |  |
@@ -1503,7 +1503,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/cctv-mse.js` | 284 |  |
 | `static/js/cctv-player.js` | 349 |  |
 | `static/js/cctv-preview.js` | 74 |  |
-| `static/js/cctv_alarm.js` | 461 |  |
+| `static/js/cctv_alarm.js` | 466 |  |
 | `static/js/cctv_audio.js` | 188 |  |
 | `static/js/cctv_audio_levels.js` | 102 |  |
 | `static/js/cctv_clips.js` | 193 |  |
@@ -1523,7 +1523,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/printer_videos.js` | 245 |  |
 | `static/js/printer_videos_model.js` | 87 |  |
 | `static/js/reveal.js` | 9 |  |
-| `static/js/scripts.js` | 6182 |  |
+| `static/js/scripts.js` | 6183 |  |
 | `static/js/settings_subtabs.js` | 61 |  |
 | `static/js/solar_alarms.js` | 96 |  |
 | `static/js/solar_health.js` | 238 |  |
@@ -1805,7 +1805,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 61 `stop()`
 
 
-## static/js/cctv_alarm.js (461 lines)
+## static/js/cctv_alarm.js (466 lines)
 
 **Functions**
 
@@ -1813,28 +1813,29 @@ Feature-level map: `docs/CODEMAP.md`.
 - 20 `setFeedback()`
 - 27 `setStatusPill()`
 - 35 `currentCameraOptions()`
-- 51 `buildCamOptionsHtml()`
-- 57 `syncScheduleCamLabels()`
-- 65 `createScheduleRowEl()`
-- 90 `updateEmptyScheduleNotice()`
-- 105 `addCctvScheduleRow()`
-- 114 `removeCctvScheduleRow()`
-- 123 `isAdminUser()`
-- 129 `syncAdminVisibility()`
-- 150 `renderBar()`
-- 188 `renderForm()`
-- 268 `renderEvents()`
-- 287 `apiJson()`
-- 300 `fetchStatus()`
-- 313 `setCctvAlarmMode()`
-- 327 `saveCctvAlarmConfig()`
-- 376 `testCctvAlarmChannel()`
-- 396 `openCctvAlarmSettings()`
-- 401 `toggleCctvAlarmDrawer()`
-- 405 `watchSettingsPage()`
-- 409 `check()`
-- 425 `startCctvAlarmPolling()`
-- 437 `stopCctvAlarmPolling()`
+- 52 `camsTapoLast()`
+- 56 `buildCamOptionsHtml()`
+- 62 `syncScheduleCamLabels()`
+- 70 `createScheduleRowEl()`
+- 95 `updateEmptyScheduleNotice()`
+- 110 `addCctvScheduleRow()`
+- 119 `removeCctvScheduleRow()`
+- 128 `isAdminUser()`
+- 134 `syncAdminVisibility()`
+- 155 `renderBar()`
+- 193 `renderForm()`
+- 273 `renderEvents()`
+- 292 `apiJson()`
+- 305 `fetchStatus()`
+- 318 `setCctvAlarmMode()`
+- 332 `saveCctvAlarmConfig()`
+- 381 `testCctvAlarmChannel()`
+- 401 `openCctvAlarmSettings()`
+- 406 `toggleCctvAlarmDrawer()`
+- 410 `watchSettingsPage()`
+- 414 `check()`
+- 430 `startCctvAlarmPolling()`
+- 442 `stopCctvAlarmPolling()`
 
 
 ## static/js/cctv_audio.js (188 lines)
@@ -2116,7 +2117,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 3 `toggleReveal()`
 
 
-## static/js/scripts.js (6182 lines)
+## static/js/scripts.js (6183 lines)
 
 **Sections**
 
@@ -2142,14 +2143,14 @@ Feature-level map: `docs/CODEMAP.md`.
 - 2727 section: CCTV TUYA MAPPING AUTOMATION ENGINE (NICKNAMES)
 - 3463 section: UNIFIED GLANCE TELEMETRY WORKER
 - 3962 section: 20. GOODWE SOLAR GRAPH
-- 4604 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
-- 4852 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
-- 5418 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
-- 5595 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
-- 5690 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
-- 5976 section: URL Hash Tab Router & Refresh Persistence
-- 5997 section: James Watt Ideal Diode Discharge Control
-- 6118 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
+- 4605 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
+- 4853 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
+- 5419 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
+- 5596 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
+- 5691 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
+- 5977 section: URL Hash Tab Router & Refresh Persistence
+- 5998 section: James Watt Ideal Diode Discharge Control
+- 6119 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
 
 **Functions**
 
@@ -2310,58 +2311,58 @@ Feature-level map: `docs/CODEMAP.md`.
 - 4435 `initRelayGrid()`
 - 4439 `renderRow()`
 - 4469 `loadAutomatedCctvGrid()`
-- 4500 `renderCctvFrames()`
-- 4586 `toggleCctvStreamQuality()`
-- 4608 `destroyAllCctvStreams()`
-- 4636 `parkCctvStreams()`
-- 4642 `closeCctvModal()`
-- 4655 `openCctvConsoleWithTimeout()`
-- 4700 `setLoginState()`
-- 4712 `handleGoogleAuthResponse()`
-- 4763 `loadEarthquakeSettings()`
-- 4789 `saveEarthquakeSettings()`
-- 4806 `stopEarthquakeAlarm()`
-- 4813 `testEarthquakeTrigger()`
-- 4819 `testFireTrigger()`
-- 4831 `pollEmergencyStatus()`
-- 5090 `showHotlineDetails()`
-- 5166 `backToHotlineCategories()`
-- 5174 `confirmDial()`
-- 5180 `triggerMenuNudge()`
-- 5188 `setupMenuNudgeCancellation()`
-- 5194 `killAnimation()`
-- 5209 `setupSwipeTabNavigation()`
-- 5219 `navigateTabs()`
-- 5267 `isZoomed()`
-- 5268 `swipeBlocked()`
-- 5338 `submitTvQuickConnect()`
-- 5377 `initSwipeHint()`
-- 5399 `dismissSwipeHint()`
-- 5423 `initCam3dTab()`
-- 5448 `teardownCam3dTab()`
-- 5461 `checkCam3dStatus()`
-- 5509 `triggerCam3dTimelapse()`
-- 5539 `renderVideoList()`
-- 5565 `toggleSelectAllVideos()`
-- 5569 `deleteSelectedVideos()`
-- 5599 `initPrinterTelemetry()`
-- 5606 `togglePrinterMonitoring()`
-- 5620 `powerOffPrinter()`
-- 5649 `powerOnPrinter()`
-- 5692 `populatePrinterDropdownsFromCctvCache()`
-- 5726 `fetchPrinterStatus()`
-- 5902 `savePrinterRule()`
-- 5978 `initHashTabRouter()`
-- 5999 `updateJwDischargeBadge()`
-- 6011 `initJwDischargeUI()`
-- 6033 `saveJwDischargeConfig()`
-- 6043 `jwDischargeAction()`
-- 6079 `changeCctvStreamMode()`
-- 6089 `forceAutoplayCctvIframe()`
-- 6093 `kickVideo()`
-- 6122 `togglePrinterCamera()`
-- 6145 `pullFrame()`
-- 6174 `switchElegooCamSource()`
+- 4501 `renderCctvFrames()`
+- 4587 `toggleCctvStreamQuality()`
+- 4609 `destroyAllCctvStreams()`
+- 4637 `parkCctvStreams()`
+- 4643 `closeCctvModal()`
+- 4656 `openCctvConsoleWithTimeout()`
+- 4701 `setLoginState()`
+- 4713 `handleGoogleAuthResponse()`
+- 4764 `loadEarthquakeSettings()`
+- 4790 `saveEarthquakeSettings()`
+- 4807 `stopEarthquakeAlarm()`
+- 4814 `testEarthquakeTrigger()`
+- 4820 `testFireTrigger()`
+- 4832 `pollEmergencyStatus()`
+- 5091 `showHotlineDetails()`
+- 5167 `backToHotlineCategories()`
+- 5175 `confirmDial()`
+- 5181 `triggerMenuNudge()`
+- 5189 `setupMenuNudgeCancellation()`
+- 5195 `killAnimation()`
+- 5210 `setupSwipeTabNavigation()`
+- 5220 `navigateTabs()`
+- 5268 `isZoomed()`
+- 5269 `swipeBlocked()`
+- 5339 `submitTvQuickConnect()`
+- 5378 `initSwipeHint()`
+- 5400 `dismissSwipeHint()`
+- 5424 `initCam3dTab()`
+- 5449 `teardownCam3dTab()`
+- 5462 `checkCam3dStatus()`
+- 5510 `triggerCam3dTimelapse()`
+- 5540 `renderVideoList()`
+- 5566 `toggleSelectAllVideos()`
+- 5570 `deleteSelectedVideos()`
+- 5600 `initPrinterTelemetry()`
+- 5607 `togglePrinterMonitoring()`
+- 5621 `powerOffPrinter()`
+- 5650 `powerOnPrinter()`
+- 5693 `populatePrinterDropdownsFromCctvCache()`
+- 5727 `fetchPrinterStatus()`
+- 5903 `savePrinterRule()`
+- 5979 `initHashTabRouter()`
+- 6000 `updateJwDischargeBadge()`
+- 6012 `initJwDischargeUI()`
+- 6034 `saveJwDischargeConfig()`
+- 6044 `jwDischargeAction()`
+- 6080 `changeCctvStreamMode()`
+- 6090 `forceAutoplayCctvIframe()`
+- 6094 `kickVideo()`
+- 6123 `togglePrinterCamera()`
+- 6146 `pullFrame()`
+- 6175 `switchElegooCamSource()`
 
 **Warning, defined more than once (the last one wins):** `setTxt`
 
