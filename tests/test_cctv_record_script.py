@@ -41,7 +41,7 @@ class TestRecordScript(unittest.TestCase):
             os.chmod(path, 0o755)
         self.urls = os.path.join(base, "urls")
         self.env = dict(os.environ, PATH=binp + os.pathsep + os.environ["PATH"], CCTV_CLIP_ROOT=self.root,
-                        FAKE_URLS=self.urls, CCTV_RECORD_WAIT_STEPS="5")
+                        FAKE_URLS=self.urls, CCTV_RECORD_WAIT_STEPS="5", CCTV_RECORD_SHRINK="false")
 
     def tearDown(self):
         self.sh("stop", "cam_49")
@@ -93,6 +93,56 @@ class TestRecordScript(unittest.TestCase):
                 self.assertTrue(out.startswith("failed "))
                 self.assertEqual(self.files(), [])
                 self.assertNotIn("active", self.sh("status")[1])
+
+    def sd_size(self, rel):
+        return os.path.getsize(os.path.join(self.root, rel.replace(".mp4", "_sd.mp4")))
+
+    def record(self, **env):
+        rel = self.sh("start", "cam_49", "60", **env)[1].split()[1]
+        time.sleep(0.5)
+        self.assertEqual(self.sh("stop", "cam_49"), (0, f"saved {rel}"))
+        return rel
+
+    def test_small_copy_is_shrunk_after_the_save(self):
+        rel = self.record(CCTV_RECORD_SHRINK="head -c 25000")
+        for _ in range(50):
+            if self.sd_size(rel) == 25000:
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.sd_size(rel), 25000)
+        self.assertEqual(len(self.files()), 2)
+
+    def test_failed_shrink_keeps_the_first_copy(self):
+        for cmd in ("false", "head -c 10", "cat"):  # error, broken output, not smaller
+            with self.subTest(cmd=cmd):
+                rel = self.record(CCTV_RECORD_SHRINK=cmd)
+                time.sleep(1)  # also gives the next file another name
+                self.assertGreater(self.sd_size(rel), 25000)
+                self.assertFalse([f for f in self.files() if f.endswith(".part")])
+
+    def test_camera_can_record_again_while_shrinking(self):
+        rel = self.record(CCTV_RECORD_SHRINK="sleep 3")
+        time.sleep(1)
+        rc, out = self.sh("start", "cam_49", "60")
+        self.assertEqual(rc, 0, out)
+        self.assertNotEqual(out.split()[1], rel)
+
+    def test_start_survives_a_status_check_at_the_same_moment(self):
+        self.record()
+        lock = os.path.join(self.root, ".locks", "rec_cam_49.lock")
+        held = subprocess.Popen(["flock", lock, "sleep", "0.6"])
+        time.sleep(0.1)
+        rc, out = self.sh("start", "cam_49", "60")
+        held.wait()
+        self.assertEqual(rc, 0, out)
+
+    def test_two_starts_at_once_give_one_recording(self):
+        args = ["bash", SCRIPT, "start", "cam_49", "60"]
+        env = dict(self.env, CCTV_RECORD_WAIT_STEPS="15")
+        both = [subprocess.Popen(args, env=env, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+        outs = [p.communicate(timeout=20)[0].strip() for p in both]
+        self.assertIn(0, [p.returncode for p in both], outs)
+        self.assertRegex(self.sh("status")[1], r"^active cam_49 ")
 
     def test_bad_arguments(self):
         for args in (("start", "cam_49;id", "60"), ("start", "cam_49", "x"), ("start", "../x", "60"), ("stop", "x"), ("boom", "cam_1")):

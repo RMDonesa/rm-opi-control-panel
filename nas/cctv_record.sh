@@ -15,6 +15,8 @@ set -u
 ROOT="${CCTV_CLIP_ROOT:-/mnt/cache_drive/cctv_clips}"
 GO2RTC="${GO2RTC_URL:-http://127.0.0.1:1984}"
 WAIT_STEPS="${CCTV_RECORD_WAIT_STEPS:-40}"   # x 0.2 s: how long "start" waits for the first video
+# Reads an MP4 on stdin, writes a smaller one on stdout (ffmpeg inside the go2rtc container)
+SHRINK="${CCTV_RECORD_SHRINK:-docker exec -i go2rtc nice -n 19 ffmpeg -v error -threads 2 -i pipe:0 -c:v libx264 -preset veryfast -crf 28 -g 48 -pix_fmt yuv420p -c:a copy -f mp4 -movflags frag_keyframe+empty_moov pipe:1}"
 MIN_BYTES=20000
 LOCKS="$ROOT/.locks"
 mkdir -p "$LOCKS"
@@ -57,7 +59,8 @@ fi
 [[ "$CAP" =~ ^[0-9]{1,4}$ ]] && (( CAP >= 2 && CAP <= 3600 )) || { echo "bad cap"; exit 2; }
 
 if [[ "$MODE" == "start" ]]; then
-    if ! free "$CAM"; then
+    # Up to 1 s: a status check holds the lock for a moment, which is not a recording
+    if ! ( flock -w 1 8 ) 8>>"$LOCK"; then
         read -r _ REL < "$INFO"; echo "busy ${REL:-}"; exit 3
     fi
     REL="$(date +%F)/${CAM}_$(date +%H%M%S)_manual.mp4"
@@ -73,6 +76,10 @@ if [[ "$MODE" == "start" ]]; then
         fi
         [[ -s "$TMP" ]] && break
     done
+    read -r _ NOW < "$INFO"
+    if [[ ! -s "$TMP" && "${NOW:-}" != "$REL" ]] && ! free "$CAM"; then   # another start won: leave it alone
+        echo "busy ${NOW:-}"; exit 3
+    fi
     if [[ ! -s "$TMP" && ! -s "$LAST" ]]; then   # connected to nothing: do not leave it hanging
         "$0" stop "$CAM" >/dev/null
         echo "failed $REL"; exit 4
@@ -85,7 +92,7 @@ fi
 REL="${4:-}"
 [[ "$REL" =~ ^[0-9-]{10}/${CAM}_[0-9]{6}_manual\.mp4$ ]] || { echo "bad file"; exit 2; }
 exec 9>>"$LOCK"
-flock -n 9 || exit 3
+flock -w 2 9 || exit 3   # wait out a status check
 OUT="$ROOT/$REL"; TMP="${OUT%.mp4}.part"; SD="${OUT%.mp4}_sd.mp4"; SD_TMP="${SD%.mp4}.part"
 mkdir -p "$(dirname "$OUT")"
 echo "$(date +%s) $REL" > "$INFO"
@@ -106,4 +113,17 @@ fi
 rm -f "$PIDS"
 echo "$RESULT $REL" > "$LAST"
 logger -t cctv_record "$RESULT $REL ($(size "$OUT") bytes)"
+exec 9>&-   # the recording is done: the rest must not keep the camera busy
+
+# go2rtc's live H.264 is quick but big. Make the small copy really small; if anything fails, or it
+# does not get smaller, the first one stays. The page can play it meanwhile.
+if [[ -s "$SD" ]]; then
+    if timeout 900 $SHRINK < "$SD" > "$SD_TMP" 2>/dev/null \
+        && (( $(size "$SD_TMP") > MIN_BYTES && $(size "$SD_TMP") < $(size "$SD") )) && [[ -e "$SD" ]]; then
+        mv -f "$SD_TMP" "$SD"
+        logger -t cctv_record "small copy of $REL: $(size "$SD") bytes"
+    else
+        rm -f "$SD_TMP"
+    fi
+fi
 exit 0
