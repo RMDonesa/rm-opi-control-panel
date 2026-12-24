@@ -65,6 +65,7 @@ services:
       - /home/orangepi/flask/cctv_probe.py:/home/orangepi/flask/cctv_probe.py:ro
       - /home/orangepi/flask/obico_power.py:/home/orangepi/flask/obico_power.py:ro
       - /home/orangepi/flask/printer_videos.py:/home/orangepi/flask/printer_videos.py:ro
+      - /home/orangepi/flask/printer_timelapse.py:/home/orangepi/flask/printer_timelapse.py:ro
       - /home/orangepi/flask/printer_video_sources.py:/home/orangepi/flask/printer_video_sources.py:ro
       - /home/orangepi/flask/ntfy_alerts.py:/home/orangepi/flask/ntfy_alerts.py:ro
       - /home/orangepi/flask/alert_routes.py:/home/orangepi/flask/alert_routes.py:ro
