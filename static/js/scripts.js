@@ -3940,8 +3940,9 @@ function confirmHotspotEnroll(mac, fallbackName) {
                 lastRes.classList.remove('hidden');
                 lastRes.innerHTML = `
                     <div class="bg-emerald-950/70 border border-emerald-500/60 rounded-xl p-4 text-center space-y-1">
-                        <div class="text-emerald-300 font-bold text-sm">✅ Device Enrolled &amp; Online (MikroTik Status: COMPLETE)</div>
+                        <div class="text-emerald-300 font-bold text-sm">✅ Device Enrolled (saved on the router)</div>
                         <div class="text-xs text-gray-300 font-mono">MAC: <span class="text-white font-bold">${data.mac}</span> &rarr; Static IP: <span class="text-teal-300 font-bold">${data.ip}</span> (${escapeHtml(deviceName)})</div>
+                        ${data.restart_needed ? '<div class="text-xs text-amber-300">Restart the device now so it switches to this IP.</div>' : ''}
                     </div>
                 `;
             }

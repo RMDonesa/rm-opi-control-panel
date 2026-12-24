@@ -61,6 +61,7 @@ import cctv_ptz_home
 import view_as
 import cctv_audio_levels
 import cctv_audio
+import hotspot_enroll
 import alert_routes
 import movies_gate
 
@@ -4349,77 +4350,14 @@ def hotspot_enroll_confirm():
     enrolled_results = []
     try:
         api = get_api("home")
-        leases = list(api('/ip/dhcp-server/lease/print'))
-        bindings = list(api('/ip/hotspot/ip-binding/print'))
-        hs_users = list(api('/ip/hotspot/user/print'))
-
-        used_ips = {str(l.get('address', '')).strip() for l in leases if l.get('address')}
-
         for item in items:
             mac = _normalize_mac(item.get("mac"))
-            raw_name = str(item.get("device_name") or item.get("comment") or "IoT Device").strip()
-            if not mac:
-                continue
-            comment_str = raw_name if raw_name.upper().startswith("IOT") else f"IOT - {raw_name}"
-
-            for l in leases:
-                if _normalize_mac(l.get('mac-address')) == mac:
-                    old_ip = str(l.get('address', '')).strip()
-                    if old_ip in used_ips:
-                        used_ips.remove(old_ip)
-                    api('/ip/dhcp-server/lease/remove', **{'.id': l['.id']})
-
-            assigned_ip = None
-            for octet in range(50, 150):
-                candidate_ip = f"10.0.100.{octet}"
-                if candidate_ip not in used_ips:
-                    assigned_ip = candidate_ip
-                    used_ips.add(candidate_ip)
-                    break
-
-            if not assigned_ip:
-                return jsonify({"status": "error", "message": "No free static IPs left in 10.0.100.50 - 10.0.100.149!"}), 400
-
-            api('/ip/dhcp-server/lease/add', **{
-                'mac-address': mac,
-                'address': assigned_ip,
-                'server': 'all',
-                'address-list': 'IOT-Devices',
-                'rate-limit': '500k/500k',
-                'queue-type': 'CAKE-RM_DL',
-                'comment': comment_str
-            })
-
-            existing_b = [b for b in bindings if _normalize_mac(b.get('mac-address')) == mac]
-            if existing_b:
-                api('/ip/hotspot/ip-binding/set', **{
-                    '.id': existing_b[0]['.id'],
-                    'address': assigned_ip,
-                    'type': 'bypassed',
-                    'comment': comment_str
-                })
-            else:
-                api('/ip/hotspot/ip-binding/add', **{
-                    'mac-address': mac,
-                    'address': assigned_ip,
-                    'type': 'bypassed',
-                    'comment': comment_str
-                })
-
-            existing_u = [u for u in hs_users if _normalize_mac(u.get('name')) == mac]
-            if not existing_u:
-                try:
-                    api('/ip/hotspot/user/add', **{
-                        'name': mac,
-                        'password': '',
-                        'comment': comment_str
-                    })
-                except Exception:
-                    pass
-
+            if not re.fullmatch(r"([0-9A-F]{2}:){5}[0-9A-F]{2}", mac):
+                return jsonify({"status": "error", "message": f"Bad MAC address: {mac or 'empty'}"}), 400
+            result = hotspot_enroll.enroll_device(api, mac, item.get("device_name") or item.get("comment"))
             iot_enroll_session["known_macs"].add(mac)
             iot_enroll_session["baseline_macs"].add(mac)
-            enrolled_results.append({"mac": mac, "ip": assigned_ip, "device_name": raw_name})
+            enrolled_results.append(result)
 
         now = time.time()
         iot_enroll_session["active"] = False
@@ -4432,6 +4370,7 @@ def hotspot_enroll_confirm():
             "enrollstatus": "2",
             "mac": first["mac"],
             "ip": first["ip"],
+            "restart_needed": bool(first.get("restart_needed")),
             "enrolled": enrolled_results,
             "message": f"Enrolled {len(enrolled_results)} IoT device(s) on main Hotspot!"
         })

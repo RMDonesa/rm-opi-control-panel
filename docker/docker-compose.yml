@@ -58,6 +58,7 @@ services:
       - /home/orangepi/flask/view_as.py:/home/orangepi/flask/view_as.py:ro
       - /home/orangepi/flask/cctv_audio.py:/home/orangepi/flask/cctv_audio.py:ro
       - /home/orangepi/flask/cctv_audio_levels.py:/home/orangepi/flask/cctv_audio_levels.py:ro
+      - /home/orangepi/flask/hotspot_enroll.py:/home/orangepi/flask/hotspot_enroll.py:ro
       - /home/orangepi/flask/obico_power.py:/home/orangepi/flask/obico_power.py:ro
       - /home/orangepi/flask/printer_videos.py:/home/orangepi/flask/printer_videos.py:ro
       - /home/orangepi/flask/printer_video_sources.py:/home/orangepi/flask/printer_video_sources.py:ro
