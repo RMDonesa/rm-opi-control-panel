@@ -521,7 +521,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 97 `sources()`
 
 
-## cctv_ptz.py (225 lines)
+## cctv_ptz.py (226 lines)
 
 **Other top-level functions**
 
@@ -536,33 +536,38 @@ Feature-level map: `docs/CODEMAP.md`.
 - 160 `nudge()`
 - 174 `api_cctv_ptz()`
 - 211 `api_cctv_ptz_cams()`
-- 221 `setup()`
+- 222 `setup()`
 
 
-## cctv_ptz_home.py (219 lines)
+## cctv_ptz_home.py (267 lines)
 
 **Other top-level functions**
 
-- 37 `_load()`
-- 46 `_write_json()`
-- 54 `_save()`
-- 59 `_settings_path()`
-- 64 `_valid_minutes()`
-- 71 `_load_idle_min()`
-- 79 `idle_minutes()`
-- 83 `idle_secs()`
-- 87 `note_move()`
-- 92 `home_ids()`
-- 96 `run_preset()`
-- 109 `tick()`
-- 132 `_loop()`
-- 142 `api_cctv_ptz_home()`
-- 184 `api_cctv_ptz_settings()`
-- 203 `setup()`
+- 41 `_load()`
+- 50 `_positions_path()`
+- 55 `_load_positions()`
+- 64 `_write_json()`
+- 72 `_save()`
+- 77 `_settings_path()`
+- 82 `_valid_minutes()`
+- 89 `_load_idle_min()`
+- 97 `idle_minutes()`
+- 101 `idle_secs()`
+- 105 `note_move()`
+- 110 `home_ids()`
+- 114 `positions()`
+- 118 `run_preset()`
+- 131 `tick()`
+- 154 `_loop()`
+- 163 `_remember()`
+- 179 `_saved_reply()`
+- 184 `api_cctv_ptz_home()`
+- 229 `api_cctv_ptz_settings()`
+- 248 `setup()`
 
 **Background threads started**
 
-- 218 thread `_loop`
+- 266 thread `_loop`
 
 
 ## generate_daily_codes.py (102 lines)
@@ -1224,7 +1229,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 16 `make_client()`
 
 
-## tests/test_cctv_ptz_home.py (180 lines)
+## tests/test_cctv_ptz_home.py (222 lines)
 
 
 ## tests/test_elegoo_mqtt.py (115 lines)
@@ -1479,8 +1484,8 @@ Feature-level map: `docs/CODEMAP.md`.
 | `cctv_clip.py` | 181 |  |
 | `cctv_emergency.py` | 199 |  |
 | `cctv_probe.py` | 102 |  |
-| `cctv_ptz.py` | 225 |  |
-| `cctv_ptz_home.py` | 219 |  |
+| `cctv_ptz.py` | 226 |  |
+| `cctv_ptz_home.py` | 267 |  |
 | `generate_daily_codes.py` | 102 |  |
 | `goodwe_local.py` | 210 |  |
 | `hotspot_enroll.py` | 100 |  |
@@ -1556,7 +1561,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/bg_pattern.css` | 40 |  |
 | `static/css/cctv_audio.css` | 63 |  |
 | `static/css/cctv_clips.css` | 94 |  |
-| `static/css/cctv_ptz.css` | 102 |  |
+| `static/css/cctv_ptz.css` | 113 |  |
 | `static/css/cctv_views.css` | 55 |  |
 | `static/css/christmas.css` | 57 |  |
 | `static/css/custom.css` | 265 |  |
@@ -1590,7 +1595,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/cctv_clips.js` | 193 |  |
 | `static/js/cctv_clips_model.js` | 99 |  |
 | `static/js/cctv_clips_player.js` | 107 |  |
-| `static/js/cctv_ptz.js` | 234 |  |
+| `static/js/cctv_ptz.js` | 277 |  |
 | `static/js/cctv_ptz_settings.js` | 77 |  |
 | `static/js/cctv_views.js` | 126 |  |
 | `static/js/christmas.js` | 158 |  |
@@ -1646,7 +1651,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_cctv_emergency.py` | 167 |  |
 | `tests/test_cctv_nas_scripts.py` | 123 |  |
 | `tests/test_cctv_ptz.py` | 155 |  |
-| `tests/test_cctv_ptz_home.py` | 180 |  |
+| `tests/test_cctv_ptz_home.py` | 222 |  |
 | `tests/test_elegoo_mqtt.py` | 115 |  |
 | `tests/test_goodwe_local.py` | 68 |  |
 | `tests/test_hotspot_enroll.py` | 86 |  |
@@ -2021,7 +2026,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 58 `failed()`
 
 
-## static/js/cctv_ptz.js (234 lines)
+## static/js/cctv_ptz.js (277 lines)
 
 **Functions**
 
@@ -2032,19 +2037,21 @@ Feature-level map: `docs/CODEMAP.md`.
 - 56 `isSignedIn()`
 - 60 `setStatus()`
 - 66 `nudge()`
-- 78 `homeAction()`
-- 89 `addHomeButtons()`
-- 97 `run()`
-- 131 `bindButton()`
-- 133 `run()`
-- 141 `start()`
-- 149 `stop()`
-- 157 `buildPad()`
-- 197 `loadPtzCams()`
-- 207 `sync()`
-- 218 `init()`
+- 79 `positionAction()`
+- 92 `addPositions()`
+- 95 `label()`
+- 103 `paint()`
+- 122 `run()`
+- 174 `bindButton()`
+- 176 `run()`
+- 184 `start()`
+- 192 `stop()`
+- 200 `buildPad()`
+- 240 `loadPtzCams()`
+- 250 `sync()`
+- 261 `init()`
 
-**Warning, defined more than once (the last one wins):** `run`
+**Warning, defined more than once (the last one wins):** `paint`, `run`
 
 
 ## static/js/cctv_ptz_settings.js (77 lines)

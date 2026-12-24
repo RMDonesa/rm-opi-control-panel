@@ -1,4 +1,4 @@
-/* PTZ joystick for the fullscreen CCTV camera: all signed-in users; "Save as home" is admin only.
+/* PTZ joystick for the fullscreen CCTV camera: all signed-in users; saving a position (pin) is admin only.
  * Each press asks the server for one short nudge (move then stop), so the camera
  * can never keep moving if a release is lost. Holding repeats nudges back to back.
  * The server checks the role; hiding things here is only for looks. */
@@ -75,57 +75,100 @@
         return { ok: res.ok, message: data.message || `Error ${res.status}` };
     }
 
-    async function homeAction(camId, action) {
+    // slot: 1 to 4, or null for home
+    async function positionAction(camId, action, slot) {
         const res = await fetch(`/api/cctv_ptz/${encodeURIComponent(camId)}/home`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action }),
+            body: JSON.stringify(slot === null ? { action } : { action, slot }),
         });
         if (res.status === 429) return { ok: false, message: 'Busy, try again' };
         const data = await res.json().catch(() => ({}));
         return { ok: res.ok, message: data.message || `Error ${res.status}` };
     }
 
-    function addHomeButtons(pad, camId, hasHome) {
-        const go = document.createElement('button');
-        go.type = 'button';
-        go.className = 'ptz-btn ptz-home';
-        go.textContent = '\u{1F3E0}';
-        go.setAttribute('aria-label', 'Go to home position');
-        go.disabled = !hasHome;
-        go.title = hasHome ? 'Go home' : 'No home saved yet';
-        const run = async (btn, action, busyText, doneText) => {
-            btn.disabled = true;
-            setStatus(pad, busyText, 'busy');
-            const r = await homeAction(camId, action).catch(() => ({ ok: false, message: 'Offline' }));
-            btn.disabled = false;
-            setStatus(pad, r.ok ? doneText : r.message, r.ok ? '' : 'error');
-            return r.ok;
-        };
-        go.addEventListener('click', (e) => {
-            e.stopPropagation();
-            run(go, 'go', 'Going home\u2026', 'Back home');
-        });
-        pad.querySelector('.ptz-dpad').appendChild(go);
-        if (!isAdmin()) return; // members may go home, not change it
+    /* Row 1 2 3 4 Home: tap = go there. The pin (admin) turns the same row into
+       "save this view to..."; the next tap saves, or the pin again cancels. */
+    function addPositions(pad, camId, info) {
+        const saved = new Set(info.positions[camId] || []);
+        if (info.homes.has(camId)) saved.add(null);
+        const label = (slot) => (slot === null ? 'home' : `position ${slot}`);
+        const row = document.createElement('div');
+        row.className = 'ptz-positions';
+        row.setAttribute('role', 'group');
+        let picking = false;
+        let busy = false;
+        let pin = null;
 
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.className = 'ptz-btn ptz-save';
-        save.textContent = '\u{1F4CC}';
-        save.setAttribute('aria-label', 'Save this view as home');
-        save.title = 'Save as home';
-        save.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            const mins = (await loadPtzCams()).idleMinutes;
-            if (!confirm(`Save this view as home? The camera returns here after ${mins} min without joystick use.`)) return;
-            if (await run(save, 'save', 'Saving\u2026', 'Home saved')) {
-                go.disabled = false;
-                go.title = 'Go home';
-                loadPtzCams().then(d => d.homes.add(camId));
+        const paint = () => {
+            row.dataset.picking = String(picking);
+            row.setAttribute('aria-label', picking ? 'Save this view to' : 'Go to a saved position');
+            row.querySelectorAll('button').forEach(b => {
+                const slot = b.dataset.slot === 'home' ? null : Number(b.dataset.slot);
+                const has = saved.has(slot);
+                b.disabled = busy || (!picking && !has);
+                b.dataset.saved = String(has);
+                const text = picking ? `Save this view as ${label(slot)}${has ? ' (replaces the old one)' : ''}`
+                    : has ? `Go to ${label(slot)}` : `Nothing saved for ${label(slot)} yet`;
+                b.setAttribute('aria-label', text);
+                b.title = text;
+            });
+            if (pin) {
+                pin.disabled = busy;
+                pin.setAttribute('aria-pressed', String(picking));
             }
+        };
+
+        const run = async (action, slot) => {
+            busy = true;
+            paint();
+            setStatus(pad, action === 'save' ? 'Saving\u2026' : `Going to ${label(slot)}\u2026`, 'busy');
+            const r = await positionAction(camId, action, slot).catch(() => ({ ok: false, message: 'Offline' }));
+            busy = false;
+            if (r.ok && action === 'save') {
+                saved.add(slot);
+                if (slot === null) info.homes.add(camId);
+                else info.positions[camId] = [...saved].filter(n => n !== null);
+            }
+            const done = action !== 'save' ? (slot === null ? 'Back home' : `At position ${slot}`)
+                : slot === null ? `Home saved. Returns here after ${info.idleMinutes} min idle` : `Position ${slot} saved`;
+            setStatus(pad, r.ok ? done : r.message, r.ok ? '' : 'error');
+            paint();
+        };
+
+        [1, 2, 3, 4, null].forEach(slot => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ptz-btn';
+            b.dataset.slot = slot === null ? 'home' : String(slot);
+            b.textContent = slot === null ? '\u{1F3E0}' : String(slot);
+            b.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (!picking) { run('go', slot); return; }
+                if (saved.has(slot) && !confirm(`Replace the saved ${label(slot)} with this view?`)) return;
+                picking = false;
+                run('save', slot);
+            });
+            row.appendChild(b);
         });
-        pad.querySelector('.ptz-zoom').appendChild(save);
+        pad.appendChild(row);
+
+        if (isAdmin()) { // members may go to a position, not change it
+            pin = document.createElement('button');
+            pin.type = 'button';
+            pin.className = 'ptz-btn ptz-save';
+            pin.textContent = '\u{1F4CC}';
+            pin.setAttribute('aria-label', 'Save this view');
+            pin.title = 'Save this view';
+            pin.addEventListener('click', (e) => {
+                e.stopPropagation();
+                picking = !picking;
+                setStatus(pad, picking ? 'Save this view to: 1, 2, 3, 4 or home?' : '', '');
+                paint();
+            });
+            pad.querySelector('.ptz-zoom').appendChild(pin);
+        }
+        paint();
     }
 
     function bindButton(pad, btn, camId) {
@@ -154,7 +197,7 @@
         btn.addEventListener('click', (e) => e.stopPropagation());
     }
 
-    function buildPad(camId, hasHome) {
+    function buildPad(camId, info) {
         const pad = document.createElement('div');
         pad.className = 'ptz-pad';
         pad.setAttribute('role', 'group');
@@ -170,7 +213,7 @@
             pad.querySelector(dir.startsWith('zoom') ? '.ptz-zoom' : '.ptz-dpad').appendChild(b);
             bindButton(pad, b, camId);
         });
-        addHomeButtons(pad, camId, !!hasHome);
+        addPositions(pad, camId, info);
         addStepPicker(pad);
         pad.addEventListener('click', (e) => e.stopPropagation());
         pad.hidden = true; // shown with the toggle button
@@ -193,13 +236,13 @@
         return wrap;
     }
 
-    let ptzCams = null; // promise of {cams, homes} id sets (asked once per page)
+    let ptzCams = null; // promise of {cams, homes, positions, idleMinutes} (asked once per page)
     function loadPtzCams() {
         if (!ptzCams) {
             ptzCams = fetch('/api/cctv_ptz/cams')
                 .then(r => (r.ok ? r.json() : { cams: [] }))
-                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []), idleMinutes: d.idle_minutes || 5 }))
-                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set(), idleMinutes: 5 }; });
+                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []), positions: d.positions || {}, idleMinutes: d.idle_minutes || 5 }))
+                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set(), positions: {}, idleMinutes: 5 }; });
         }
         return ptzCams;
     }
@@ -211,7 +254,7 @@
         const want = wantFull && info.cams.has(camId);
         const existing = card.querySelector(':scope > .ptz-wrap');
         const stillFull = card.classList.contains('is-fullscreen');
-        if (want && stillFull && !existing) card.appendChild(buildPad(camId, info.homes.has(camId)));
+        if (want && stillFull && !existing) card.appendChild(buildPad(camId, info));
         if ((!want || !stillFull) && existing) existing.remove();
     }
 

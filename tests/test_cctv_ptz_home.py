@@ -29,7 +29,7 @@ class Base(unittest.TestCase):
         home.setup(self.app, lambda: CAMS, self.path, start_loop=False)
         self.addCleanup(self.tmp.cleanup)
         self.addCleanup(cctv_ptz._state.update,
-                        {"on_move": lambda c: None, "homes": lambda: []})
+                        {"on_move": lambda c: None, "homes": lambda: [], "positions": lambda: {}})
 
     def client(self, role):
         c = self.app.test_client()
@@ -56,7 +56,7 @@ class TestRoute(Base):
         home._homes["cam_49"] = time.time()
         with mock.patch.object(home, "run_preset") as rp:
             self.assertEqual(self.post("member", "go").status_code, 200)
-            rp.assert_called_once_with("cam_49", CAMS["cam_49"], "GotoPreset")
+            rp.assert_called_once_with("cam_49", CAMS["cam_49"], "GotoPreset", home.HOME_PRESET)
 
     def test_bad_action_and_unknown_cam(self):
         with mock.patch.object(home, "run_preset") as rp:
@@ -72,11 +72,11 @@ class TestRoute(Base):
     def test_save_persists_then_go_and_clear(self):
         with mock.patch.object(home, "run_preset") as rp:
             self.assertEqual(self.post("admin", "save").status_code, 200)
-            rp.assert_called_with("cam_49", CAMS["cam_49"], "SetPreset")
+            rp.assert_called_with("cam_49", CAMS["cam_49"], "SetPreset", home.HOME_PRESET)
             with open(self.path) as fh:
                 self.assertIn("cam_49", json.load(fh))
             self.assertEqual(self.post("admin", "go").status_code, 200)
-            rp.assert_called_with("cam_49", CAMS["cam_49"], "GotoPreset")
+            rp.assert_called_with("cam_49", CAMS["cam_49"], "GotoPreset", home.HOME_PRESET)
             self.assertEqual(self.post("admin", "clear").status_code, 200)
             self.assertEqual(home.home_ids(), [])
 
@@ -103,6 +103,48 @@ class TestRoute(Base):
         home._homes.clear()
         home.setup(Flask(__name__), lambda: CAMS, self.path, start_loop=False)
         self.assertEqual(home.home_ids(), ["cam_49"])
+
+
+class TestPositions(Base):
+    def pos(self, role, action, slot):
+        return self.client(role).post("/api/cctv_ptz/cam_49/home", json={"action": action, "slot": slot})
+
+    def test_save_go_and_reload(self):
+        with mock.patch.object(home, "run_preset") as rp:
+            self.assertEqual(self.pos("admin", "go", 2).status_code, 409)
+            self.assertEqual(self.pos("admin", "save", 2).get_json()["positions"], [2])
+            rp.assert_called_once_with("cam_49", CAMS["cam_49"], "SetPreset", 12)
+            self.assertEqual(self.pos("member", "go", 2).status_code, 200)
+            rp.assert_called_with("cam_49", CAMS["cam_49"], "GotoPreset", 12)
+            self.pos("admin", "save", 1)
+        self.assertEqual(home.home_ids(), [])  # a position never turns on auto-return
+        home._positions.clear()
+        home.setup(Flask(__name__), lambda: CAMS, self.path, start_loop=False)
+        self.assertEqual(home.positions(), {"cam_49": [1, 2]})
+        data = self.client("member").get("/api/cctv_ptz/cams").get_json()
+        self.assertEqual(data["positions"], {"cam_49": [1, 2]})
+        self.assertEqual(self.pos("admin", "clear", 1).get_json()["positions"], [2])
+
+    def test_member_cannot_save_and_bad_slots_refused(self):
+        with mock.patch.object(home, "run_preset") as rp:
+            self.assertEqual(self.pos("member", "save", 1).status_code, 403)
+            for bad in (0, 5, "1", True, 1.0, [1]):
+                self.assertEqual(self.pos("admin", "save", bad).status_code, 400, bad)
+            rp.assert_not_called()
+
+    def test_going_to_a_position_restarts_the_return_timer(self):
+        home._homes["cam_49"] = 1.0
+        home._last["cam_49"] = 0
+        home._positions["cam_49"] = [3]
+        with mock.patch.object(home, "run_preset"):
+            self.pos("member", "go", 3)
+            self.assertEqual(home.tick(time.time() + home.idle_secs() - 5), [])
+            self.assertEqual(home.tick(time.time() + home.idle_secs() + 5), ["cam_49"])
+
+    def test_failed_save_is_not_remembered(self):
+        with mock.patch.object(home, "run_preset", side_effect=OSError):
+            self.assertEqual(self.pos("admin", "save", 1).status_code, 502)
+        self.assertEqual(home.positions(), {})
 
 
 class TestSettings(Base):

@@ -1,6 +1,8 @@
-"""Saved "home" position for PTZ cameras, with auto-return.
+"""Saved positions for PTZ cameras: 1 to 4, and "home" with auto-return.
 
-Members may send a camera home; only an admin may save or clear the home.
+Members may send a camera to a saved position or home; only an admin may save or clear one.
+Positions are presets POSITION_PRESETS in the camera; going to one restarts the idle timer,
+so the camera still returns home later.
 An admin saves the current view as camera preset HOME_PRESET (stored in the
 camera itself). A background loop sends every camera with a saved home back to
 it once nobody has moved it from the dashboard for idle_secs() (Settings → Camera
@@ -24,12 +26,14 @@ logger = logging.getLogger(__name__)
 bp = Blueprint("cctv_ptz_home", __name__)
 
 HOME_PRESET = 10      # preset slot used for "home" (kept away from slot 1, which people use in the iCSee app)
+POSITION_PRESETS = {1: 11, 2: 12, 3: 13, 4: 14}  # button -> preset slot in the camera
 DEFAULT_IDLE_MIN = 5  # return home after this long without a dashboard move
 MIN_IDLE_MIN, MAX_IDLE_MIN = 1, 120
 CHECK_SECS = 30       # how often the loop looks
 
 _state = {"get_cameras": lambda: {}, "path": None, "idle_min": DEFAULT_IDLE_MIN}
 _homes = {}           # cam_id -> saved_at (only these auto-return)
+_positions = {}       # cam_id -> sorted saved buttons, e.g. [1, 3]
 _last = {}            # cam_id -> last dashboard move or home trip
 _guard = threading.Lock()
 
@@ -40,6 +44,20 @@ def _load():
             data = json.load(fh)
         return {str(k): float(v) for k, v in data.items()} if isinstance(data, dict) else {}
     except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _positions_path():
+    """Next to the homes file: data/cctv_ptz_positions.json."""
+    return os.path.join(os.path.dirname(_state["path"]), "cctv_ptz_positions.json")
+
+
+def _load_positions():
+    try:
+        with open(_positions_path()) as fh:
+            data = json.load(fh)
+        return {str(cam): sorted({n for n in saved if n in POSITION_PRESETS}) for cam, saved in data.items()}
+    except (OSError, ValueError, TypeError, AttributeError):
         return {}
 
 
@@ -93,15 +111,19 @@ def home_ids():
     return list(_homes)
 
 
-def run_preset(cam_id, cam, command):
-    """command is "SetPreset" or "GotoPreset" on slot HOME_PRESET."""
+def positions():
+    return {cam_id: list(saved) for cam_id, saved in _positions.items()}
+
+
+def run_preset(cam_id, cam, command, preset=HOME_PRESET):
+    """command is "SetPreset" or "GotoPreset"."""
     if cam.get("type") == "tapo":
-        raise cctv_ptz.PtzError("Home position works on iCSee cameras only")
+        raise cctv_ptz.PtzError("Saved positions work on iCSee cameras only")
     user, password, is_hashed = cctv_clients.resolve_camera_creds(cam_id, cam["type"])
     if not password:
         raise cctv_ptz.PtzError("No camera login configured")
     with cctv_ptz.dvrip_session(cam["ip"], user, password, is_hashed) as send:
-        ret = send(command, HOME_PRESET)
+        ret = send(command, preset)
     if ret not in (100, None):
         raise cctv_ptz.PtzError(f"Camera refused (Ret={ret})")
 
@@ -138,33 +160,58 @@ def _loop():
             logger.warning("[CCTV-PTZ] auto-home loop error: %s", type(exc).__name__)
 
 
+def _remember(cam_id, slot, saved):
+    """Note that home (slot None) or a position is saved or cleared, and keep it on disk."""
+    with _guard:
+        if slot is None:
+            if saved:
+                _homes[cam_id] = time.time()
+            else:
+                _homes.pop(cam_id, None)
+            _save()
+            return
+        now = set(_positions.get(cam_id, []))
+        now = now | {slot} if saved else now - {slot}
+        _positions[cam_id] = sorted(now)
+        _write_json(_positions_path(), _positions)
+
+
+def _saved_reply(cam_id):
+    return jsonify({"status": "success", "home": cam_id in _homes, "positions": _positions.get(cam_id, [])})
+
+
 @bp.route("/api/cctv_ptz/<cam_id>/home", methods=["POST"])
 def api_cctv_ptz_home(cam_id):
     role = session.get("user_role")
     if role not in ("admin", "member"):
         return jsonify({"status": "error", "message": "Sign in required"}), 403
-    action = str((request.get_json(silent=True) or {}).get("action") or "").strip().lower()
+    payload = request.get_json(silent=True)
+    payload = payload if isinstance(payload, dict) else {}
+    action = str(payload.get("action") or "").strip().lower()
+    slot = payload.get("slot")  # 1 to 4, or left out for home
     if role != "admin" and action != "go":
         return jsonify({"status": "error", "message": "Admin authorization required"}), 403
     if action not in ("save", "go", "clear"):
         return jsonify({"status": "error", "message": "Invalid action"}), 400
+    if slot is not None and (type(slot) is not int or slot not in POSITION_PRESETS):
+        return jsonify({"status": "error", "message": "Invalid position"}), 400
     cam = (_state["get_cameras"]() or {}).get(cam_id)
     if not cam or not cam.get("ip"):
         return jsonify({"status": "error", "message": "Unknown camera"}), 404
     if action == "clear":
-        with _guard:
-            _homes.pop(cam_id, None)
-            _save()
-        return jsonify({"status": "success", "home": False})
-    if action == "go" and cam_id not in _homes:
-        return jsonify({"status": "error", "message": "No home saved yet"}), 409
+        _remember(cam_id, slot, False)
+        return _saved_reply(cam_id)
+    if action == "go" and not (cam_id in _homes if slot is None else slot in _positions.get(cam_id, [])):
+        what = "No home" if slot is None else f"Position {slot} is not"
+        return jsonify({"status": "error", "message": f"{what} saved yet"}), 409
     if not cctv_ptz.has_ptz(cam_id, cam):
         return jsonify({"status": "error", "message": "This camera can't pan or tilt"}), 409
     lock = cctv_ptz._cam_lock(cam_id)
     if not lock.acquire(blocking=False):
         return jsonify({"status": "busy"}), 429
     try:
-        run_preset(cam_id, cam, "SetPreset" if action == "save" else "GotoPreset")
+        run_preset(cam_id, cam, "SetPreset" if action == "save" else "GotoPreset",
+                   HOME_PRESET if slot is None else POSITION_PRESETS[slot])
     except cctv_ptz.PtzError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 502
     except Exception as exc:
@@ -174,10 +221,8 @@ def api_cctv_ptz_home(cam_id):
         lock.release()
     _last[cam_id] = time.time()
     if action == "save":
-        with _guard:
-            _homes[cam_id] = time.time()
-            _save()
-    return jsonify({"status": "success", "home": True})
+        _remember(cam_id, slot, True)
+    return _saved_reply(cam_id)
 
 
 @bp.route("/api/cctv_ptz/settings", methods=["GET", "POST"])
@@ -207,11 +252,14 @@ def setup(app, get_cameras, path, start_loop=True):
     _state["idle_min"] = _load_idle_min()
     _homes.clear()
     _homes.update(_load())
+    _positions.clear()
+    _positions.update(_load_positions())
     now = time.time()
     for cam_id in _homes:
         _last.setdefault(cam_id, now)  # after a restart, wait one idle period first
     cctv_ptz._state["on_move"] = note_move
     cctv_ptz._state["homes"] = home_ids
+    cctv_ptz._state["positions"] = positions
     cctv_ptz._state["idle_minutes"] = idle_minutes
     app.register_blueprint(bp)
     if start_loop:

@@ -60,7 +60,12 @@
 .ptz-left { grid-area: 2 / 1; }
 .ptz-right { grid-area: 2 / 3; }
 .ptz-down { grid-area: 3 / 2; }
-.ptz-home { grid-area: 2 / 2; font-size: 20px; }
+.ptz-positions { flex-basis: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.ptz-positions .ptz-btn { width: auto; height: 44px; }
+/* Pin pressed: the row now asks where to save. An underline marks the ones already used. */
+.ptz-positions[data-picking="true"] .ptz-btn { background: var(--ptz-edge); color: #fff; border-color: var(--ptz-ink); }
+.ptz-positions[data-picking="true"] .ptz-btn[data-saved="true"] { box-shadow: inset 0 -4px 0 var(--ptz-ink); }
+.ptz-save[aria-pressed="true"] { background: var(--ptz-edge); border-color: var(--ptz-ink); }
 .ptz-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .ptz-zoom .ptz-btn.ptz-save { font-size: 18px; }
 .ptz-zoom .ptz-btn { font-size: 22px; }
@@ -99,3 +104,9 @@
 .ptz-step button[aria-checked="true"] { background: var(--ptz-edge); color: #fff; }
 .ptz-step button:focus-visible { outline: 2px solid var(--ptz-ink); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .ptz-btn:active { transform: none; } }
+/* Phone held sideways: keep the whole pad on screen under the browser's own bars */
+@media (max-height: 420px) {
+  .ptz-wrap { --ptz-size: 36px; }
+  .ptz-pad { gap: 6px; }
+  .ptz-positions .ptz-btn { height: 36px; }
+}
