@@ -1,23 +1,26 @@
 # HANDOFF
 
-- **Date:** 2026-12-22
-- **Current branch:** main (origin/main and Pi deployed at `3ccf266`; this handoff commit is local only, docs only)
+- **Date:** 2026-12-24
+- **Current branch:** main (origin/main and Pi deployed at `c386ed7`; this handoff commit is local only, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Speak tab: mic in the message box (browser speech-to-text, English/Filipino), then the chosen voice reads it as soon as you stop talking. Switch to turn that off, remembered per device (`static/js/tts_mic.js`).
-  - Speak tab redesigned around one message box: Pi speaker / This device picker, one-line Voice settings, restyled phrases, sounds and Add phrase dialog.
-  - Fix for "Unable to play audio" with This device: first tap on the tab unlocks the player with a silent clip; if still blocked, the finished audio waits behind "Tap to play"; separate messages for failed generation and failed playback.
-  - Checked on a local mock with simulated speech and simulated autoplay blocking; layout at 375px (dark, light) and desktop dark; lite mode. Node tests: 52 pass. Python tests not run (no Python changed).
-  - On the Pi: home 200, live scripts identical to the repo, container up, no log errors in the first seconds. Voice generation timed on the Pi: 1-3 s.
-- **Files modified:** `templates/index.html`, `static/js/{scripts,tts_mic,tts_speak}.js`, `static/css/tts_speak.css`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
+  - Garden camera `cam_93` (iCSee) is the 4th camera, Tapo last. Router lease, go2rtc and MediaMTX set; streams and person alarm checked live.
+  - Enrollment fix: `librouteros` calls are lazy, so confirm never reached the router. Writes now go through `hotspot_enroll.run()` and are read back. Unit tests only.
+  - Settings → CCTV → Cameras: add, remove, reorder (`cctv_cameras*.py`, `cctv_probe.py`, `nas/cctv_camera.sh`). Tested in a mock, the camera check on cam_93, and the script on a throwaway go2rtc.
+  - CCTV tab: views All/1/2/4/6 with pages (only shown cameras stream); one-line top bar with alarm modes in the gear. Checked on the live page at 375px, all 5 cameras playing.
+  - Joystick: positions 1-4 plus Home, the pin asks where to save (camera presets 11-14, home 10). Tested with a fake camera.
+  - Python: all 42 test files pass (2 audio tests skipped, no ffmpeg). Node: 56 pass.
+- **Files modified:** `app.py`, `cctv_*.py`, `hotspot_enroll.py`, `access_control.py`, `docker/docker-compose.yml`, `nas/cctv_camera.sh`, `static/js/{scripts,cctv_views,cctv_cameras,cctv_alarm,cctv_ptz,tv}.js`, `static/css/{cctv_views,cctv_ptz,custom}.css`, `templates/{index,tv}.html`, tests, docs
 - **Not verified / risks:**
-  - Autoplay blocking is inferred (the Pi made an audio file around the time of the user's failed try), not confirmed on the phone. Phone model and browser unknown.
-  - Taglish accuracy unknown. The mic needs the https address; browsers without speech recognition get a keyboard-mic hint.
-  - Carry-over CCTV: no real camera moved with the new joystick code; Talk volume not heard on a real camera; Listen volume not tried on an iPhone; cam_91 mic sends silence (check the Tapo app).
-  - Carry-over solar: advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
-  - Run `tests/test_cctv_nas_scripts.py`, `tests/test_printer_video_script.py` and `tests/test_cctv_audio_levels.py` in their own pytest process (`app_harness` blocks subprocesses).
+  - On real devices: enrolling a device, adding/removing a camera from the live panel, saving and going to positions 1-4.
+  - Adding or removing a camera restarts MediaMTX (all HLS views drop for a few seconds); it cannot see edits to its mounted yml.
+  - `config/cctv_cameras.json` on the Pi (0600) holds logins of cameras added in Settings. Never print it.
+  - `docs/npm/opi-host8-advanced.conf` lists cam_93 for `/cctv-ws`, but NPM itself was not changed; the page does not use `/cctv-ws`.
+  - Browser tests: name the tab id and check `location.hostname` first; the pane is signed in to the live panel as admin. The mock can hide layering bugs caused by the `rise-in` animation (`nav.css`).
+  - User to do: review the Garden camera's accounts in the iCSee app.
+  - Carry-over: Speak "Unable to play audio" phone test; Talk/Listen volume on real cameras; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
-- **Current bug / blocker:** "Unable to play audio" on This device: fix deployed, waiting for the user's phone test.
-- **Exact next step:** On the same phone, close and reopen the panel over https, Speak > This device, talk, and note the result (plays / "Tap to play" / which error) plus phone and browser.
-- **Suggested model for next step:** Sonnet 5.5 or a fast Gemini if it works; Opus 5.5 if playback still fails.
+- **Current bug / blocker:** none known.
+- **Exact next step:** On one iCSee camera: full screen → ✥ → 📌 → 1, move it away, tap 1, and confirm it returns.
+- **Suggested model for next step:** Sonnet 5.5 or a fast Gemini; Opus 5.5 if enrollment or presets fail on real devices.
