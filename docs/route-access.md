@@ -80,6 +80,7 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/cctv_tuya/config` | GET (POST = Admin) | UI | GET open |
 | `/api/cctv_tuya/action` | POST | UI | login |
 | `/api/cctv_alarm/status` | GET | UI | login |
+| `/api/cctv_cameras` | GET (POST = Admin) | UI | login |
 | `/api/emergency_status` | GET | UI | open |
 | `/api/stop_earthquake` | POST | UI | open |
 | `/api/alerts` | GET (POST = Admin) | UI | open |
@@ -170,6 +171,8 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/cctv_alarm/arm` | POST | UI | admin |
 | `/api/cctv_alarm/config` | POST | UI | admin |
 | `/api/cctv_alarm/test` | POST | UI | admin |
+| `/api/cctv_cameras/order` | POST | UI | admin |
+| `/api/cctv_cameras/<cam_id>` | DELETE | UI | admin |
 | `/api/camera/delete` | POST | UI | admin |
 | `/api/printers/obico-mode` | POST | UI | open |
 | `/api/printers/power-on` | POST | UI | open |

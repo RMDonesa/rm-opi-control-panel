@@ -1,0 +1,54 @@
+/* CCTV tab: cameras per page (static/js/cctv_views.js) and Settings → CCTV → Cameras. */
+.cctv-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 6px 2px 0; }
+.cctv-viewbar .ca-seg-btn { min-width: 34px; min-height: 36px; }
+.cctv-viewbar .ca-seg-btn[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.cctv-viewbar .ca-seg-btn:focus-visible, .cctv-pager .ca-btn:focus-visible { outline: 2px solid var(--line); outline-offset: 1px; }
+.cctv-pager { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cctv-pager[hidden] { display: none; }
+.cctv-pager .ca-btn { min-width: 44px; min-height: 36px; }
+
+/* Paged views fill the screen: no scrolling, equal tiles. Portrait first. */
+#cctv-grid-mount[data-view] { --vc: 1; --vr: 1; min-height: 0; overflow: hidden; padding-bottom: env(safe-area-inset-bottom); }
+#cctv-grid-mount[data-view="2"] { --vr: 2; }
+#cctv-grid-mount[data-view="4"] { --vr: 4; }
+#cctv-grid-mount[data-view="6"] { --vc: 2; --vr: 3; }
+@media (min-aspect-ratio: 1/1) {
+  #cctv-grid-mount[data-view="2"] { --vc: 2; --vr: 1; }
+  #cctv-grid-mount[data-view="4"] { --vc: 2; --vr: 2; }
+  #cctv-grid-mount[data-view="6"] { --vc: 3; --vr: 2; }
+}
+#cctv-grid-mount[data-view] > #dynamic-cctv-grid {
+  height: 100% !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+  grid-template-columns: repeat(var(--vc), minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(var(--vr), minmax(0, 1fr));
+}
+#cctv-grid-mount[data-view] .cctv-card:not(.is-fullscreen) { height: 100% !important; min-height: 0 !important; }
+
+/* Small tiles: name only, over the picture. The light buttons are in the full-screen camera. */
+#cctv-grid-mount:is([data-view="4"], [data-view="6"]) .cctv-card:not(.is-fullscreen) > .cctv-media,
+#cctv-grid-mount:is([data-view="4"], [data-view="6"]) .cctv-card:not(.is-fullscreen) > .click-overlay,
+#cctv-grid-mount:is([data-view="4"], [data-view="6"]) .cctv-card:not(.is-fullscreen) > .cctv-loading-watermark { height: 100% !important; }
+#cctv-grid-mount:is([data-view="4"], [data-view="6"]) .cctv-card:not(.is-fullscreen) [id^="cctv-actions-for-"] { display: none; }
+#cctv-grid-mount:is([data-view="4"], [data-view="6"]) .cctv-card:not(.is-fullscreen) > div:has(> .cctv-cam-label) {
+  height: auto !important; right: auto !important; padding: 2px 6px; border: 0; border-top-right-radius: 6px; pointer-events: none;
+}
+#cctv-grid-mount:is([data-view="4"], [data-view="6"]) .cctv-card:not(.is-fullscreen) .cctv-cam-label { max-width: none; font-size: 11px; }
+
+/* Settings → CCTV → Cameras */
+.cam-list { list-style: none; margin: 12px 0; padding: 0; }
+.cam-list__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.cam-list__text { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; }
+.cam-list__text strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.cam-list__text span { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cam-list .ca-btn { min-width: 44px; min-height: 40px; font-size: .85rem; }
+.cam-list__del { color: var(--bad); border-color: var(--bad); }
+.cam-add summary { cursor: pointer; color: var(--ink); font-weight: 700; font-size: 14px; padding: 10px 0; }
+.cam-add form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; padding-bottom: 8px; }
+.cam-add label { display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.cam-add input, .cam-add select {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm);
+  background: var(--ground); color: var(--ink); font-size: 16px; /* 16px: iOS does not zoom in */
+}
+.cam-add :is(input, select):focus-visible, .cam-list .ca-btn:focus-visible { outline: 2px solid var(--line); outline-offset: 1px; }
+.cam-add p { grid-column: 1 / -1; margin: 0; color: var(--ink-3); font-size: 12px; }
+.cam-add [type="submit"] { grid-column: 1 / -1; justify-self: start; min-height: 44px; padding: 0 20px; font-size: .85rem; }

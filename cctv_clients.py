@@ -17,6 +17,8 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+import cctv_cameras
+
 logger = logging.getLogger(__name__)
 
 DVRIP_PORT = 34567
@@ -162,6 +164,9 @@ def _fetch_go2rtc_creds_cached() -> dict:
 
 def resolve_camera_creds(cam_id: str, cam_type: str) -> tuple:
     """Return (username, password, is_already_hashed) without logging secrets."""
+    added = cctv_cameras.creds(cam_id)
+    if added:
+        return added[0], added[1], False
     num = cam_id.replace("cam_", "")
     if cam_type == "tapo":
         user = os.environ.get(f"TAPO_CAM_{num}_USER") or os.environ.get("TAPO_USER", "")

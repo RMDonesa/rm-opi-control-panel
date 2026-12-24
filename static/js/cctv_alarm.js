@@ -42,15 +42,16 @@
       });
       return list;
     }
-    camsTapoLast(lastData && lastData.cameras).forEach((c) => {
+    camsInOrder(lastData).forEach((c) => {
       list.push({ id: c.id, name: c.name || c.id });
     });
     return list;
   }
 
-  // Flask sends object keys sorted; the panel shows the Tapo last, after the iCSee cameras.
-  function camsTapoLast(cameras) {
-    return Object.values(cameras || {}).sort((a, b) => (a.type === 'tapo') - (b.type === 'tapo'));
+  // JSON object keys arrive sorted; camera_order is the order set in Settings → CCTV.
+  function camsInOrder(data) {
+    const cams = (data && data.cameras) || {};
+    return ((data && data.camera_order) || Object.keys(cams)).map((id) => cams[id]).filter(Boolean);
   }
 
   function buildCamOptionsHtml(selected) {
@@ -232,7 +233,7 @@
 
     const camList = $('ca-cam-list');
     if (camList) {
-      camList.innerHTML = camsTapoLast(data.cameras).map((c) => {
+      camList.innerHTML = camsInOrder(data).map((c) => {
         const cls = c.state === 'connected' ? 'ok'
           : (c.state === 'locked' || c.state === 'connecting') ? 'warn'
           : c.state === 'disabled' ? 'off' : 'bad';

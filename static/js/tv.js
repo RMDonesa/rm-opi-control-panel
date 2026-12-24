@@ -1,7 +1,7 @@
 /* TV page (/tv): big tiles for a remote control. View only: reads /api/glance and
    /api/cctv_frame, never changes anything. Pure helpers are exported for node tests. */
 (function (root) {
-  const CAMS = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91'];
+  let CAMS = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91']; // until /api/cctv_cameras answers
   const STALE_MS = 3 * 60 * 1000; // solar updates every ~60 s on the server
   const GLANCE_MS = 10000;
   const FRAME_MS = 2000;
@@ -117,6 +117,19 @@
     $('tv-cam-full-label').textContent = `${label}  ·  ◀ ▶ to switch, Back to close`;
   }
 
+  function loadCams() {
+    root.fetch('/api/cctv_cameras', { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        const ids = ((data && data.cams) || []).map(c => c.id);
+        if (!ids.length) return;
+        const now = ids.indexOf(CAMS[camIdx]);
+        CAMS = ids;
+        camIdx = Math.max(0, now);
+      })
+      .catch(() => {}); // keep the list we have
+  }
+
   function switchCam(step) {
     camIdx = (camIdx + step + CAMS.length) % CAMS.length;
     [$('tv-cam-img'), $('tv-cam-full-img')].forEach(img => img.removeAttribute('src')); // never show the old camera
@@ -169,6 +182,7 @@
 
   function init() {
     renderClock();
+    loadCams();
     $('tile-camera').addEventListener('click', openCamera);
     $('tv-cam-close').addEventListener('click', closeCamera);
     root.document.addEventListener('keydown', onKey);

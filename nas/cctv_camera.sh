@@ -47,20 +47,20 @@ fi
 grep -qE "^  ${CAM}_(high|low):" "$GO_YML" "$MTX_YML" && { echo "camera already there"; exit 3; }
 [[ "$(grep -E '^[A-Za-z]' "$MTX_YML" | tail -1)" =~ ^paths: ]] || { echo "mediamtx.yml: paths is not last"; exit 5; }
 
-declare -A SRC=()
+SRC_high=""; SRC_low=""; SRC_audio=""; SRC_talk=""
 while IFS=' ' read -r suffix src; do
     [[ -z "$suffix" ]] && continue
     [[ "$suffix" =~ ^(high|low|audio|talk)$ && -n "$src" && "$src" != *[\"\\[:space:]]* ]] || { echo "bad source line"; exit 2; }
-    SRC[$suffix]+="data-urlencode = \"src=$src\""$'\n'
+    v="SRC_$suffix"; printf -v "$v" '%sdata-urlencode = "src=%s"\n' "${!v}" "$src"
 done
-[[ -n "${SRC[high]:-}" && -n "${SRC[low]:-}" ]] || { echo "high and low are required"; exit 2; }
+[[ -n "$SRC_high" && -n "$SRC_low" ]] || { echo "high and low are required"; exit 2; }
 
 cp "$GO_YML" "$GO_YML.bak-panel"; cp "$MTX_YML" "$MTX_YML.bak-panel"
 for s in high low audio talk; do
-    [[ -n "${SRC[$s]:-}" ]] || continue
+    v="SRC_$s"; [[ -n "${!v}" ]] || continue
     # curl reads the sources from a pipe, so passwords never show in the process list
     if ! printf 'url = "%s/api/streams"\nget\nrequest = "PUT"\ndata-urlencode = "name=%s_%s"\n%s' \
-            "$GO2RTC" "$CAM" "$s" "${SRC[$s]}" | curl -sf -m 10 -o /dev/null -K -; then
+            "$GO2RTC" "$CAM" "$s" "${!v}" | curl -sf -m 10 -o /dev/null -K -; then
         drop_streams; echo "go2rtc refused ${CAM}_$s"; exit 4
     fi
 done

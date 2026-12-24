@@ -2893,7 +2893,7 @@ function hydrateCctvOverlayButtons() {
         const mappedInfo = maps[baseName] || {};
         const nameEl = card.querySelector('.cctv-cam-label');
         if (nameEl) {
-            nameEl.textContent = mappedInfo.nickname ? mappedInfo.nickname.toUpperCase() : baseName.replace('cam_', 'CAMERA ');
+            nameEl.textContent = (mappedInfo.nickname || window.cctvViews.name(baseName) || baseName.replace('cam_', 'CAMERA ')).toUpperCase();
         }
         const actionContainer = card.querySelector(`#cctv-actions-for-${baseName}`);
         if (actionContainer && mappedInfo.device_id) {
@@ -2976,9 +2976,9 @@ renderCctvFrames = function() {
         wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer z-10 overflow-hidden";
         
         const mappedInfo = (window.activeCctvTuyaMaps && window.activeCctvTuyaMaps[baseName]) ? window.activeCctvTuyaMaps[baseName] : {};
-        const displayName = mappedInfo.nickname ? mappedInfo.nickname.toUpperCase() : baseName.replace('cam_', 'CAMERA ');
+        const displayName = escapeHtml((mappedInfo.nickname || window.cctvViews.name(baseName) || baseName.replace('cam_', 'CAMERA ')).toUpperCase());
         const hlsUrl = `/cctv/${baseName}_${currentMode}/index.m3u8`;
-        const shouldAttachNow = !focusCam || focusCam === baseName;
+        const shouldAttachNow = focusCam ? focusCam === baseName : window.cctvViews.shows(baseName);
 
         // Build <video> via createElement (not innerHTML) so iOS Safari honors muted/playsInline
         // properties and native HTML <source> autoplay on direct #cctv-tab refreshes.
@@ -3047,21 +3047,18 @@ renderCctvFrames = function() {
             if (window.location.search.includes('cam=')) {
                 history.replaceState(null, null, '/#cctv-tab');
             }
-            Array.from(gridContainer.children).forEach(card => card.classList.remove('hidden'));
             wrapper.className = "cctv-card w-full h-[30vh] landscape:h-[45vh] sm:h-[45vh] bg-black relative flex items-center justify-center min-h-[200px] sm:min-h-[250px] cursor-pointer z-10 overflow-hidden";
             const vid = wrapper.querySelector('.cctv-media') || wrapper.querySelector('video');
             if (vid) vid.className = "cctv-media absolute top-0 left-0 right-0 w-full h-[calc(100%-3rem)] object-contain pointer-events-none bg-black";
-            // Attach any cameras that were deferred while deep-linked to a single camera
-            gridContainer.querySelectorAll('video[data-hls-src]').forEach(v => {
-                if (!v._cctv) attachCctvHls(v);
-            });
+            // Back to the chosen view; also starts cameras deferred by a single-camera link
+            window.cctvViews.apply();
             if (window.cctvPlayer && window.cctvPlayer.resumeAll) window.cctvPlayer.resumeAll();
             backBtn.classList.add('hidden');
             overlay.classList.remove('hidden');
         });
 
         gridContainer.appendChild(wrapper);
-        if (!focusCam || focusCam === baseName) {
+        if (shouldAttachNow) {
             attachCctvHls(wrapper.querySelector('video[data-hls-src]'));
         }
         if (focusCam === baseName) focusedWrapper = wrapper;
@@ -3080,6 +3077,7 @@ if(actionContainer && mappedInfo.device_id) {
         focusedWrapper._enterFullscreen();
         pendingFocusCam = '';
     }
+    window.cctvViews.apply();
 };
 
 function renderMemberTuyaGrid() {
@@ -4471,32 +4469,11 @@ function loadAutomatedCctvGrid() {
     const gridContainer = document.getElementById('dynamic-cctv-grid');
     if (!gridContainer) return;
 
-    const isHttps = window.location.protocol === 'https:';
     window.cctvBackendHost = '';
-    const fetchStreamsPromise = Promise.resolve({
-        cam_49_low: {},
-        cam_54_low: {},
-        cam_79_low: {},
-        cam_93_low: {},
-        cam_91_low: {}
-    });
-
-    fetchStreamsPromise
-        .then(streams => {
-            // Extract unique base camera names (e.g., 'cam_31', 'cam_49')
-            const uniqueBases = new Set();
-            Object.keys(streams).forEach(key => {
-                const match = key.match(/^(cam_\d+)/);
-                if (match) uniqueBases.add(match[1]);
-            });
-
-            window.discoveredCctvBases = Array.from(uniqueBases);
-            renderCctvFrames(); 
-        })
-        .catch(err => {
-            console.error("CCTV Automation Fetch Failure:", err);
-            gridContainer.innerHTML = '<div class="col-span-full text-center text-red-500 py-10 font-sans">Failed to map camera definitions from stream engine.</div>';
-        });
+    // Draw the list this device knows at once, then ask the server for changes (cctv_views.js)
+    window.discoveredCctvBases = window.cctvViews.ids();
+    renderCctvFrames();
+    window.cctvViews.refresh();
 }
 
 function renderCctvFrames() {
@@ -4660,6 +4637,7 @@ function openCctvConsoleWithTimeout() {
 
     // 1. Resume the paused grid if it is still there, else render and map camera streams
     const resumed = !!(window.cctvPlayer && window.cctvPlayer.resumeGrid());
+    if (resumed) window.cctvViews.refresh();
     if (!resumed) {
         loadAutomatedCctvGrid();
     } else if (pendingFocusCam) {

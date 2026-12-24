@@ -46,6 +46,7 @@
   <link rel="stylesheet" href="/static/css/view_as.css?v=1" />
   <link rel="stylesheet" href="/static/css/cctv_audio.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_clips.css?v=1" />
+  <link rel="stylesheet" href="/static/css/cctv_views.css?v=1" />
   <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
   <link rel="stylesheet" href="/static/css/tuya_tab.css?v=3" />
   <link rel="stylesheet" href="/static/css/theme_light.css?v=1" />
@@ -56,12 +57,14 @@
   <script src="/static/js/tab_groups.js?v=2" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
   <script src="/static/js/settings_subtabs.js?v=2" defer></script>
-  <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93" defer></script>
+  <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93_views1" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
   <script src="/static/js/cctv-player.js?v=11" defer></script>
-  <script src="/static/js/cctv_alarm.js?v=10" defer></script>
+  <script src="/static/js/cctv_views.js?v=1" defer></script>
+  <script src="/static/js/cctv_cameras.js?v=1" defer></script>
+  <script src="/static/js/cctv_alarm.js?v=11" defer></script>
   <script src="/static/js/cctv_ptz.js?v=5" defer></script>
   <script src="/static/js/cctv_ptz_settings.js?v=1" defer></script>
   <script src="/static/js/view_as.js?v=1" defer></script>
@@ -1008,6 +1011,21 @@
     </div>
 
 
+    <div class="cctv-viewbar">
+        <div id="cctv-views" class="ca-seg" role="group" aria-label="Cameras per page">
+            <button type="button" class="ca-seg-btn" data-view="all" aria-pressed="true">All</button>
+            <button type="button" class="ca-seg-btn" data-view="1" aria-pressed="false">1</button>
+            <button type="button" class="ca-seg-btn" data-view="2" aria-pressed="false">2</button>
+            <button type="button" class="ca-seg-btn" data-view="4" aria-pressed="false">4</button>
+            <button type="button" class="ca-seg-btn" data-view="6" aria-pressed="false">6</button>
+        </div>
+        <div id="cctv-pager" class="cctv-pager" hidden>
+            <button type="button" class="ca-btn" data-step="-1" aria-label="Previous cameras">◀</button>
+            <span data-page-label aria-live="polite">1 / 1</span>
+            <button type="button" class="ca-btn" data-step="1" aria-label="Next cameras">▶</button>
+        </div>
+    </div>
+
     <div id="cctv-grid-mount" class="flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10">
         <div id="dynamic-cctv-grid"></div>
     </div>
@@ -1589,6 +1607,28 @@
                 </div>
             </div>
         </div>
+
+<div id="cctv-cameras" data-sub="cctv" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
+    <h3 class="text-white font-bold">Cameras</h3>
+    <p class="text-xs text-gray-400">The order here is the order on the CCTV tab and the TV page, for everyone. Arrows save right away.</p>
+    <ol class="cam-list"></ol>
+    <span class="ca-feedback" role="status"></span>
+    <details class="cam-add">
+        <summary>Add a camera</summary>
+        <form autocomplete="off">
+            <label>Type
+                <select name="type"><option value="icsee">iCSee</option><option value="tapo">Tapo</option></select>
+            </label>
+            <label>Name <input name="name" maxlength="40" placeholder="e.g. Garden" required></label>
+            <label>IP address <input name="ip" inputmode="decimal" autocapitalize="off" spellcheck="false" required></label>
+            <label>Camera username <input name="user" autocapitalize="off" spellcheck="false" autocomplete="off" required></label>
+            <label>Camera password <input name="password" type="password" autocomplete="new-password" required></label>
+            <p data-type-hint></p>
+            <p>Give the camera a fixed IP first (Enroll device), or it stops working when its IP changes. The other cameras pause for a few seconds while it is added.</p>
+            <button type="submit" class="ca-btn ca-btn--accent">Add camera</button>
+        </form>
+    </details>
+</div>
 
 <div id="cctv-audio-levels" data-sub="cctv" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
     <h3 class="text-white font-bold">Camera sound volume</h3>

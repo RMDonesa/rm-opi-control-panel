@@ -61,6 +61,8 @@ import cctv_ptz_home
 import view_as
 import cctv_audio_levels
 import cctv_audio
+import cctv_cameras
+import cctv_cameras_admin
 import hotspot_enroll
 import alert_routes
 import movies_gate
@@ -2433,6 +2435,8 @@ Thread(target=solar_watchdog_thread, daemon=True).start()
 
 # Phone alerts (ntfy on the NAS). Its switches are separate from the voice switches.
 ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'))
+# Camera list (built-in + added in Settings → CCTV) and its order. See cctv_cameras.py.
+cctv_cameras.setup(os.path.join(BASE_DIR, 'config/cctv_cameras.json'))
 # PTZ nudges for the CCTV tab (all signed-in users). Camera list = CCTV alarm cameras. See cctv_ptz.py.
 cctv_ptz.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
 # Saved home position + auto-return when idle. See cctv_ptz_home.py.
@@ -3033,7 +3037,7 @@ def handle_cctv_tuya_config():
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.settimeout(0.5)
             if sock.connect_ex(('10.0.100.5', 8888)) == 0:
-                camera_list = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91']
+                camera_list = cctv_cameras.ids()
     except Exception as e: logger.error(f"[CCTV-TUYA] Streams load exception: {e}")
     return jsonify({"mappings": mappings, "discovered_cameras": camera_list})
 
@@ -3107,6 +3111,21 @@ def get_cctv_alarm_manager():
             clip_fn=CCTV_CLIPS.request,
         )
     return _cctv_alarm_mgr
+
+
+def _sync_emergency_cams():
+    if not os.environ.get("CCTV_EMERGENCY_CAMS", "").strip():  # a list in .env wins
+        CCTV_EMERGENCY.cams = cctv_cameras.ids()
+
+
+def _cctv_cameras_changed():
+    _sync_emergency_cams()
+    get_cctv_alarm_manager().reload_cameras()
+
+
+_sync_emergency_cams()
+# Add, remove and reorder cameras (Settings → CCTV). See cctv_cameras_admin.py.
+cctv_cameras_admin.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}), _cctv_cameras_changed)
 
 
 @app.route('/api/cctv_frame/<cam_id>', methods=['GET'])

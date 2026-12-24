@@ -9,6 +9,7 @@ import os
 import threading
 import time
 
+import cctv_cameras
 import cctv_clients
 import tts_engine
 
@@ -20,14 +21,6 @@ VALID_CAM_FILTERS = ("default", "human", "all")
 VALID_METHODS = ("tts", "pushover", "telegram", "ntfy")
 ALL_CAMERAS = "all"
 MAX_SCHEDULES = 40
-
-DEFAULT_CAMERAS = {
-    "cam_49": {"name": "Camera 49", "ip": "10.0.100.49", "type": "icsee", "enabled": True, "filter_mode": "default"},
-    "cam_54": {"name": "Camera 54", "ip": "10.0.100.54", "type": "icsee", "enabled": True, "filter_mode": "default"},
-    "cam_79": {"name": "Camera 79", "ip": "10.0.100.79", "type": "icsee", "enabled": True, "filter_mode": "default"},
-    "cam_93": {"name": "Garden", "ip": "10.0.100.93", "type": "icsee", "enabled": True, "filter_mode": "default"},
-    "cam_91": {"name": "Camera 91", "ip": "10.0.100.91", "type": "tapo", "enabled": True, "filter_mode": "default"},
-}
 
 DEFAULT_SCHEDULES = [
     {"camera": ALL_CAMERAS, "start": "22:00", "end": "06:00", "methods": ["tts"]},
@@ -42,8 +35,12 @@ DEFAULT_CONFIG = {
     "tts_voice": "",
     "tts_template": "Alert! {event} detected at {camera}.",
     "bypass_mute": True,
-    "cameras": DEFAULT_CAMERAS,
 }
+
+
+def _base_config() -> dict:
+    """Defaults plus today's camera list, in display order."""
+    return {**copy.deepcopy(DEFAULT_CONFIG), "cameras": cctv_cameras.cameras()}
 
 
 def _parse_hhmm(value: str, fallback: str) -> datetime.time:
@@ -189,7 +186,7 @@ def build_cache_phrases(cfg: dict) -> list:
 def _normalize_schedules(raw: dict) -> list:
     if isinstance(raw.get("schedules"), list):
         rows = []
-        valid_cams = {ALL_CAMERAS, *DEFAULT_CAMERAS.keys()}
+        valid_cams = {ALL_CAMERAS, *cctv_cameras.ids()}
         for item in raw["schedules"][:MAX_SCHEDULES]:
             if not isinstance(item, dict):
                 continue
@@ -214,7 +211,7 @@ def _normalize_schedules(raw: dict) -> list:
 
 
 def _normalize_config(raw: dict) -> dict:
-    cfg = copy.deepcopy(DEFAULT_CONFIG)
+    cfg = _base_config()
     if not isinstance(raw, dict):
         return cfg
     if raw.get("mode") in VALID_MODES:
@@ -282,7 +279,7 @@ class CctvAlarmManager:
                     return _normalize_config(json.load(fh))
             except Exception as exc:
                 logger.warning("[CCTV-ALARM] Failed reading %s: %s", self.config_path, exc)
-        return copy.deepcopy(DEFAULT_CONFIG)
+        return _base_config()
 
     def _save_config_locked(self):
         os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
@@ -441,6 +438,21 @@ class CctvAlarmManager:
             self._save_config_locked()
         return self.get_status()
 
+    def reload_cameras(self):
+        """After a camera was added, removed or moved: same settings, new list, workers in step."""
+        with self._lock:
+            old = self._config["cameras"]
+            self._config = _normalize_config(copy.deepcopy(self._config))
+            new = self._config["cameras"]
+            for cid in [c for c in old if c not in new]:
+                stop_ev, _ = self._workers.pop(cid, (None, None))
+                if stop_ev:
+                    stop_ev.set()
+                self._cam_status.pop(cid, None)
+            self._save_config_locked()
+            self._sync_workers_locked()
+        self.prewarm_voice_cache()
+
     def update_config(self, patch: dict) -> dict:
         need_prewarm = False
         with self._lock:
@@ -545,6 +557,7 @@ class CctvAlarmManager:
                 "armed_now": bool(armed_cameras),
                 "armed_cameras": armed_cameras,
                 "cameras": cams,
+                "camera_order": list(cams),  # JSON objects arrive sorted by key
                 "channels": channels,
                 "voices": tts_engine.TTS_VOICES,
                 "recent_events": list(self._recent_events),
@@ -572,6 +585,7 @@ def status_for_role(status: dict, is_admin: bool) -> dict:
         "armed_cameras": list(status.get("armed_cameras") or []),
         "schedule_count": len(status.get("schedules") or []),
         "cameras": cams,
+        "camera_order": list(status.get("camera_order") or cams),
         "server_time": status.get("server_time", ""),
         "is_admin": False,
     }

@@ -57,6 +57,7 @@ POLICY = {
     "/jw/settings": _READ_MEMBER,
     "/api/solar/cleanings": _READ_MEMBER,
     "/api/cctv_tuya/config": _READ_MEMBER,
+    "/api/cctv_cameras": _READ_MEMBER,
     "/api/alerts": _READ_MEMBER,
     "/api/tts/cache": _READ_MEMBER,
     "/api/tts/phrases": _READ_MEMBER,
@@ -108,6 +109,7 @@ POLICY.update(dict.fromkeys((
     "/api/printers/settings", "/api/printers/rules", "/api/spotify/settings",
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
     "/api/cctv_ptz/settings", "/api/cctv_audio/levels",
+    "/api/cctv_cameras/order", "/api/cctv_cameras/<cam_id>",
     "/api/printer_videos/sync", "/api/printer_videos/delete",
 ), ADMIN))
 
