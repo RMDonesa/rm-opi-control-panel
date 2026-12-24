@@ -1,26 +1,21 @@
 # HANDOFF
 
 - **Date:** 2026-12-24
-- **Current branch:** main (origin/main and Pi deployed at `c386ed7`; this handoff commit is local only, docs only)
+- **Current branch:** claude/gracious-feynman-rtq2b2 (code merged to main at `6a3804a` and live on the Pi; only this handoff note is newer)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Garden camera `cam_93` (iCSee) is the 4th camera, Tapo last. Router lease, go2rtc and MediaMTX set; streams and person alarm checked live.
-  - Enrollment fix: `librouteros` calls are lazy, so confirm never reached the router. Writes now go through `hotspot_enroll.run()` and are read back. Unit tests only.
-  - Settings → CCTV → Cameras: add, remove, reorder (`cctv_cameras*.py`, `cctv_probe.py`, `nas/cctv_camera.sh`). Tested in a mock, the camera check on cam_93, and the script on a throwaway go2rtc.
-  - CCTV tab: views All/1/2/4/6 with pages (only shown cameras stream); one-line top bar with alarm modes in the gear. Checked on the live page at 375px, all 5 cameras playing.
-  - Joystick: positions 1-4 plus Home, the pin asks where to save (camera presets 11-14, home 10). Tested with a fake camera.
-  - Python: all 42 test files pass (2 audio tests skipped, no ffmpeg). Node: 56 pass.
-- **Files modified:** `app.py`, `cctv_*.py`, `hotspot_enroll.py`, `access_control.py`, `docker/docker-compose.yml`, `nas/cctv_camera.sh`, `static/js/{scripts,cctv_views,cctv_cameras,cctv_alarm,cctv_ptz,tv}.js`, `static/css/{cctv_views,cctv_ptz,custom}.css`, `templates/{index,tv}.html`, tests, docs
+  - Record button on every CCTV camera (grid and fullscreen, all members): tap = NAS records, tap = stop, 10 min limit, same state on every device, "Saved · View", "Manual" chip in Clips.
+  - Checked in Chromium with the real page, Flask module and NAS script and a fake camera stream: start, stop, offline camera, NAS not answering, second device, clip opens; 375px, sideways phone (lite), desktop. Node 61 pass, Python all pass.
+  - Deployed 2026-12-24 by the user (rebuild, NAS script copied). Checked from outside: home 200, live record/clips files identical to main, `/api/cctv_record/status` asks for a login (was 404).
+- **Files modified:** new `cctv_record.py`, `nas/cctv_record.sh`, `static/js/cctv_record.js`, `static/css/cctv_record.css`, tests; `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/cctv_clips{,_model}.js`, `static/css/cctv_clips.css`, docs
 - **Not verified / risks:**
-  - On real devices: enrolling a device, adding/removing a camera from the live panel, saving and going to positions 1-4.
-  - Adding or removing a camera restarts MediaMTX (all HLS views drop for a few seconds); it cannot see edits to its mounted yml.
-  - `config/cctv_cameras.json` on the Pi (0600) holds logins of cameras added in Settings. Never print it.
-  - `docs/npm/opi-host8-advanced.conf` lists cam_93 for `/cctv-ws`, but NPM itself was not changed; the page does not use `/cctv-ws`.
-  - Browser tests: name the tab id and check `location.hostname` first; the pane is signed in to the live panel as admin. The mock can hide layering bugs caused by the `rise-in` animation (`nav.css`).
-  - User to do: review the Garden camera's accounts in the iCSee app.
-  - Carry-over: Speak "Unable to play audio" phone test; Talk/Listen volume on real cameras; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
+  - Record button: no real recording confirmed yet (camera, go2rtc, Pi to NAS SSH). Several cameras at once = one H.264 conversion each on the NAS; watch its load.
+  - "Unable to play audio" on Speak > This device: fix deployed 2026-12-22, waiting for the user's phone test (plays / "Tap to play" / which error, plus phone and browser). Taglish accuracy unknown.
+  - Carry-over CCTV: no real camera moved with the new joystick code; Talk volume not heard on a real camera; Listen volume not tried on an iPhone; cam_91 mic sends silence (check the Tapo app).
+  - Carry-over solar: advisor live check at midday; `solar/jw_charge_events.log` after the next JW charge; 8 AM solar-insufficient alert.
+  - Run `tests/test_cctv_nas_scripts.py`, `test_cctv_record_script.py`, `test_cctv_camera_script.py`, `test_printer_video_script.py` and `test_cctv_audio_levels.py` in their own pytest process (`app_harness` blocks subprocesses).
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
 - **Current bug / blocker:** none known.
-- **Exact next step:** On one iCSee camera: full screen → ✥ → 📌 → 1, move it away, tap 1, and confirm it returns.
-- **Suggested model for next step:** Sonnet 5.5 or a fast Gemini; Opus 5.5 if enrollment or presets fail on real devices.
+- **Exact next step:** user records ~10 s on one real camera and taps "Saved · View"; if it fails, note the message and camera, then run `/mnt/cache_drive/appdata/cctv_clips/cctv_record.sh status` on the NAS and check the Pi log for `[CCTV-RECORD]`.
+- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if the real recording fails

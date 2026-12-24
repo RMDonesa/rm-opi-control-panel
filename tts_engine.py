@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_VOICE = "en-US-AvaMultilingualNeural"
 DEFAULT_RATE = "+0%"
 MAX_CACHE_FILES = 200
+GTTS_TIMEOUT = 10                                 # seconds; gTTS waits forever without one
 PREWARM_ROUNDS, PREWARM_RETRY_SECS = 10, 120      # the Pi uplink is slow, so one timeout must not end the job
 
 # Curated neural voices suited for English, Taglish, and Tagalog announcements.
@@ -183,7 +184,7 @@ def _run_gtts(text, voice):
 
     lang = "tl" if voice.startswith("fil-") else "en"
     buf = io.BytesIO()
-    gTTS(text=text, lang=lang, tld="com").write_to_fp(buf)
+    gTTS(text=text, lang=lang, tld="com", timeout=GTTS_TIMEOUT).write_to_fp(buf)
     return buf.getvalue()
 
 
@@ -263,6 +264,27 @@ def get_or_synthesize_file(text, voice=None, cache_dir=None, fallback_dir="/tmp"
     with os.fdopen(fd, "wb") as f:
         f.write(audio)
     return tmp_path, True
+
+
+def start_file(text, **kwargs):
+    """Start get_or_synthesize_file in the background. Returns wait(seconds) -> (path, is_temp),
+    or None if it failed or is not ready in time. For alarms that must never wait for the internet."""
+    result = []
+
+    def _worker():
+        try:
+            result.append(get_or_synthesize_file(text, **kwargs))
+        except Exception as exc:
+            logger.warning("[TTS] Voice not ready: %s", exc or type(exc).__name__)
+
+    worker = threading.Thread(target=_worker, name="TtsStartFile", daemon=True)
+    worker.start()
+
+    def wait(seconds):
+        worker.join(seconds)
+        return result[0] if result else None
+
+    return wait
 
 
 def synthesize_to_file(text, out_path, voice=None, rate="+0%", timeout=12, cache_dir=None):

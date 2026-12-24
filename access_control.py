@@ -81,6 +81,7 @@ POLICY.update(dict.fromkeys((
     "/api/cctv_audio/caps", "/api/cctv_audio/<cam_id>/listen", "/api/cctv_audio/<cam_id>/talk",
     "/api/view_as",  # back to admin only if the login started as admin (view_as.py)
     "/api/cctv_ptz/<cam_id>", "/api/cctv_ptz/cams",
+    "/api/cctv_record/status", "/api/cctv_record/<cam_id>/<action>",
     "/api/cctv_ptz/<cam_id>/home",  # members: "go" only, the handler checks
 ), MEMBER))
 

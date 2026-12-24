@@ -71,3 +71,17 @@ test('urls and names', () => {
   assert.equal(m.listUrl('ssd'), '/cctv/clips/ssd/');
   assert.equal(m.kindLabel('firetest'), 'Fire test');
 });
+
+test('buildIndex: two manual recordings of one camera stay apart, two cameras still group', () => {
+  const ev = m.buildIndex(['cam_49_101500_manual.mp4', 'cam_54_101510_manual.mp4', 'cam_49_101530_manual.mp4']
+    .map((n) => m.parseClipName('2026-12-24', n)));
+  assert.deepEqual(ev.map((e) => [e.time, e.cams.map((c) => c.cam)]),
+    [['10:15:30', ['cam_49']], ['10:15:00', ['cam_49', 'cam_54']]]);
+  assert.equal(m.kindLabel('manual'), 'Manual');
+});
+
+test('camera label: its name, or the number when the panel does not know it', () => {
+  assert.equal(m.camLabel('cam_93', 'Garden'), 'Garden');
+  assert.equal(m.camLabel('cam_93', ''), 'Camera 93');
+  assert.equal(m.camLabel('cam_93'), 'Camera 93');
+});

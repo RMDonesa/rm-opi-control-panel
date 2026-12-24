@@ -27,7 +27,6 @@ import wiringpi
 import tinytuya
 import requests
 import fastdotcom
-from gtts import gTTS
 import cv2
 import numpy as np
 from flask import Flask, g, render_template, request, jsonify, Response, send_from_directory, session, make_response, redirect
@@ -61,6 +60,8 @@ import cctv_ptz_home
 import view_as
 import cctv_audio_levels
 import cctv_audio
+import cctv_record
+import printer_timelapse
 import cctv_cameras
 import cctv_cameras_admin
 import hotspot_enroll
@@ -182,6 +183,14 @@ def _gzip_static_file(rel_path):
     with _STATIC_GZ_LOCK:
         _STATIC_GZ_CACHE[full] = (key, gz)
     return gz
+
+
+@app.after_request
+def allow_service_worker(response):
+    """static/sw.js may control the whole panel, not only /static/."""
+    if request.path == '/static/sw.js':
+        response.headers['Service-Worker-Allowed'] = '/'
+    return response
 
 
 @app.after_request
@@ -2448,6 +2457,8 @@ cctv_audio.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}
 cctv_audio_levels.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
                         lambda cams: cctv_audio.caps_for(cams, cctv_audio.stream_names()),
                         os.path.join(BASE_DIR, 'data/cctv_audio_levels.json'))
+# Record button on each camera; the NAS records. See cctv_record.py.
+cctv_record.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
 # Admin "View as member" switch. See view_as.py.
@@ -4680,7 +4691,7 @@ def handle_alerts():
         if (new_voice and new_voice != prev_voice) or (new_rate != prev_rate):
             tts_engine.prewarm_common_alerts(new_voice, TTS_CACHE_DIR, rate=new_rate)
             get_cctv_alarm_manager().prewarm_voice_cache()
-            prewarm_cctv_tts_phrases(solar_alarms.VOICE.values())
+            prewarm_cctv_tts_phrases([*FIRE_PHRASES, *solar_alarms.VOICE.values()])
         return jsonify({"status": "success", "tts_voice": new_voice, "tts_rate": new_rate})
     return jsonify(alert_config)
 
@@ -5049,6 +5060,16 @@ SMOKE_ALARMS = [
     }
 ]
 
+def _fire_text(room_name, test=False):
+    return ("This is a test of the fire alarm. There is no emergency." if test else
+            f"Emergency. Smoke detected in the {room_name}. Please evacuate immediately.")
+
+
+# Made at startup and kept on disk, so they play even when the internet is down.
+FIRE_PHRASES = [_fire_text(alarm["name"]) for alarm in SMOKE_ALARMS] + [_fire_text("", test=True)]
+FIRE_VOICE_WAIT = 4  # seconds the siren may wait for a voice that is not saved yet
+
+
 def run_fire_sequence(room_name, test=False):
     """Executes the perfectly timed Sandwiched Fire Alarm Sequence"""
     global IS_EARTHQUAKE_RUNNING, EARTHQUAKE_LOCK
@@ -5069,6 +5090,15 @@ def run_fire_sequence(room_name, test=False):
     silence = os.path.join(BASE_DIR, "audio/silence.mp3")
     
     try:
+        # The voice is prepared while the first burst plays. It must never hold up the siren.
+        voice_ready = None
+        try:
+            alerts = load_alert_settings()
+            voice_ready = tts_engine.start_file(_fire_text(room_name, test), voice=alerts.get("tts_voice"),
+                                                rate=alerts.get("tts_rate"), cache_dir=TTS_CACHE_DIR)
+        except Exception as e:
+            logger.error(f"Fire TTS error: {e}")
+
         # STEP 1: The Initial 2-Second Alarm burst
         if os.path.exists(fire_siren):
             subprocess.run(["mpg123", "-f", str(scale_factor), silence, fire_siren], 
@@ -5076,15 +5106,17 @@ def run_fire_sequence(room_name, test=False):
             
         # STEP 2: The Sandwiched Voice Warning
         if IS_EARTHQUAKE_RUNNING:
-            text = ("This is a test of the fire alarm. There is no emergency." if test else
-                    f"Emergency. Smoke detected in the {room_name}. Please evacuate immediately.")
-            try:
-                tts = gTTS(text=text, lang='en', tld='com')
-                tts.save("/tmp/fire_notify.mp3")
-                subprocess.run(["mpg123", "-f", str(scale_factor), silence, "/tmp/fire_notify.mp3"], 
+            voice = voice_ready(FIRE_VOICE_WAIT) if voice_ready else None
+            if voice:
+                subprocess.run(["mpg123", "-f", str(scale_factor), silence, voice[0]],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except Exception as e:
-                logger.error(f"Fire TTS error: {e}")
+                if voice[1]:
+                    try:
+                        os.remove(voice[0])
+                    except OSError:
+                        pass
+            else:
+                logger.error("[EMERGENCY] No voice warning in time, siren only")
                 
         # STEP 3: The 60-Second Looping Alarm
         end_time = time.time() + 60
@@ -5509,8 +5541,10 @@ TAPO_IP = "10.0.100.91"
 TAPO_RTSP_SUB = f"rtsp://{TAPO_USER}:{TAPO_PASS}@{TAPO_IP}:554/stream2"
 TAPO_RTSP_MAIN = f"rtsp://{TAPO_USER}:{TAPO_PASS}@{TAPO_IP}:554/stream1"
 
-RECORD_DIR = '/media/3drecord'
+RECORD_DIR = os.path.join(BASE_DIR, 'timelapse')  # on the Pi, so videos survive a rebuild
 os.makedirs(RECORD_DIR, exist_ok=True)
+CAM3D_TIMELAPSE = printer_timelapse.Timelapse(
+    RECORD_DIR, ("-rtsp_transport", "tcp", "-timeout", "10000000", "-i", TAPO_RTSP_MAIN))
 
 def gen_tapo_stream():
     os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
@@ -5541,128 +5575,28 @@ def camera_snapshot():
 
 
 
-PID_FILE = "/tmp/timelapse_ffmpeg.pid"
-
-def is_ffmpeg_running():
-    if os.path.exists(PID_FILE):
-        try:
-            with open(PID_FILE, 'r') as f:
-                pid = int(f.read().strip())
-            # Check if process with this PID is still active
-            os.kill(pid, 0)
-            return True
-        except (OSError, ValueError):
-            # Process died or PID invalid
-            if os.path.exists(PID_FILE):
-                os.remove(PID_FILE)
-            return False
-    return False
-
-timelapse_stop_timer = None
-timelapse_end_timestamp = 0
-
-def scheduled_timelapse_stop():
-    global timelapse_end_timestamp
-    logger.info("[TIMELAPSE TIMER] Duration elapsed. Auto-stopping recording...")
-    manage_timelapse_internal_stop()
-    timelapse_end_timestamp = 0
-
 @app.route('/api/camera/timelapse', methods=['POST'])
 def manage_timelapse():
-    global timelapse_stop_timer, timelapse_end_timestamp
+    """Start or stop a timelapse of the printer camera. See printer_timelapse.py."""
     if session.get('user_role') not in ['admin', 'member']:
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
-
-    data = request.get_json(silent=True) or {}
-    action = data.get('action')
-
-    if action == 'start':
-        # Duration in seconds from frontend (hours * 3600 + mins * 60)
-        duration_sec = int(data.get('duration', 0))
-
-        # Cancel any active timers
-        if timelapse_stop_timer and timelapse_stop_timer.is_alive():
-            timelapse_stop_timer.cancel()
-        timelapse_end_timestamp = 0
-
-        # Kill any orphan capture
-        if os.path.exists(PID_FILE):
-            try:
-                with open(PID_FILE, 'r') as f:
-                    os.kill(int(f.read().strip()), 9)
-            except Exception:
-                pass
-            try:
-                os.remove(PID_FILE)
-            except Exception:
-                pass
-
-        # Clean existing frames
-        subprocess.run(f"rm -f {RECORD_DIR}/raw_frame_*.jpg", shell=True)
-        
-        # Launch ffmpeg
-        cmd = f"ffmpeg -rtsp_transport tcp -i '{TAPO_RTSP_MAIN}' -vf fps=1/10 -q:v 2 {RECORD_DIR}/raw_frame_%05d.jpg"
-        proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        with open(PID_FILE, 'w') as f:
-            f.write(str(proc.pid))
-
-        # Arm timer if duration > 0
-        if duration_sec > 0:
-            timelapse_end_timestamp = time.time() + duration_sec
-            timelapse_stop_timer = Timer(duration_sec, scheduled_timelapse_stop)
-            timelapse_stop_timer.daemon = True
-            timelapse_stop_timer.start()
-            return jsonify({"status": "success", "message": f"Recording started with {duration_sec // 60}m timer."})
-
-        return jsonify({"status": "success", "message": "Continuous timelapse recording started."})
-
-    elif action == 'stop':
-        if timelapse_stop_timer and timelapse_stop_timer.is_alive():
-            timelapse_stop_timer.cancel()
-        timelapse_end_timestamp = 0
-        manage_timelapse_internal_stop()
-        return jsonify({"status": "success", "message": "Recording stopped. Rendering video in background."})
-
-    return jsonify({"status": "error", "message": "Invalid action"}), 400
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    if data.get('action') == 'start':
+        try:
+            seconds = int(data.get('duration') or 0)
+        except (TypeError, ValueError):
+            return jsonify({"status": "error", "message": "Invalid duration"}), 400
+        message, ok = CAM3D_TIMELAPSE.start(seconds)
+    elif data.get('action') == 'stop':
+        message, ok = CAM3D_TIMELAPSE.stop()
+    else:
+        return jsonify({"status": "error", "message": "Invalid action"}), 400
+    return jsonify({"status": "success" if ok else "error", "message": message}), 200 if ok else 409
 
 @app.route('/api/camera/timelapse_status', methods=['GET'])
 def timelapse_status():
-    global timelapse_end_timestamp
-    is_recording = is_ffmpeg_running()
-
-    remaining_sec = 0
-    if is_recording and timelapse_end_timestamp > 0:
-        remaining_sec = max(0, int(timelapse_end_timestamp - time.time()))
-
-    frame_count = 0
-    try:
-        frames = [f for f in os.listdir(RECORD_DIR) if f.startswith("raw_frame_") and f.endswith(".jpg")]
-        frame_count = len(frames)
-    except Exception:
-        pass
-
-    videos = []
-    try:
-        for f in os.listdir(RECORD_DIR):
-            if f.endswith('.mp4'):
-                fp = os.path.join(RECORD_DIR, f)
-                videos.append({
-                    "name": f,
-                    "size": f"{round(os.path.getsize(fp) / (1024 * 1024), 2)} MB",
-                    "date": datetime.fromtimestamp(os.path.getmtime(fp)).strftime('%Y-%m-%d %I:%M %p'),
-                    "timestamp": os.path.getmtime(fp)
-                })
-        videos.sort(key=lambda x: x['timestamp'], reverse=True)
-    except Exception:
-        pass
-
-    return jsonify({
-        "status": "success",
-        "recording": is_recording,
-        "remaining_seconds": remaining_sec,
-        "frames_captured": frame_count,
-        "videos": videos
-    })
+    return jsonify(CAM3D_TIMELAPSE.status())
 
 @app.route('/api/camera/download/<path:filename>')
 def download_3drecord(filename):
@@ -6657,13 +6591,14 @@ def nas_lifepo4_shutdown_route():
     return jsonify({'status': 'success', 'settings': load_nas_lifepo4_shutdown()})
 
 try:
-    threading.Thread(target=monitor_fan, daemon=True).start()
+    # The name lets the check at the bottom see it, so it is not started twice
+    threading.Thread(target=monitor_fan, name='CpuFanThread', daemon=True).start()
 except Exception as e:
     logger.error(f"[CPU FAN] Thread start error: {e}")
 
 try:
     get_cctv_alarm_manager().start()
-    prewarm_cctv_tts_phrases(solar_alarms.VOICE.values())  # a brownout may also cut the internet
+    prewarm_cctv_tts_phrases([*FIRE_PHRASES, *solar_alarms.VOICE.values()])  # a brownout may also cut the internet
 except Exception as e:
     logger.error(f"[CCTV-ALARM] Manager start error: {e}")
 

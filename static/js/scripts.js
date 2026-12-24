@@ -5476,8 +5476,13 @@ async function checkCam3dStatus() {
             text.className = "text-xs font-mono font-bold text-emerald-400 tracking-wider";
             frameSpan.classList.add('hidden');
             timerBadge.classList.add('hidden');
-            if (btnStart) btnStart.disabled = false;
+            if (btnStart) btnStart.disabled = !!data.rendering;
             if (btnStop) btnStop.disabled = true;
+            if (data.rendering) {
+                dot.className = "w-3 h-3 rounded-full bg-amber-500";
+                text.innerText = "MAKING VIDEO…";
+                text.className = "text-xs font-mono font-bold text-amber-400 tracking-wider";
+            }
         }
 
         renderVideoList(data.videos || []);
@@ -5513,6 +5518,7 @@ async function triggerCam3dTimelapse(action) {
     } finally {
         btn.innerHTML = originalText;
         btn.disabled = false;
+        checkCam3dStatus(); // sets which button can be pressed
     }
 }
 
@@ -5521,10 +5527,14 @@ function renderVideoList(videos) {
     if (!tbody) return;
 
     if (videos.length === 0) {
+        tbody.dataset.key = '';
         tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500 italic">No timelapses rendered yet.</td></tr>`;
         return;
     }
 
+    const key = JSON.stringify(videos);
+    if (tbody.dataset.key === key) return; // unchanged: keep the ticked boxes
+    tbody.dataset.key = key;
     tbody.innerHTML = videos.map(v => `
         <tr class="hover:bg-gray-800/50 transition-colors">
             <td class="p-2 text-center">

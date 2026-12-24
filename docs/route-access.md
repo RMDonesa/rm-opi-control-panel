@@ -80,6 +80,8 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/cctv_tuya/config` | GET (POST = Admin) | UI | GET open |
 | `/api/cctv_tuya/action` | POST | UI | login |
 | `/api/cctv_alarm/status` | GET | UI | login |
+| `/api/cctv_record/status` | GET | UI | login |
+| `/api/cctv_record/<cam_id>/<action>` | POST | UI | login |
 | `/api/cctv_cameras` | GET (POST = Admin) | UI | login |
 | `/api/emergency_status` | GET | UI | open |
 | `/api/stop_earthquake` | POST | UI | open |

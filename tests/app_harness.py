@@ -17,6 +17,7 @@ STUBS = ("psutil", "paramiko", "wiringpi", "tinytuya", "fastdotcom", "gtts", "cv
          "paho", "paho.mqtt", "paho.mqtt.client", "websocket", "websockets", "spotipy", "goodwe",
          "pywebpush", "pychromecast", "zeroconf")
 FOLDERS = ("config", "data", "logs", "mikrotik", "solar", "tuya", "audio", "timelapse", "backup", "static")
+REAL_THREAD_START = threading.Thread.start  # load() switches threads off; a test may need them back
 _loaded = None
 
 
@@ -34,7 +35,7 @@ def load():
         os.makedirs(os.path.join(base, name))
     os.symlink(os.path.join(ROOT, "templates"), os.path.join(base, "templates"))
     with open(os.path.join(ROOT, "app.py"), encoding="utf-8") as f:
-        source = f.read().replace("/home/orangepi/flask", base).replace("/media/3drecord", base + "/rec")
+        source = f.read().replace("/home/orangepi/flask", base)
     sys.path.insert(0, ROOT)
     for name in STUBS:
         sys.modules.setdefault(name, mock.MagicMock(name=name))
