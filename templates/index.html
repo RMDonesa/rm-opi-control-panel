@@ -26,7 +26,7 @@
     })();
   </script>
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
-  <link rel="stylesheet" href="/static/css/custom.css?v=1.7" />
+  <link rel="stylesheet" href="/static/css/custom.css?v=1.8" />
   <link rel="stylesheet" href="/static/css/theme.css?v=3" />
   <link rel="stylesheet" href="/static/css/home.css?v=19" />
   <link rel="stylesheet" href="/static/css/power_advice.css?v=2" />
@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="/static/css/view_as.css?v=1" />
   <link rel="stylesheet" href="/static/css/cctv_audio.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_clips.css?v=1" />
-  <link rel="stylesheet" href="/static/css/cctv_views.css?v=1" />
+  <link rel="stylesheet" href="/static/css/cctv_views.css?v=2" />
   <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
   <link rel="stylesheet" href="/static/css/tuya_tab.css?v=3" />
   <link rel="stylesheet" href="/static/css/theme_light.css?v=1" />
@@ -64,7 +64,7 @@
   <script src="/static/js/cctv-player.js?v=11" defer></script>
   <script src="/static/js/cctv_views.js?v=1" defer></script>
   <script src="/static/js/cctv_cameras.js?v=1" defer></script>
-  <script src="/static/js/cctv_alarm.js?v=11" defer></script>
+  <script src="/static/js/cctv_alarm.js?v=12" defer></script>
   <script src="/static/js/cctv_ptz.js?v=6" defer></script>
   <script src="/static/js/cctv_ptz_settings.js?v=1" defer></script>
   <script src="/static/js/view_as.js?v=1" defer></script>
@@ -973,45 +973,27 @@
 <!-- 12. CCTV TAB -->
     
 <div id="cctv-tab" class="tab hidden fixed inset-0 bg-black z-[9999] flex flex-col p-2 select-none">
-    
-    <div class="flex justify-between items-center gap-2 px-2 sm:px-4 py-2 border-b border-gray-800/60 bg-gray-900/40 backdrop-blur-sm rounded-t-xl">
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3" style="min-width:0">
-            <span class="flex h-2 w-2 shrink-0 rounded-full bg-green-500 animate-pulse"></span>
-            <h2 class="cctv-title text-sm font-bold tracking-wider text-gray-400 uppercase">Live Monitor Console</h2>
-            
-            <div class="flex shrink-0 items-center bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-1 gap-2 shadow-inner select-none">
-    <span id="cctv-quality-label" class="text-[10px] font-mono font-bold text-gray-400 tracking-wider">LOW</span>
-    <label class="relative inline-flex items-center cursor-pointer">
-        <input type="checkbox" id="cctv-quality-toggle" class="sr-only peer" onchange="toggleCctvStreamQuality()">
-        <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-500"></div>
-    </label>
-    <span class="text-[10px] font-mono font-bold text-teal-400 tracking-wider">HIGH</span>
-</div>
-
-            <button type="button" onclick="openCctvClips()" aria-label="Saved clips" class="flex shrink-0 items-center gap-1.5 bg-gray-700 hover:bg-gray-600 text-white font-bold text-[11px] uppercase px-2.5 py-1 rounded tracking-wide transition-all active:scale-95 shadow-md">
-                <span>🎞</span> Clips
-            </button>
-        </div>
-        <button onclick="closeCctvModal()" aria-label="Close CCTV" class="shrink-0 text-gray-400 hover:text-white text-3xl leading-none font-light px-2 focus:outline-none transition-colors">&times;</button>
-    </div>
-
-    <div id="cctv-alarm-bar" class="ca-bar">
-        <div class="ca-bar-left">
-            <span id="ca-status-pill" class="ca-pill ca-pill--loading"><span class="ca-dot"></span><span>LOADING...</span></span>
-            <span id="ca-cam-summary" class="ca-summary">--</span>
-        </div>
-        <div id="ca-admin-controls" class="ca-bar-right hidden" hidden>
-            <div class="ca-seg" role="group" aria-label="CCTV Alarm Mode">
-                <button type="button" class="ca-seg-btn" data-mode="disarmed" onclick="setCctvAlarmMode('disarmed')">Off</button>
-                <button type="button" class="ca-seg-btn" data-mode="schedule" onclick="setCctvAlarmMode('schedule')">Sched</button>
-                <button type="button" class="ca-seg-btn" data-mode="armed" onclick="setCctvAlarmMode('armed')">Arm</button>
+    <h2 class="sr-only">CCTV</h2>
+    <!-- One line: alarm status + gear menu, cameras per page, HD, clips, close (cctv_views.css) -->
+    <div class="cctv-bar">
+        <details id="cctv-alarm-bar" class="cctv-alarm">
+            <summary id="ca-status-pill" class="ca-pill ca-pill--loading" aria-label="Alarm status and modes">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5.1-.1-3.2-2.3-.6-.7-1.7 1.2-2-2.3-2.3-2.1 1.2-1.7-.7L12 2 9.7 4.3l-.3.1-1.7.7-2-1.2-2.3 2.2 1.2 2.1-.7 1.7-2.3.6v3.2l2.3.6.7 1.7-1.2 2 2.3 2.3 2-1.2 1.7.7.7 2.2h3.2l.6-2.3 1.7-.7 2.1 1.3 2.2-2.3-1.2-2 .7-1.7 2.3-.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                <span class="ca-short">…</span><span class="ca-long">LOADING...</span>
+            </summary>
+            <div class="cctv-alarm__menu">
+                <p><strong class="ca-long-copy">Loading…</strong> <span id="ca-cam-summary">--</span></p>
+                <div id="ca-admin-controls" class="hidden" hidden>
+                    <div class="ca-seg" role="group" aria-label="CCTV Alarm Mode">
+                        <button type="button" class="ca-seg-btn" data-mode="disarmed" onclick="setCctvAlarmMode('disarmed')">Off</button>
+                        <button type="button" class="ca-seg-btn" data-mode="schedule" onclick="setCctvAlarmMode('schedule')">Sched</button>
+                        <button type="button" class="ca-seg-btn" data-mode="armed" onclick="setCctvAlarmMode('armed')">Arm</button>
+                    </div>
+                    <button type="button" id="ca-drawer-btn" class="ca-btn hidden" hidden onclick="openCctvAlarmSettings()">Alarm settings</button>
+                </div>
+                <span id="ca-menu-error" class="ca-feedback ca-feedback--bad" role="alert"></span>
             </div>
-            <button type="button" id="ca-drawer-btn" class="ca-btn hidden" hidden onclick="openCctvAlarmSettings()" title="Alarm settings are in Settings → Camera alarm">⚙ Alarm</button>
-        </div>
-    </div>
-
-
-    <div class="cctv-viewbar">
+        </details>
         <div id="cctv-views" class="ca-seg" role="group" aria-label="Cameras per page">
             <button type="button" class="ca-seg-btn" data-view="all" aria-pressed="true">All</button>
             <button type="button" class="ca-seg-btn" data-view="1" aria-pressed="false">1</button>
@@ -1024,6 +1006,13 @@
             <span data-page-label aria-live="polite">1 / 1</span>
             <button type="button" class="ca-btn" data-step="1" aria-label="Next cameras">▶</button>
         </div>
+        <span class="cctv-bar__gap"></span>
+        <label class="cctv-hd" title="High quality">
+            <input type="checkbox" id="cctv-quality-toggle" class="sr-only" aria-label="High quality" onchange="toggleCctvStreamQuality()">
+            <span id="cctv-quality-label">HD</span>
+        </label>
+        <button type="button" class="cctv-bar__btn" onclick="openCctvClips()" aria-label="Saved clips" title="Saved clips">🎞<span class="cctv-bar__word">Clips</span></button>
+        <button type="button" class="cctv-bar__btn cctv-bar__close" onclick="closeCctvModal()" aria-label="Close CCTV">&times;</button>
     </div>
 
     <div id="cctv-grid-mount" class="flex-1 bg-black rounded-b-xl overflow-y-auto h-full mt-1 pb-10">

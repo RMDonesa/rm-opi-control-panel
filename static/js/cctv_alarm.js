@@ -24,11 +24,14 @@
     el.className = 'ca-feedback' + (isError ? ' ca-feedback--bad' : msg ? ' ca-feedback--ok' : '');
   }
 
+  const PILL_SHORT = { armed: 'ARMED', sched: 'SCHED', off: 'OFF', error: 'ERR', stale: 'STALE', loading: '\u2026' }; // phones
   function setStatusPill(cls, text) {
     const pill = $('ca-status-pill');
     if (pill) {
       pill.className = 'ca-pill ca-pill--' + cls;
-      pill.innerHTML = '<span class="ca-dot"></span><span>' + esc(text) + '</span>';
+      pill.querySelector('.ca-short').textContent = PILL_SHORT[cls] || text;
+      pill.querySelector('.ca-long').textContent = text;
+      document.querySelector('#cctv-alarm-bar .ca-long-copy').textContent = text;
     }
   }
 
@@ -181,7 +184,7 @@
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
     const pageMode = $('ca-settings-mode');
-    if (pageMode) pageMode.textContent = ($('ca-status-pill') || {}).textContent || mode.toUpperCase();
+    if (pageMode) pageMode.textContent = (document.querySelector('#ca-status-pill .ca-long') || {}).textContent || mode.toUpperCase();
     const live = enabled.filter((c) => c.state === 'connected').length;
     const locked = enabled.filter((c) => c.state === 'locked').length;
     if ($('ca-cam-summary')) {
@@ -316,6 +319,19 @@
     }
   }
 
+  function setMenuError(text) { if ($('ca-menu-error')) $('ca-menu-error').textContent = text; }
+
+  // The gear menu on the CCTV bar closes on a tap outside it or Esc.
+  function closeAlarmMenu(e) {
+    const menu = $('cctv-alarm-bar');
+    if (!menu || !menu.open) return;
+    if (e.type === 'keydown' ? e.key !== 'Escape' : menu.contains(e.target)) return;
+    menu.open = false;
+    if (e.type === 'keydown') $('ca-status-pill').focus();
+  }
+  document.addEventListener('pointerdown', closeAlarmMenu);
+  document.addEventListener('keydown', closeAlarmMenu);
+
   async function setCctvAlarmMode(mode) {
     if (!isAdminUser()) return;
     setFeedback('Updating mode...', false);
@@ -325,8 +341,10 @@
       renderBar(res.data);
       if (!formDirty) renderForm(res.data);
       setFeedback('Mode set to ' + mode.toUpperCase() + '.', false);
+      setMenuError('');
     } catch (err) {
       setFeedback('Failed: ' + err.message, true);
+      setMenuError('Not changed: ' + err.message);
     }
   }
 
@@ -401,6 +419,7 @@
   // The CCTV "⚙ Alarm" button leaves the camera screen and opens that page.
   function openCctvAlarmSettings() {
     const cctv = $('cctv-tab');
+    if ($('cctv-alarm-bar')) $('cctv-alarm-bar').open = false;
     if (cctv && !cctv.classList.contains('hidden') && typeof closeCctvModal === 'function') closeCctvModal();
     if (typeof showTab === 'function') showTab('cctv-alarm-settings');
   }

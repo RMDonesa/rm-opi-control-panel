@@ -93,21 +93,10 @@ video::-webkit-media-controls-enclosure {
 .od-note--right { text-align: right; }
 .od-note--bad { color: var(--bad); }
 
-/* CCTV header: hide the long title on phones so the LOW/HIGH toggle fits */
-#cctv-tab .cctv-title { display: none; }
-@media (min-width: 640px) { #cctv-tab .cctv-title { display: block; } }
 /* z-[9999] on #cctv-tab is not in the prebuilt tailwind.min.css; without this the sticky tab bar (z 30) covers the CCTV header */
 #cctv-tab { z-index: 9999; }
 
-/* CCTV Person/Motion Alarm Guard bar & settings drawer */
-.ca-bar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: .5rem; padding: .45rem .65rem; margin-top: .3rem;
-  background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r-md);
-  color: var(--ink);
-}
-.ca-bar-left, .ca-bar-right { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; min-width: 0; }
-.ca-bar-right.hidden, .ca-bar-right[hidden] { display: none; }
+/* CCTV person alarm: status pill, modes and settings page (bar layout: cctv_views.css) */
 .ca-pill {
   display: inline-flex; align-items: center; gap: .38rem;
   padding: .2rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 700;
@@ -121,7 +110,6 @@ video::-webkit-media-controls-enclosure {
 .ca-pill--sched, .ca-pill--stale { color: var(--warn); }
 .ca-pill--off, .ca-pill--loading { color: var(--ink-3); }
 .ca-pill--error { color: var(--bad); }
-.ca-summary { font-size: .7rem; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ca-seg {
   display: inline-flex; background: var(--ground); border: 1px solid var(--rule);
   border-radius: var(--r-sm); padding: 2px; gap: 2px;

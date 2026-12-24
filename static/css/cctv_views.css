@@ -1,11 +1,55 @@
 /* CCTV tab: cameras per page (static/js/cctv_views.js) and Settings → CCTV → Cameras. */
-.cctv-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 6px 2px 0; }
-.cctv-viewbar .ca-seg-btn { min-width: 34px; min-height: 36px; }
-.cctv-viewbar .ca-seg-btn[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-strong); }
-.cctv-viewbar .ca-seg-btn:focus-visible, .cctv-pager .ca-btn:focus-visible { outline: 2px solid var(--line); outline-offset: 1px; }
-.cctv-pager { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cctv-bar { display: flex; align-items: center; gap: 4px; height: 40px; flex: none; color: var(--ink); }
+.cctv-bar__gap { flex: 1; }
+.cctv-bar .ca-seg { flex: none; }
+.cctv-bar #cctv-views .ca-seg-btn { min-width: 28px; min-height: 32px; padding: 0 5px; }
+.cctv-bar #cctv-views .ca-seg-btn[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.cctv-bar__btn, .cctv-hd > span {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+  min-width: 34px; height: 36px; padding: 0 6px; border: 1px solid var(--rule); border-radius: var(--r-sm);
+  background: var(--panel); color: var(--ink-2); font-size: .72rem; font-weight: 700; cursor: pointer;
+}
+.cctv-bar__word { display: none; }
+.cctv-bar__close { font-size: 1.5rem; font-weight: 400; line-height: 1; }
+.cctv-hd { position: relative; flex: none; }
+.cctv-hd > input:checked + span { background: color-mix(in srgb, var(--ok) 24%, var(--panel)); color: var(--ok); border-color: var(--ok); }
+.cctv-bar :is(button, summary):focus-visible, .cctv-hd > input:focus-visible + span { outline: 2px solid var(--line); outline-offset: 1px; }
+
+/* Alarm: the status pill is the gear button; modes and settings open under it */
+.cctv-alarm { position: relative; flex: 0 1 auto; min-width: 0; }
+.cctv-alarm[open] { z-index: 70; } /* only while open, so it never shows over a full-screen camera */
+.cctv-alarm > summary { max-width: 100%; overflow: hidden; height: 36px; padding: 0 8px; gap: 5px; border-radius: var(--r-sm); list-style: none; cursor: pointer; font-size: .66rem; }
+.cctv-alarm > summary::-webkit-details-marker { display: none; }
+.cctv-alarm > summary svg { width: 17px; height: 17px; flex: none; }
+.cctv-alarm > summary .ca-long { display: none; }
+.cctv-alarm__menu {
+  position: absolute; top: calc(100% + 6px); left: 0; width: max-content; max-width: calc(100vw - 24px); padding: 12px;
+  background: var(--panel); border: 1px solid var(--rule-strong); border-radius: var(--r-md); box-shadow: 0 8px 24px #0009;
+}
+.cctv-alarm__menu p { margin: 0; font-size: .8rem; color: var(--ink-2); }
+.cctv-alarm__menu p strong { color: var(--ink); margin-right: 8px; }
+#ca-admin-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.cctv-alarm__menu .ca-seg-btn { min-width: 58px; min-height: 40px; font-size: .8rem; }
+.cctv-alarm__menu .ca-btn { min-height: 44px; }
+
+/* Page arrows: float over the pictures on phones, in the line when there is room */
+.cctv-pager {
+  position: absolute; z-index: 35; top: calc(40px + .5rem + 12px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 3px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ground) 72%, transparent); color: var(--ink);
+  font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
 .cctv-pager[hidden] { display: none; }
-.cctv-pager .ca-btn { min-width: 44px; min-height: 36px; }
+.cctv-pager .ca-btn { min-width: 40px; min-height: 36px; }
+@media (max-width: 365px) { .cctv-alarm > summary .ca-short { display: none; } } /* the gear's colour still tells */
+@media (min-width: 640px) {
+  .cctv-bar { gap: 8px; }
+  .cctv-bar #cctv-views .ca-seg-btn { min-width: 36px; }
+  .cctv-bar__word, .cctv-alarm > summary .ca-long { display: inline; }
+  .cctv-alarm > summary .ca-short { display: none; }
+  .cctv-bar__btn, .cctv-hd > span { min-width: 40px; padding: 0 10px; }
+  .cctv-pager { position: static; transform: none; padding: 0; background: none; }
+}
 
 /* Paged views fill the screen: no scrolling, equal tiles. Portrait first. */
 #cctv-grid-mount[data-view] { --vc: 1; --vr: 1; min-height: 0; overflow: hidden; padding-bottom: env(safe-area-inset-bottom); }
