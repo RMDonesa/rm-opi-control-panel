@@ -1,24 +1,24 @@
 # HANDOFF
 
-- **Date:** 2026-12-24
-- **Current branch:** main (code at `e7df2a1`, pushed and live on the Pi; this handoff note is newer, docs only)
+- **Date:** 2026-12-25
+- **Current branch:** main (code at `3ba14d8`, pushed and live on the Pi; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Full scan of CCTV and the panel, then nine fixes, merged and deployed (Pi rebuilt, `cctv_record.sh` installed on the NAS, old one kept as `cctv_record.sh.bak-20261224`).
-  - Fire siren: waits at most 4 s for the voice, then goes on. The three warnings (`FIRE_PHRASES`) are saved on the Pi (checked). Logic tested with a fake clock only.
-  - Printer camera timelapse: new `printer_timelapse.py`; live test made a playable 1080p video.
-  - Recording: live test on cam_93 saved; its `_sd` copy was shrunk to 0.68 MB (1.9 MB HD). Start/status races fixed and tested in Linux.
-  - Record button top-left in the grid, camera names in Clips, filters wrap, one fan loop.
-  - Offline cache (`static/sw.js`, scope `/`): live in Chromium; WebKit only against a local server. It never registers in the Claude browser pane (pane limit).
-  - Tests: Python 433 + the own-process files, Node 66, all pass.
-- **Files modified:** `app.py`, `tts_engine.py`, `printer_timelapse.py`, `nas/cctv_record.sh`, `static/sw.js`, `static/js/{scripts,cctv_clips,cctv_clips_model}.js`, `static/css/{cctv_clips,cctv_record}.css`, `templates/index.html`, compose, tests, docs
+  - Page speed: `asset_bundle.py` combines the CSS/JS tags of `index.html` (68 files to 6). Live at home, single loads: first paint 1.27 s to 0.32 s, full load 1.67 s to 0.65 s. Page files over Cloudflare are not faster (about 0.8-1.1 s).
+  - `/api/glance` no longer waits for the router (saved values, background refresh, `pending` flag): first live data 1.3-2 s to 0.1 s. Solar advice: 30-day profile rebuilt in the background.
+  - Google sign-in: `onGoogleSignIn` is defined before Google's script, so the callback always exists. Error reproduced in a mock with slow scripts, gone after the fix and on the live page.
+  - Tests: Python 444 + the own-process files (13 skipped on the Mac), Node 71, all pass. Mock page compared with the old one at 375 px: same styles, all 19 tabs open.
+- **Files modified:** `asset_bundle.py` (new, in compose volumes), `app.py`, `access_control.py`, `solar_load_advisor.py`, `solar_store.py`, `static/js/scripts.js`, `templates/index.html`, compose, tests, docs
 - **Not verified / risks:**
-  - Real siren (Test Fire) not played since the change. Recording's 10-minute stop, several cameras at once and an iPhone not tried live.
-  - Test leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted) and clip `cam_93_222030_manual` (goes after 30 days).
+  - A real Google sign-in from a signed-out device since the fix.
+  - Live data speed over the web was not timed. The first visit after a panel restart still waits about 1.3 s (probably the solar profile being built).
+  - Speed ideas not done: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` in Nginx Proxy Manager (user's setting).
+  - Carry-over: real siren (Test Fire) not played since its change; recording's 10-minute stop, several cameras at once and an iPhone not tried live.
+  - Carry-over leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted), clip `cam_93_222030_manual` (goes after 30 days).
   - Carry-over: enrolling a device, adding/removing a camera and saved positions 1-4 on real devices; Speak "Unable to play audio" phone test; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
-  - Run these in their own pytest process (`app_harness` blocks subprocesses): `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`. The harness needs numpy and google-auth, else its tests are skipped.
+  - Run these in their own pytest process: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`. The harness needs flask, numpy and google-auth, else its tests are skipped.
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
 - **Current bug / blocker:** none known.
-- **Exact next step:** user presses Test Fire on the Alerts tab (real siren) and confirms siren, voice, siren.
-- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if the siren test fails
+- **Exact next step:** user signs in with Google at `opi.rmdonesa.com` in a private window, then presses Test Fire on the Alerts tab (real siren) and confirms siren, voice, siren.
+- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if either test fails
