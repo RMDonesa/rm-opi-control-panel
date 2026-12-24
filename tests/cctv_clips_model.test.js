@@ -79,3 +79,9 @@ test('buildIndex: two manual recordings of one camera stay apart, two cameras st
     [['10:15:30', ['cam_49']], ['10:15:00', ['cam_49', 'cam_54']]]);
   assert.equal(m.kindLabel('manual'), 'Manual');
 });
+
+test('camera label: its name, or the number when the panel does not know it', () => {
+  assert.equal(m.camLabel('cam_93', 'Garden'), 'Garden');
+  assert.equal(m.camLabel('cam_93', ''), 'Camera 93');
+  assert.equal(m.camLabel('cam_93'), 'Camera 93');
+});

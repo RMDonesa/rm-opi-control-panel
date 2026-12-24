@@ -19,6 +19,10 @@
     return n;
   };
 
+  // Same name as on the live camera: the light's nickname first, then the camera list
+  const camName = (cam) => M.camLabel(cam, ((window.activeCctvTuyaMaps || {})[cam] || {}).nickname
+    || (window.cctvViews && window.cctvViews.name(cam)));
+
   async function getJson(url) {
     const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
     if (r.status === 404) return null;
@@ -103,10 +107,10 @@
         el('span', `cc-kind cc-kind--${ev.kind}`, M.kindLabel(ev.kind)));
       const cams = el('div', 'cc-cams');
       ev.cams.forEach((c) => {
-        const b = el('button', 'cc-cam', c.cam.replace('cam_', ''));
+        const b = el('button', 'cc-cam', camName(c.cam));
         b.type = 'button';
-        b.setAttribute('aria-label', `Play ${c.cam} ${M.kindLabel(ev.kind)} at ${ev.time}`);
-        b.onclick = () => player.open({ day: ev.day, name: c.name, cam: c.cam, kind: ev.kind, time: ev.time, full: c.full, sd: c.sd });
+        b.setAttribute('aria-label', `Play ${camName(c.cam)} ${M.kindLabel(ev.kind)} at ${ev.time}`);
+        b.onclick = () => player.open({ day: ev.day, name: c.name, cam: camName(c.cam), kind: ev.kind, time: ev.time, full: c.full, sd: c.sd });
         cams.append(b);
       });
       row.append(cams);
@@ -154,7 +158,7 @@
     if (typeof window.parkCctvStreams === 'function') window.parkCctvStreams(false); // save data
     if (!st.days.length || clip) reload();
     const c = clip && M.parseClipName(clip.day, clip.name);
-    if (c) player.open({ day: c.day, name: c.name, cam: c.cam, kind: c.kind, time: c.time, full: true, sd: true });
+    if (c) player.open({ day: c.day, name: c.name, cam: camName(c.cam), kind: c.kind, time: c.time, full: true, sd: true });
   };
 
   window.closeCctvClips = function () {

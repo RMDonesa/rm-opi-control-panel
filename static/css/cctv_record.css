@@ -1,19 +1,23 @@
-/* Record button on every CCTV camera (static/js/cctv_record.js). Top-right: the bottom corners
-   hold talk and joystick in fullscreen. No blinking and no blur, so lite mode needs nothing extra. */
+/* Record button on every CCTV camera (static/js/cctv_record.js). Top-left in the grid, because the
+   cameras print their date and time top-right. Top-right in fullscreen: "Back to grid" is on the left
+   and the bottom corners hold talk and joystick. No blinking and no blur, so lite mode needs nothing extra. */
 .cam-rec {
   --rec: var(--bad, #e5452f);
   position: absolute;
   top: 6px;
-  right: 6px;
+  left: 6px;
   z-index: 35;
   max-width: calc(100% - 12px);
   display: flex;
+  flex-direction: row-reverse; /* the button stays in the corner, its text beside it */
   align-items: center;
   gap: 6px;
   color: var(--color-white, #fff);
   cursor: default;
 }
 .is-fullscreen > .cam-rec {
+  left: auto;
+  flex-direction: row;
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   z-index: 55;

@@ -87,6 +87,9 @@
     return c ? { day: c.day, name: c.name } : null;
   }
 
+  /** "Garden" if the panel knows the camera, else "Camera 93" (e.g. a removed one). */
+  const camLabel = (cam, name) => String(name || '').trim() || cam.replace('cam_', 'Camera ');
+
   const clipUrl = (day, name) => `${BASE}/f/${day}/${name}`;
   const sdName = (name) => name.replace(/\.mp4$/, '_sd.mp4');
   const listUrl = (disk, day) => `${BASE}/${disk}/${day ? `${day}/` : ''}`;
@@ -94,7 +97,7 @@
 
   const api = {
     parseClipName, parseListing, mergeDays, buildIndex, filterEvents, parseClipParam,
-    clipUrl, sdName, listUrl, kindLabel, EVENT_GAP_SECS,
+    clipUrl, sdName, listUrl, kindLabel, camLabel, EVENT_GAP_SECS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.cctvClipsModel = api;
