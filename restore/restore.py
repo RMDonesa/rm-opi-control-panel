@@ -38,8 +38,6 @@ def main():
     print("[1/7] User and time zone...")
     if subprocess.run(["id", "orangepi"], capture_output=True).returncode != 0:
         run("useradd", "-m", "-s", "/bin/bash", "orangepi")
-    for group in ("docker", "dialout", "bluetooth", "netdev"):
-        run("usermod", "-aG", group, "orangepi")
     run("timedatectl", "set-timezone", "Asia/Manila")  # cron times depend on it
 
     print("[2/7] Panel files and host scripts...")
@@ -58,6 +56,9 @@ def main():
 
     print("[3/7] Python packages for the host scripts...")
     run("apt-get", "install", "-y", "python3-pip", "rsync", "alsa-utils", "bluez")
+    # After the installs: bluez creates the bluetooth group
+    for group in ("docker", "dialout", "bluetooth", "netdev"):
+        run("usermod", "-aG", group, "orangepi")
     # Newer systems refuse system-wide pip installs without this setting; older pip ignores it.
     env = dict(os.environ, PIP_BREAK_SYSTEM_PACKAGES="1")
     run("python3", "-m", "pip", "install", "-r", os.path.join(BASE, "host_requirements.txt"), env=env)

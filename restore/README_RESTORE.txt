@@ -5,6 +5,8 @@ You need TWO archives, the newest of each (NAS, or OneDrive NAS-Backups/opi/):
   /mnt/main_data/backups/opi/flask/home_opi_backup_<date>.tar.gz    panel, .env, cron
   /mnt/main_data/backups/opi/system/system_backup_<date>.tar.gz     other host services
 Both hold passwords: do not share them.
+Tested 2026-12-25 on a blank Ubuntu 22.04 virtual machine: steps 1 and 3 to 5 worked. Not
+tested there: booting the Pi, relays, Bluetooth (BMS), infrared, printers, Tailscale.
 
 1. FLASH THE OS AND INSTALL THE BASICS
    Use the Orange Pi OS image based on Ubuntu 22.04 (same as before; the panel needs its
