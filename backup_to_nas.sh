@@ -52,7 +52,8 @@ log "Pulling redtop_opi_backup.tar.gz from redtop opi..."
 INCOMING="${LOCAL_BACKUP_DIR}/redtop/.incoming.tmp"
 PULLED=0
 for IP in "${REDTOP_IPS[@]}"; do
-    if scp -p -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -i "${NAS_SSH_KEY}" \
+    # Time limit: Tailscale SSH can wait forever for a browser approval, which would block the NAS push
+    if timeout 300 scp -p -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=no -i "${NAS_SSH_KEY}" \
         "root@${IP}:/home/orangepi/backups/redtop_opi_backup.tar.gz" "${INCOMING}" 2>/dev/null; then
         DEST="${LOCAL_BACKUP_DIR}/redtop/redtop_opi_backup_$(stamp_of "${INCOMING}").tar.gz"
         if [ -f "${DEST}" ]; then

@@ -37,15 +37,31 @@ if command -v mysqldump >/dev/null 2>&1; then
     fi
 fi
 
+# Obico: which version runs, our local change to it and its Python packages (the program
+# itself is downloaded again by restore/restore_system.sh)
+OBICO=/opt/obico-u1
+if [ -d "${OBICO}/moonraker-obico/.git" ]; then
+    ogit() { git -c safe.directory="${OBICO}/moonraker-obico" -C "${OBICO}/moonraker-obico" "$@"; }
+    if ogit rev-parse HEAD > "${SNAP}/dumps/obico_commit.txt" \
+        && ogit diff HEAD > "${SNAP}/dumps/obico_local.patch" \
+        && "${OBICO}/moonraker-obico-env/bin/pip" freeze --local > "${SNAP}/dumps/obico_requirements.txt" \
+        && "${OBICO}/moonraker-obico-env/bin/python" -c '
+import sys
+from importlib.metadata import version
+sys.path.append("/home/orangepi/octoeverywhere-env/lib/python3.10/site-packages")  # as the bridge does
+for name in ("aiohttp", "paho-mqtt"):  # used by the Elegoo bridge, installed outside the venv
+    print(f"{name}=={version(name)}")' >> "${SNAP}/dumps/obico_requirements.txt"; then
+        log "Obico version info saved."
+    else
+        log "WARNING: Obico version info is incomplete."
+    fi
+fi
+
 cat > "${SNAP}/README_RESTORE.txt" <<'EOF'
 SYSTEM BACKUP (home Orange Pi 10.0.100.40) - host services outside the flask snapshot
-Extract as root:  tar -xzf system_backup_<date>.tar.gz -C /restore-tmp
-Files keep their absolute paths (etc/, var/, opt/, home/, root/); copy back what you need.
-- Pi-hole:    dumps/pi-hole_*_teleporter_*.zip  -> Pi-hole web UI > Settings > Teleporter > Restore
-- MariaDB:    mysql < dumps/mariadb_all.sql
-- Homebridge: var/lib/homebridge (node_modules left out: reinstall plugins with hb-service)
-- Printers:   opt/obico-*/config, home/orangepi/.octoeverywhere-elegoo, etc/systemd/system/*.service
-- Then: systemctl daemon-reload && systemctl restart <service>
+Restore: unpack the newest home_opi_backup_<date>.tar.gz (NAS opi/flask/) and follow its
+README_RESTORE.txt; restore_system.sh in that folder installs what is in this archive.
+Files here keep their absolute paths (etc/, var/, opt/, home/, root/).
 EOF
 
 # Absolute paths to keep (missing ones are skipped)
@@ -53,6 +69,8 @@ CANDIDATES=(
     /var/lib/homebridge
     /etc/hb-service
     /opt/obico-cc2/config
+    /opt/obico-cc2/elegoo_moonraker_bridge.py
+    /opt/obico-cc2/device-token.env
     /opt/obico-u1/config
     /home/orangepi/.octoeverywhere-elegoo
     /etc/lirc
