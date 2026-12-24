@@ -1,0 +1,6 @@
+# Python packages the host scripts need outside Docker (restore.py installs them system-wide).
+# bleak: bms_monitor.py. requests, paramiko, librouteros: hotspot_sync.py, generate_daily_codes.py.
+bleak==2.1.1
+requests==2.32.3
+paramiko==3.5.1
+librouteros==3.4.1
