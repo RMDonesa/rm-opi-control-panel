@@ -124,6 +124,13 @@
     });
   }
 
+  function lastClearText(days) {
+    const last = days.map((d) => d.index_pct !== null).lastIndexOf(true);
+    if (last < 0) return 'No clear-sky reading in this period.';
+    const since = last < days.length - 1 ? ' Later days had too little steady sun while the battery was charging.' : '';
+    return `Last clear-sky reading: ${fmtDate(days[last].date)}.${since}`;
+  }
+
   function renderTrend() {
     if (!trend || !trend.days.length) {
       $('sh-trend-note').textContent = 'No daily history yet.';
@@ -141,6 +148,7 @@
         pointRadius: trend.days.map((d) => (cleaned(d) ? 6 : d.index_pct === null ? 0 : 2.5)) },
       { ...base, label: 'Cleaning level', data: trend.days.map(() => 90), borderColor: css('--bad'), backgroundColor: css('--bad'), borderWidth: 1, borderDash: [5, 4] },
     ], '%', { suggestedMin: 75, suggestedMax: 105 });
+    $('sh-last-clear').textContent = lastClearText(trend.days);
     $('sh-trend-note').textContent = 'Actual falls below expected on days the battery was full, because the system does not export. Only clear-sky moments with the battery still charging count toward cleanliness.';
   }
 
