@@ -1673,7 +1673,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/theme_light.css` | 103 |  |
 | `static/css/tts_speak.css` | 122 |  |
 | `static/css/tuya_tab.css` | 90 |  |
-| `static/css/tv.css` | 117 |  |
+| `static/css/tv.css` | 120 |  |
 | `static/css/unraid.css` | 79 |  |
 | `static/css/view_as.css` | 9 |  |
 | `static/js/alert_routes.js` | 163 |  |
@@ -1715,13 +1715,13 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/tts_mic.js` | 117 |  |
 | `static/js/tts_speak.js` | 106 |  |
 | `static/js/tuya_tab.js` | 173 |  |
-| `static/js/tv.js` | 198 |  |
+| `static/js/tv.js` | 217 |  |
 | `static/js/tv_idle.js` | 113 |  |
 | `static/js/tv_redirect.js` | 31 |  |
 | `static/js/view_as.js` | 41 |  |
 | `templates/index.html` | 2561 | RM OPi Control Panel |
 | `templates/movies_denied.html` | 72 | Not allowed · RM Movies |
-| `templates/tv.html` | 92 | RM OPi · TV |
+| `templates/tv.html` | 93 | RM OPi · TV |
 | `tests/app_harness.py` | 63 |  |
 | `tests/app_setup.test.js` | 31 |  |
 | `tests/cctv_clips_model.test.js` | 88 |  |
@@ -1787,7 +1787,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_tts_engine.py` | 167 |  |
 | `tests/test_tv_route.py` | 42 |  |
 | `tests/test_view_as.py` | 57 |  |
-| `tests/tv.test.js` | 49 |  |
+| `tests/tv.test.js` | 64 |  |
 | `tests/tv_idle.test.js` | 20 |  |
 | `tests/tv_redirect.test.js` | 31 |  |
 
@@ -1911,7 +1911,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## templates/movies_denied.html (72 lines)
 
 
-## templates/tv.html (92 lines)
+## templates/tv.html (93 lines)
 
 
 ## static/js/alert_routes.js (163 lines)
@@ -2776,28 +2776,31 @@ Feature-level map: `docs/CODEMAP.md`.
 - 155 `finish()`
 
 
-## static/js/tv.js (198 lines)
+## static/js/tv.js (217 lines)
 
 **Functions**
 
-- 9 `moveFocus()`
-- 20 `solarView()`
-- 37 `ispView()`
-- 53 `setTile()`
-- 58 `renderClock()`
-- 64 `renderGlance()`
-- 90 `pollGlance()`
-- 101 `loadFrame()`
-- 120 `loadCams()`
-- 133 `switchCam()`
-- 140 `startTimers()`
-- 148 `stopTimers()`
-- 153 `tiles()`
-- 154 `cols()`
-- 157 `openCamera()`
-- 162 `closeCamera()`
-- 167 `onKey()`
-- 183 `init()`
+- 10 `moveFocus()`
+- 21 `solarView()`
+- 38 `ispView()`
+- 43 `camLabel()`
+- 46 `adviceView()`
+- 63 `setTile()`
+- 68 `renderClock()`
+- 74 `renderGlance()`
+- 104 `pollGlance()`
+- 115 `paintCamLabel()`
+- 121 `loadFrame()`
+- 138 `loadCams()`
+- 152 `switchCam()`
+- 159 `startTimers()`
+- 167 `stopTimers()`
+- 172 `tiles()`
+- 173 `cols()`
+- 176 `openCamera()`
+- 181 `closeCamera()`
+- 186 `onKey()`
+- 202 `init()`
 
 
 ## static/js/tv_idle.js (113 lines)
@@ -2920,7 +2923,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/tab_groups.test.js (24 lines)
 
 
-## tests/tv.test.js (49 lines)
+## tests/tv.test.js (64 lines)
 
 
 ## tests/tv_idle.test.js (20 lines)
