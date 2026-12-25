@@ -1,20 +1,20 @@
 # HANDOFF
 
 - **Date:** 2026-12-25
-- **Current branch:** main (code at `ec5f35f`, pushed and live on the Pi; this handoff note is newer, docs only)
+- **Current branch:** main (code at `f67f7d3`, pushed and live on the Pi; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Fresh-OS restore: new `restore/` folder (guide, `restore.py`, `restore_system.sh`, host packages), copied into every panel archive. Both scripts ran without failures on a blank Ubuntu 22.04 virtual machine, using the 2026-12-25 NAS backups. Panel (dummy relay library, no network) and med-reminder started and served pages; databases passed their checks; Homebridge, MariaDB, Pi-hole (1.2 M blocked domains), LIRC and the Obico services ran. The machine and its backup copy were deleted.
-  - System backup now includes the Elegoo bridge script, its token file and Obico version info. Panel archive is mode 600 and records its git commit.
-  - `backup_to_nas.sh`: the redtop pull has a 300 s limit (it used to hang on a Tailscale browser check). Tested against the real hang.
-  - Redtop: user set its Tailscale SSH rule to accept (confirmed on Redtop); its 2026-12-24 backup is on the Pi and NAS, checksums match.
-  - A fresh backup with the 2026-12-22 `.env` is on the NAS (identical to the live file).
-- **Files modified:** `backup_to_nas.sh`, `make_system_backup.sh`, `py/make_backup.py`, `restore/*` (new), `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
+  - Solar tab: a "Last clear-sky reading" date under the clear-sky chart (`lastClearText()` in `solar_health.js`). All three messages checked on a mock page at 375px and desktop, dark and lite mode; JS tests pass. Deployed 2026-12-25 11:40; home page 200, no logged errors, new script served.
+  - Why the line stopped at Dec 20: Dec 21-24 had too little steady sun with the battery charging. Not a fault; samples were recorded normally.
+  - Earlier today: fresh-OS restore (`restore/`), tested on a blank virtual machine; backup fixes; redtop backup on the Pi and NAS.
+- **Files modified:** `static/js/solar_health.js`, `templates/index.html`, `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
+  - Solar saves since the 11:40 restart: rows are written once an hour, first one due about 12:40. At 11:44 the newest row was still 11:35 (expected).
+  - The new note was not seen on the signed-in live page, nor in light mode. On 2026-12-26 it should read Dec 25 if the afternoon stays steady.
   - Restore not tested on real hardware: booting a Pi, relays, Bluetooth (BMS), infrared, printers, Tailscale sign-in. User has no spare SD card.
   - First scheduled runs of the new scripts: Sat 2026-12-26 02:30 and 02:45, NAS push Sun 2026-12-27 01:30, OneDrive 03:00. Until Sunday the NAS archives hold the earlier restore scripts (then also run `pihole -g` and `usermod -aG bluetooth orangepi`).
   - An `.env` change is only backed up on the next Saturday, unless `py/make_backup.py` and `backup_to_nas.sh` are run by hand.
-  - The app test suite was not rerun (no app code changed).
+  - Python tests: `test_solar_api` and `test_asset_bundle` were skipped on the Mac; the rest not run (no Python changed).
   - Carry-over: real Google sign-in from a signed-out device since its fix; real siren (Test Fire) not played since its change; recording's 10-minute stop, several cameras at once and an iPhone not tried live.
   - Carry-over: enrolling a device, adding/removing a camera and saved positions 1-4 on real devices; Speak "Unable to play audio" phone test; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
   - Carry-over speed ideas: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` in Nginx Proxy Manager (user's setting); live data speed over the web not timed.
@@ -23,5 +23,5 @@
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
 - **Current bug / blocker:** none known.
-- **Exact next step:** on or after Sun 2026-12-27, check that `logs/nas_backup.log` shows no errors and that NAS `opi/flask`, `opi/system` and `opi/redtop` hold the weekend's archives.
+- **Exact next step:** after 12:40 on 2026-12-25, check that `samples` in `solar/solar_metrics.db` has rows from 11:40 on (read-only). Then, on or after Sun 2026-12-27, check that `logs/nas_backup.log` shows no errors and that NAS `opi/flask`, `opi/system` and `opi/redtop` hold the weekend's archives.
 - **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if a backup failed
