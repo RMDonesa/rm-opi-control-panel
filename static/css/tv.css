@@ -48,6 +48,9 @@
 .tv-hint { font-weight: 400; font-size: .75em; color: var(--ink-3, #828b97); margin-left: .5em; }
 .tv-big { margin: 0; font-size: clamp(36px, 4.2vw, 88px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .tv-sub { margin: 0; font-size: clamp(16px, 1.5vw, 32px); color: var(--ink-2, #b3bac4); }
+.tv-advice { margin: 0; font-size: clamp(16px, 1.4vw, 30px); font-weight: 700; line-height: 1.2; color: var(--line-power, #f2a900); }
+.tv-advice[data-level="good"] { color: #3fb950; }
+.tv-advice[data-level="low"] { color: var(--line-safety, #e5452f); }
 .tv-note { margin: 0; margin-top: auto; font-size: clamp(13px, 1.1vw, 24px); color: var(--ink-3, #828b97); }
 .tv-note[data-up="0"] { color: var(--line-safety, #e5452f); font-weight: 700; }
 

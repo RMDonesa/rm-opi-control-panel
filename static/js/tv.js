@@ -1,7 +1,8 @@
 /* TV page (/tv): big tiles for a remote control. View only: reads /api/glance and
    /api/cctv_frame, never changes anything. Pure helpers are exported for node tests. */
 (function (root) {
-  let CAMS = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91']; // until /api/cctv_cameras answers
+  // Until /api/cctv_cameras answers
+  let CAMS = ['cam_49', 'cam_54', 'cam_79', 'cam_93', 'cam_91'].map(id => ({ id, name: '' }));
   const STALE_MS = 3 * 60 * 1000; // solar updates every ~60 s on the server
   const GLANCE_MS = 10000;
   const FRAME_MS = 2000;
@@ -38,8 +39,17 @@
     return ['PLDT', 'DITO', 'Converge'].map(name => ({ name, up: !!isp && isp[name] === 'online' }));
   }
 
+  // "Garden · 4 of 5", or "Camera 4 of 5" while the name is unknown.
+  const camLabel = (cams, i) => (cams[i].name ? `${cams[i].name} · ${i + 1} of ${cams.length}` : `Camera ${i + 1} of ${cams.length}`);
+
+  // The advisor's headline (same words as Home). Nothing while the data is old: it would mislead.
+  function adviceView(advice, state) {
+    if (state !== 'ok' || !advice || !advice.ready || !advice.headline) return { text: '', level: '' };
+    return { text: advice.headline, level: ['good', 'caution', 'low'].includes(advice.level) ? advice.level : 'caution' };
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { moveFocus, solarView, ispView };
+    module.exports = { moveFocus, solarView, ispView, camLabel, adviceView };
     return;
   }
 
@@ -76,6 +86,10 @@
       $('tv-gridv').dataset.up = v.gridUp ? '1' : '0';
       $('tv-updated').textContent = v.state === 'stale' ? `Old data · ${v.updated}` : `Updated ${v.updated}`;
     }
+    const advice = adviceView(res.power_advice, v.state);
+    $('tv-advice').textContent = advice.text;
+    $('tv-advice').dataset.level = advice.level;
+    $('tv-advice').hidden = !advice.text;
     $('tv-isp').innerHTML = '';
     ispView(res.isp).forEach(x => {
       const li = root.document.createElement('li');
@@ -98,9 +112,15 @@
       .catch(() => ['tile-solar', 'tile-battery', 'tile-internet'].forEach(id => setTile(id, 'error')));
   }
 
+  function paintCamLabel() {
+    const label = camLabel(CAMS, camIdx);
+    $('tv-cam-label').textContent = label;
+    $('tv-cam-full-label').textContent = `${label}  ·  ◀ ▶ to switch, Back to close`;
+  }
+
   function loadFrame() {
     const imgs = [$('tv-cam-img'), $('tv-cam-full-img')];
-    const cam = CAMS[camIdx];
+    const cam = CAMS[camIdx].id;
     const probe = new root.Image();
     probe.onload = () => {
       imgs.forEach(img => { img.src = probe.src; });
@@ -112,20 +132,19 @@
       $('tv-cam-full').dataset.state = 'error';
     };
     probe.src = `/api/cctv_frame/${cam}?t=${Date.now()}`;
-    const label = `Camera ${camIdx + 1} of ${CAMS.length}`;
-    $('tv-cam-label').textContent = label;
-    $('tv-cam-full-label').textContent = `${label}  ·  ◀ ▶ to switch, Back to close`;
+    paintCamLabel();
   }
 
   function loadCams() {
     root.fetch('/api/cctv_cameras', { credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        const ids = ((data && data.cams) || []).map(c => c.id);
-        if (!ids.length) return;
-        const now = ids.indexOf(CAMS[camIdx]);
-        CAMS = ids;
+        const list = ((data && data.cams) || []).map(c => ({ id: c.id, name: String(c.name || '') }));
+        if (!list.length) return;
+        const now = list.findIndex(c => c.id === CAMS[camIdx].id);
+        CAMS = list;
         camIdx = Math.max(0, now);
+        paintCamLabel();
       })
       .catch(() => {}); // keep the list we have
   }

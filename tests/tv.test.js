@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { moveFocus, solarView, ispView } = require('../static/js/tv.js');
+const { moveFocus, solarView, ispView, camLabel, adviceView } = require('../static/js/tv.js');
 
 test('arrow keys move focus on a grid without wrapping', () => {
   // 3 columns, 7 tiles: rows [0 1 2] [3 4 5] [6]
@@ -45,4 +45,19 @@ test('ISP view lists the three lines in order', () => {
     { name: 'PLDT', up: true }, { name: 'DITO', up: false }, { name: 'Converge', up: false },
   ]);
   assert.deepEqual(ispView(null).map(x => x.up), [false, false, false]);
+});
+
+test('camera label uses the name, or a number while the name is unknown', () => {
+  const cams = [{ id: 'cam_49', name: '' }, { id: 'cam_93', name: 'Garden' }];
+  assert.equal(camLabel(cams, 0), 'Camera 1 of 2');
+  assert.equal(camLabel(cams, 1), 'Garden · 2 of 2');
+});
+
+test('advice shows the headline, and nothing when it is missing or the data is old', () => {
+  const a = { ready: true, level: 'good', headline: 'Okay to run Laundry' };
+  assert.deepEqual(adviceView(a, 'ok'), { text: 'Okay to run Laundry', level: 'good' });
+  assert.equal(adviceView({ ...a, level: 'odd' }, 'ok').level, 'caution');
+  assert.equal(adviceView(a, 'stale').text, '');
+  assert.equal(adviceView({ ...a, ready: false }, 'ok').text, '');
+  assert.equal(adviceView(undefined, 'ok').text, '');
 });
