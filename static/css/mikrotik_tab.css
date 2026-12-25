@@ -1,0 +1,45 @@
+/* MikroTik tab: same parts as the NAS tab (nas_tab.css), plus the router switch, scripts and files. */
+#mikrotik-tab { padding: 16px; }
+#mikrotik-tab [data-level="warn"] { color: var(--warn); }
+#mikrotik-tab [data-level="bad"] { color: var(--bad); }
+#mikrotik-tab .nas-head { margin-bottom: 10px; }
+
+.mt-routers { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 12px; padding: 4px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.mt-routers .btn { min-height: 40px; background: none; border-color: transparent; color: var(--ink-2); }
+.mt-routers .btn[aria-pressed="true"] { background: #2463c8; color: #fff; }
+
+.mt-routers .btn.flip-flash { animation: none; }
+
+#mikrotik-tab .nas-stats { grid-template-columns: 1fr 1fr; gap: 12px 0; }
+#mikrotik-tab .nas-stats > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+
+.mt-scripts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mt-scripts .btn { min-width: 0; min-height: 44px; padding: 6px 8px; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
+.mt-scripts .btn:disabled { opacity: .45; cursor: wait; }
+#mikrotik-tab .nas-help { margin: 0; }
+.mt-scripts .nas-help { grid-column: 1 / -1; }
+
+#mikrotik-tab .net-details { margin-bottom: 0; }
+#mikrotik-tab .net-details > summary { min-height: 44px; }
+#mikrotik-tab .net-details + .net-details { margin-top: 0; border-top: 0; }
+#mikrotik-tab .mt-more { margin-top: 12px; }
+#mikrotik-tab .kv dd { text-align: right; overflow-wrap: anywhere; }
+#mikrotik-tab .nas-ct__detail { max-width: none; font-variant-numeric: tabular-nums; white-space: pre; }
+.nas-ct__name small { font-weight: 500; color: var(--ink-3); }
+
+.mt-files { list-style: none; margin: 0; padding: 0 10px 0 0; max-height: 320px; overflow-y: auto; }
+.mt-file { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.mt-file__name { grid-column: 1 / -1; min-width: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.mt-file__name small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.mt-file .btn { min-height: 44px; font-size: 13px; }
+
+@media (min-width: 640px) {
+  #mikrotik-tab { padding: 20px; }
+  .mt-routers { max-width: 280px; }
+  #mikrotik-tab .nas-stats { grid-template-columns: repeat(4, 1fr); }
+  #mikrotik-tab .nas-stats > div:nth-child(3) { padding-left: 10px; border-left: 1px solid var(--rule); }
+  .mt-scripts { grid-template-columns: repeat(4, 1fr); }
+  #mikrotik-tab .kv { grid-template-columns: 1fr 1fr; }
+  .mt-file { grid-template-columns: 1fr auto auto; align-items: center; }
+  .mt-file__name { grid-column: auto; }
+}

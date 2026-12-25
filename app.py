@@ -51,6 +51,7 @@ import tts_engine
 import tts_phrases
 import nas_backup_status
 import nas_overview
+import mikrotik_overview
 import cctv_alarm
 import cctv_clip
 import cctv_emergency
@@ -1746,7 +1747,7 @@ def hotspot_profile():
 
 @app.route("/mikrotik_info", methods=["GET"])
 def mikrotik_info():
-    target = request.args.get("target", "home")
+    target = "redtop" if request.args.get("target") == "redtop" else "home"
     cache_key = f"mikrotik_info:{target}"
     cached = _cache_get(cache_key)
     if cached is not None:
@@ -1754,17 +1755,11 @@ def mikrotik_info():
     api = None
     try:
         api = get_api(target)
-        res = list(api("/system/resource/print"))[0]
-        users = list(api("/user/active/print")) 
-        payload = {
-            "uptime": res.get("uptime", "N/A"),
-            "cpu_load": res.get("cpu-load", "0"),
-            "free_memory": res.get("free-memory", "0"),
-            "users": len(users)
-        }
-        return jsonify(_cache_set(cache_key, payload, 10))
-    except Exception as e: 
-        return jsonify({"uptime": "Error", "cpu_load": "0", "free_memory": "0", "users": "0", "error": str(e)})
+        payload = {"status": "success", "target": target, **mikrotik_overview.overview(api)}
+        return jsonify(_cache_set(cache_key, payload, 30))
+    except Exception as e:
+        logger.error(f"MikroTik [{target}] Info Error: {e}")
+        return jsonify({"status": "error", "target": target, "message": str(e)})
     finally:
         if api:
             try: api.close()
