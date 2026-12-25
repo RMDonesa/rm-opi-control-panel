@@ -674,9 +674,9 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
             
             // Update Admin Tab
             if(ind && txt) {
-                ind.className = isOnline ? "w-4 h-4 rounded-full bg-green-500 shadow-[0_0_10px_#22c55e] animate-pulse" : "w-4 h-4 rounded-full bg-red-600 shadow-none";
-                txt.innerText = isOnline ? "ONLINE" : "OFFLINE";
-                txt.className = isOnline ? "text-xs text-green-400 font-bold font-mono" : "text-xs text-red-500 font-bold font-mono";
+                ind.dataset.state = isOnline ? 'on' : 'bad';
+                txt.textContent = isOnline ? 'Online' : 'Offline';
+                document.getElementById('nas-wake').hidden = isOnline;
             }
             
             // Update Member Tab
@@ -702,91 +702,21 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
                 }
             }
         })
-        .catch(() => {});
+        .catch(() => {
+            const ind = document.getElementById('nasStatusIndicator');
+            const txt = document.getElementById('nasStatusText');
+            if (ind && txt) { ind.dataset.state = 'busy'; txt.textContent = 'Could not check'; }
+        });
     }
 
     function toggleSafetyMode() {
         const isUnlocked = document.getElementById('safety-toggle').checked;
-        const dangerBtns = document.querySelectorAll('.btn-danger'); 
-        
-        dangerBtns.forEach(btn => {
-            if(isUnlocked) {
-                btn.disabled = false;
-                btn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-gray-700');
-                btn.classList.add('hover:bg-red-600', 'hover:border-red-500', 'bg-red-700');
-            } else {
-                btn.disabled = true;
-                btn.classList.add('opacity-50', 'cursor-not-allowed', 'bg-gray-700');
-                btn.classList.remove('hover:bg-red-600', 'hover:border-red-500', 'bg-red-700');
-            }
-        });
+        document.querySelectorAll('.btn-danger').forEach(btn => { btn.disabled = !isUnlocked; });
     }
 
-    function updateServiceHealth() {
-        if (!isTabVisible('nas-tab')) return;
-        const container = document.getElementById('service-health-grid');
-        if(!container) return;
-
-        const serviceUrls = {
-            "Unraid GUI":  "https://nas.rmdonesa.com",
-            "Nginx Proxy": "https://dns.rmdonesa.com",
-            "Jellyfin":    "https://media.rmdonesa.com",
-            "Immich":      "https://photos.rmdonesa.com"
-        };
-
-        fetch('/nas/health')
-        .then(r => r.json())
-        .then(res => {
-            if(res.status === 'success') {
-                serviceUrls["SMB Shares"] = res.smb_url;
-                container.innerHTML = ''; 
-                for (const [name, status] of Object.entries(res.data)) {
-                    const colorClass = status === 'online' 
-                        ? 'bg-green-900/50 border-green-500 text-green-400 hover:bg-green-800/80' 
-                        : 'bg-red-900/50 border-red-500 text-red-400 hover:bg-red-800/80';
-                    const icon = status === 'online' ? '✅' : '❌';
-                    
-                    const a = document.createElement('a');
-                    const url = serviceUrls[name] || '#';
-                    
-                    a.href = url;
-                    if(url !== '#' && !url.startsWith('smb')) a.target = "_blank"; 
-                    
-                    a.className = `flex items-center justify-between p-2 rounded border ${colorClass} text-xs font-mono font-bold shadow-sm transition-colors duration-200 cursor-pointer no-underline block`;
-                    a.innerHTML = `<span>${name}</span><span>${icon}</span>`;
-                    
-                    if (status !== 'online') {
-                        a.onclick = (e) => {
-                            e.preventDefault();
-                            alert(`⚠️ ${name} is currently offline and cannot be opened.`);
-                        };
-                    }
-                    container.appendChild(a);
-
-
-                 
-                    // (Put this right below where you construct the 'a' tags for the Admin panel)
-                    const memInd = document.getElementById(`mem-ind-${name}`);
-                    if (memInd) {
-                        memInd.className = `w-4 h-4 rounded-full ${status === 'online' ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-600'}`;
-                    }
-
-                }
-            }
-        })
-        .catch(() => {});
-    }
-    
     function toggleWorkMode() {
         const toggle = document.getElementById('work-mode-toggle');
-        const container = document.getElementById('work-mode-container');
         const isWorkMode = toggle.checked;
-        
-        if(isWorkMode) {
-            container.classList.add('shadow-[0_0_20px_rgba(20,184,166,0.4)]');
-        } else {
-            container.classList.remove('shadow-[0_0_20px_rgba(20,184,166,0.4)]');
-        }
 
         fetch('/nas/work_mode', {
             method: 'POST',
@@ -813,15 +743,7 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
         .then(r => r.json())
         .then(data => {
             if(data.status === 'success') {
-                const toggle = document.getElementById('work-mode-toggle');
-                const container = document.getElementById('work-mode-container');
-                
-                toggle.checked = data.state;
-                if(data.state) {
-                    container.classList.add('shadow-[0_0_20px_rgba(20,184,166,0.4)]');
-                } else {
-                    container.classList.remove('shadow-[0_0_20px_rgba(20,184,166,0.4)]');
-                }
+                document.getElementById('work-mode-toggle').checked = data.state;
             }
         })
         .catch(err => console.log("Could not fetch work mode state"));
@@ -1282,23 +1204,21 @@ function updateBackupStatus() {
                     
                     if(!indicator || !textEl) return;
 
-                    if(textEl.innerText === 'WAKING...' && state !== 'active') return; 
+                    if(textEl.textContent === 'Waking…' && state !== 'active') return;
 
-                    if(state === 'active') {
-                        indicator.className = "w-4 h-4 rounded-full bg-green-500 shadow-[0_0_10px_#22c55e]";
-                        textEl.innerText = "SPINNING (ACTIVE)";
-                        textEl.className = "text-xs text-green-400 font-mono uppercase font-bold";
-                    } else if (state === 'standby') {
-                        indicator.className = "w-4 h-4 rounded-full bg-gray-600";
-                        textEl.innerText = "ASLEEP (STANDBY)";
-                        textEl.className = "text-xs text-gray-500 font-mono uppercase font-bold";
-                    } else {
-                        indicator.className = "w-4 h-4 rounded-full bg-red-500";
-                        textEl.innerText = "UNKNOWN";
-                    }
+                    indicator.dataset.state = state === 'active' ? 'on' : state === 'standby' ? '' : 'busy';
+                    textEl.textContent = state === 'active' ? 'Awake' : state === 'standby' ? 'Asleep' : 'Unknown';
+                    if (diskNum === '1') showHddSpin(textEl.textContent);
                 });
             }
         }).catch(err => console.log("Disk check error", err));
+    }
+
+    // Same state on the HDD line of the NAS resources (nas_overview.js redraws that line)
+    function showHddSpin(text) {
+        window.nasHddSpin = `· ${text}`;
+        const el = document.getElementById('nas-hdd-spin');
+        if (el) el.textContent = window.nasHddSpin;
     }
 
     function wakeDisk(target) {
@@ -1326,9 +1246,9 @@ function updateBackupStatus() {
         const indicator = document.getElementById(`disk${diskNum}-indicator`);
         const textEl = document.getElementById(`disk${diskNum}-status-text`);
         if(indicator && textEl) {
-            indicator.className = "w-4 h-4 rounded-full bg-yellow-400 shadow-[0_0_10px_#facc15] animate-pulse";
-            textEl.innerText = "WAKING...";
-            textEl.className = "text-xs text-yellow-400 font-mono uppercase font-bold";
+            indicator.dataset.state = 'busy';
+            textEl.textContent = 'Waking…';
+            if (diskNum === '1') showHddSpin('Waking…');
         }
     }
 
@@ -2194,7 +2114,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'info-tab': () => { pollPowerData(); setTimeout(loadPowerGraph, 60); },
         'relay-control-tab': updateRelayIndicators,
         'fan-settings': fetchCpuTemp,
-        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); updateServiceHealth(); if (window.loadOneDriveBackupCard) loadOneDriveBackupCard(); },
+        'nas-tab': () => { updateNasStatus(); updateDiskStatus(); if (window.loadNasOverview) loadNasOverview(); if (window.loadOneDriveBackupCard) loadOneDriveBackupCard(); },
         'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); }
     };
 
@@ -2397,7 +2317,6 @@ function runDashboardInitialization() {
                 loadDevices();
                 loadNasLifepo4Shutdown();
                 updateNasStatus();
-                updateServiceHealth();
                 toggleSafetyMode();
                 fetchWorkModeStatus();
                 loadNetworkSettings();
@@ -2440,7 +2359,6 @@ function runDashboardInitialization() {
         // Essential universal telemetry loops for lower privilege roles
         setInterval(loadBMSGraph, 10000); 
         setInterval(updateNasStatus, 5000);      
-        setInterval(updateServiceHealth, 10000); 
 
         fetch('/api/app_settings')
         .then(r => r.json())

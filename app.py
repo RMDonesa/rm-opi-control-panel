@@ -50,6 +50,7 @@ from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import tts_engine
 import tts_phrases
 import nas_backup_status
+import nas_overview
 import cctv_alarm
 import cctv_clip
 import cctv_emergency
@@ -1338,31 +1339,12 @@ def nas_control():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
-@app.route('/nas/health', methods=['GET'])
-def nas_health_check():
-    cached = _cache_get('nas_health')
-    if cached is not None:
-        return jsonify(cached)
-    nas_ip = "10.0.100.5"
-    services = {
-        "Unraid GUI":    (nas_ip, 880),
-        "Nginx Proxy":   (nas_ip, 80),
-        "Jellyfin":      ("10.0.100.6", 8096),
-        "Immich":        (nas_ip, 8080),
-        "SMB Shares":    (nas_ip, 445)
-    }
-    results = {}
-    for name, (ip, port) in services.items():
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(0.5)
-        try:
-            result = sock.connect_ex((ip, port))
-            results[name] = "online" if result == 0 else "offline"
-        except Exception:
-            results[name] = "offline"
-        finally:
-            sock.close()
-    return jsonify(_cache_set('nas_health', {"status": "success", "data": results, "smb_url": f"smb://{nas_ip}"}, 15))
+@app.route('/nas/overview')
+def nas_overview_route():
+    cached = _cache_get('nas_overview')
+    if cached is None:
+        cached = _cache_set('nas_overview', nas_overview.overview(), 8)
+    return jsonify(cached)
 
 @app.route('/nas_status')
 def nas_status():
