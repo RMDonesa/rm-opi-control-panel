@@ -1319,8 +1319,11 @@ def nas_control():
         "stop_array": '/usr/local/emhttp/bin/emhttp_event stop_array',
         "reboot": 'reboot',
         "shutdown": 'poweroff',
-        "soft_shutdown": "nohup bash -c '/etc/rc.d/rc.docker stop ; /usr/local/emhttp/bin/emhttp_event stop_array ; sleep 10 ; /etc/rc.d/rc.autofan stop 2>/dev/null ; killall autofan 2>/dev/null ; for d in /sys/class/hwmon/hwmon*; do if [ -f \"$d/pwm3_enable\" ]; then echo 1 > \"$d/pwm3_enable\"; echo 255 > \"$d/pwm3\"; fi; done ; sleep 2400 ; poweroff' > /dev/null 2>&1 &",
-        "cancel_shutdown": "killall sleep ; /etc/rc.d/rc.autofan start ; /usr/local/emhttp/bin/emhttp_event start_array ; /etc/rc.d/rc.docker start"
+        # The UGREEN daemon rewrites the fan speed, so it stops before the fan is set to full.
+        # ": opi_soft_shutdown" names the countdown so Abort can kill it. Killing only its sleep
+        # would let the script carry on to poweroff.
+        "soft_shutdown": "nohup bash -c ': opi_soft_shutdown ; /etc/rc.d/rc.docker stop ; /usr/local/emhttp/bin/emhttp_event stop_array ; sleep 10 ; /usr/local/emhttp/plugins/ugreen-nas-control/backend/ugreen-nas-ctl stop ; for d in /sys/class/hwmon/hwmon*; do if [ -f \"$d/pwm3_enable\" ]; then echo 1 > \"$d/pwm3_enable\"; echo 255 > \"$d/pwm3\"; fi; done ; sleep 2400 && poweroff' > /dev/null 2>&1 &",
+        "cancel_shutdown": "pkill -f '[o]pi_soft_shutdown' ; /usr/local/emhttp/plugins/ugreen-nas-control/backend/ugreen-nas-ctl start >/dev/null 2>&1 ; /usr/local/emhttp/bin/emhttp_event start_array ; /etc/rc.d/rc.docker start"
     }
     try:
         if action == "wake":
