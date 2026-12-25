@@ -1691,7 +1691,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/cctv_ptz.js` | 277 |  |
 | `static/js/cctv_ptz_settings.js` | 77 |  |
 | `static/js/cctv_record.js` | 179 |  |
-| `static/js/cctv_views.js` | 126 |  |
+| `static/js/cctv_views.js` | 129 |  |
 | `static/js/christmas.js` | 158 |  |
 | `static/js/lite_mode.js` | 62 |  |
 | `static/js/motion.js` | 95 |  |
@@ -1727,7 +1727,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/cctv_clips_model.test.js` | 88 |  |
 | `tests/cctv_mse.test.js` | 49 |  |
 | `tests/cctv_record.test.js` | 32 |  |
-| `tests/cctv_views.test.js` | 27 |  |
+| `tests/cctv_views.test.js` | 35 |  |
 | `tests/christmas.test.js` | 22 |  |
 | `tests/enroll_escaping.test.js` | 70 |  |
 | `tests/enroll_scan.test.js` | 59 |  |
@@ -2196,21 +2196,22 @@ Feature-level map: `docs/CODEMAP.md`.
 - 167 `opened()`
 
 
-## static/js/cctv_views.js (126 lines)
+## static/js/cctv_views.js (129 lines)
 
 **Functions**
 
-- 9 `pageOf()`
-- 16 `validCams()`
-- 39 `ids()`
-- 40 `cards()`
-- 41 `cctvOpen()`
-- 43 `setCams()`
-- 53 `refresh()`
-- 60 `paintBar()`
-- 73 `apply()`
-- 94 `setView()`
-- 103 `init()`
+- 10 `firstView()`
+- 13 `pageOf()`
+- 20 `validCams()`
+- 42 `ids()`
+- 43 `cards()`
+- 44 `cctvOpen()`
+- 46 `setCams()`
+- 56 `refresh()`
+- 63 `paintBar()`
+- 76 `apply()`
+- 97 `setView()`
+- 106 `init()`
 
 
 ## static/js/christmas.js (158 lines)
@@ -2851,7 +2852,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 6 `state()`
 
 
-## tests/cctv_views.test.js (27 lines)
+## tests/cctv_views.test.js (35 lines)
 
 
 ## tests/christmas.test.js (22 lines)

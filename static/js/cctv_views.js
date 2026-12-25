@@ -1,9 +1,13 @@
 /* CCTV tab: the camera list (order and names from /api/cctv_cameras) and how many show per page.
  * "All" scrolls through every camera. 1 / 2 / 4 / 6 fill the screen, page by page, and only the
- * cameras on the page are streaming. The choice is kept on this device. */
+ * cameras on the page are streaming. The choice is kept on this device. Until one is made, lite
+ * mode (old phones) starts with 2 per page instead of streaming every camera at once. */
 (function (root) {
   'use strict';
   const VIEWS = ['all', '1', '2', '4', '6'];
+
+  /** The view to open with: this device's own choice, else 2 in lite mode, else All. */
+  const firstView = (saved, lite) => (VIEWS.includes(String(saved)) ? String(saved) : lite ? '2' : 'all');
 
   /** ids on this page + the page after clamping. */
   function pageOf(ids, view, page) {
@@ -17,7 +21,7 @@
     .filter((c) => c && /^cam_\d{1,3}$/.test(c.id)).map((c) => ({ id: c.id, name: String(c.name || '') }));
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VIEWS, pageOf, validCams };
+    module.exports = { VIEWS, firstView, pageOf, validCams };
     return;
   }
 
@@ -32,8 +36,7 @@
 
   let cams = validCams(store.get('cctvCams'));
   if (!cams.length) cams = FIRST;
-  let view = String(store.get('cctvView') || 'all');
-  if (!VIEWS.includes(view)) view = 'all';
+  let view = firstView(store.get('cctvView'), !!(window.liteMode && window.liteMode.on));
   let page = 0;
 
   const ids = () => cams.map((c) => c.id);

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { VIEWS, pageOf, validCams } = require('../static/js/cctv_views.js');
+const { VIEWS, firstView, pageOf, validCams } = require('../static/js/cctv_views.js');
 const IDS = ['a', 'b', 'c', 'd', 'e'];
 
 test('All shows every camera on one page', () => {
@@ -23,4 +23,12 @@ test('only real camera ids are kept', () => {
   assert.deepStrictEqual(validCams([{ id: 'cam_49', name: 'Gate', ip: 'x' }, { id: '"><img>' }, null, { id: 'cam_5' }]),
     [{ id: 'cam_49', name: 'Gate' }, { id: 'cam_5', name: '' }]);
   assert.deepStrictEqual(validCams({}), []);
+});
+
+test('lite mode starts with 2 cameras, but a saved choice always wins', () => {
+  assert.strictEqual(firstView(null, true), '2');
+  assert.strictEqual(firstView(null, false), 'all');
+  assert.strictEqual(firstView('all', true), 'all');
+  assert.strictEqual(firstView('4', true), '4');
+  assert.strictEqual(firstView('99', true), '2');
 });
