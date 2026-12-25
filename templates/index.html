@@ -26,7 +26,7 @@
     })();
   </script>
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
-  <link rel="stylesheet" href="/static/css/custom.css?v=1.8" />
+  <link rel="stylesheet" href="/static/css/custom.css?v=1.9" />
   <link rel="stylesheet" href="/static/css/theme.css?v=3" />
   <link rel="stylesheet" href="/static/css/home.css?v=19" />
   <link rel="stylesheet" href="/static/css/power_advice.css?v=2" />
@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="/static/css/cctv_record.css?v=2" />
   <link rel="stylesheet" href="/static/css/cctv_views.css?v=3" />
   <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
+  <link rel="stylesheet" href="/static/css/nas_tab.css?v=1" />
   <link rel="stylesheet" href="/static/css/tuya_tab.css?v=3" />
   <link rel="stylesheet" href="/static/css/theme_light.css?v=1" />
   <link rel="stylesheet" href="/static/css/bg_pattern.css?v=10" />
@@ -58,7 +59,7 @@
   <script src="/static/js/tab_groups.js?v=2" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
   <script src="/static/js/settings_subtabs.js?v=2" defer></script>
-  <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93_views1_tl1" defer></script>
+  <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93_views1_tl1_nas2" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
@@ -84,7 +85,8 @@
   <script src="/static/js/christmas.js?v=3" defer></script>
   <script src="/static/js/spotify_hub.js?v=8" defer></script>
   <script src="/static/js/app_setup.js?v=1" defer></script>
-  <script src="/static/js/nas_backup.js?v=1" defer></script>
+  <script src="/static/js/nas_backup.js?v=2" defer></script>
+  <script src="/static/js/nas_overview.js?v=1" defer></script>
   <script src="/static/js/solar_health.js?v=2" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
@@ -788,210 +790,134 @@
 
 <!-- 11. NAS TAB -->
 
-    <div id="nas-tab" class="tab pg hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto">
-      <div class="flex flex-col items-center">
-        
-        <div class="flex items-center gap-3 mb-6 bg-gray-900 px-6 py-3 rounded-full border border-gray-600">
-          <span class="text-gray-300 font-bold tracking-wide">NAS STATUS:</span>
-          <div id="nasStatusIndicator" class="w-4 h-4 rounded-full bg-gray-600 shadow-lg"></div>
-          <span id="nasStatusText" class="text-xs text-gray-500 font-mono">Checking...</span>
-        </div>
-        
-        <div class="flex items-center justify-between bg-gray-900 px-6 py-4 rounded-xl border border-teal-500/50 mb-8 w-full max-w-sm shadow-[0_0_15px_rgba(20,184,166,0.15)] transition-all" id="work-mode-container">
-          <div class="flex flex-col">
-            <span class="text-teal-400 font-bold tracking-wide">WORK MODE</span>
-            <span class="text-xs text-gray-400">Prioritize SMB & Lock Core 0</span>
-          </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" id="work-mode-toggle" class="sr-only peer" onchange="toggleWorkMode()">
-            <div class="w-14 h-7 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-teal-500"></div>
-          </label>
-        </div>
+    <div id="nas-tab" class="tab pg hidden bg-gray-800 rounded-xl border border-gray-700 max-w-3xl mx-auto">
+      <header class="nas-head">
+        <h2>NAS</h2>
+        <span class="nas-head__state" role="status">
+          <span id="nasStatusIndicator" class="nas-dot"></span>
+          <span id="nasStatusText">Checking…</span>
+          <small id="nas-uptime"></small>
+        </span>
+        <button type="button" id="nas-wake" class="btn btn--line" onclick="sendNasCommand('wake')" hidden>Power on</button>
+        <label class="nas-switch" title="Faster file sharing: disks stay awake and apps leave one CPU core free">
+          Work mode <input type="checkbox" id="work-mode-toggle" onchange="toggleWorkMode()"><i aria-hidden="true"></i>
+        </label>
+      </header>
 
-        <div id="service-health-grid" class="grid grid-cols-2 md:grid-cols-3 gap-2 w-full mb-8">
-           <p class="text-xs text-gray-500 text-center col-span-3">Loading Service Health...</p>
-        </div>
-
-        <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/*) -->
-        <section id="od-card" class="od-card w-full mb-8" aria-labelledby="od-title">
-          <div class="od-head">
-            <h3 id="od-title" class="od-title">OneDrive Backup Upload</h3>
-            <span id="od-badge" class="od-badge od-badge--loading" role="status">Loading…</span>
-          </div>
-          <dl class="od-times">
-            <div><dt>Last run</dt><dd><time id="od-last-run">—</time></dd></div>
-            <div><dt>Last successful upload</dt><dd><time id="od-last-success">—</time></dd></div>
+      <!-- Resources, services, containers (static/js/nas_overview.js, /nas/overview) -->
+      <section aria-label="NAS resources">
+        <div id="nas-res" class="nas-res" data-state="loading">
+          <dl class="nas-stats">
+            <div><dt>CPU</dt><dd><span id="nas-cpu">--</span><small><span id="nas-cpu-temp">--</span></small></dd></div>
+            <div><dt>Memory</dt><dd><span id="nas-mem">--</span><small id="nas-mem-sub"></small></dd></div>
+            <div><dt>Fan</dt><dd><span id="nas-fan">--</span><small>rpm</small></dd></div>
           </dl>
-          <p id="od-error" class="od-error hidden"></p>
-          <div class="od-actions">
-            <button type="button" id="od-log-btn" class="od-btn" aria-expanded="false" aria-controls="od-log" onclick="toggleOneDriveLog()">View log</button>
-            <button type="button" id="od-run-btn" class="od-btn od-btn--primary" onclick="runOneDriveUploadNow()" disabled>Run now</button>
-          </div>
-          <pre id="od-log" class="od-log hidden"></pre>
-          <div id="od-sizes" class="od-sizes"></div>
-          <p id="od-opi-push" class="od-note"></p>
-          <p id="od-updated" class="od-note od-note--right"></p>
-        </section>
+          <ul id="nas-storage" class="nas-storage"></ul>
+        </div>
+        <p id="nas-note" class="nas-note" role="status"></p>
+      </section>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
-          
-          <div class="flex flex-col gap-4 bg-gray-900 p-4 rounded-xl border border-gray-700">
-            <h3 class="text-teal-400 font-bold text-center border-b border-gray-700 pb-2 mb-2">ACCESS & GUI</h3>
-            <button onclick="sendNasCommand('wake')" class="bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-lg shadow-lg flex flex-col items-center gap-1 transition-all active:scale-95">
-              <span class="text-2xl">⚡</span>
-              <span>POWER ON (WoL)</span>
-            </button>
-            <button onclick="sendNasCommand('restart_gui')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-md flex items-center justify-center gap-2 transition-all active:scale-95">
-              <span>🔄</span> Restart WebGUI
-            </button>
-            <p class="text-xs text-gray-500 text-center">Fixes "Unresponsive" Dashboard</p>
-          </div>
+      <section class="nas-sec" aria-labelledby="nas-services-title">
+        <div class="nas-sec__head">
+          <h3 id="nas-services-title">Services</h3>
+          <span id="nas-services-sum" class="nas-sec__sum">Checking…</span>
+        </div>
+        <ul id="nas-services" class="nas-services"></ul>
+        <details class="net-details">
+          <summary><span>All containers</span><span id="nas-ct-sum" class="net-details__peek">Checking…</span></summary>
+          <div class="net-details__body"><ul id="nas-containers" class="nas-containers"></ul></div>
+        </details>
+      </section>
 
-          <div class="flex flex-col gap-4 bg-gray-900 p-4 rounded-xl border border-gray-700">
-            <h3 class="text-orange-400 font-bold text-center border-b border-gray-700 pb-2 mb-2">SERVICES</h3>
-            <button onclick="sendNasCommand('restart_docker')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg shadow-md transition-all active:scale-95">
-              🐳 Restart Docker
-            </button>
-            <button onclick="sendNasCommand('stop_array')" class="bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg shadow-md transition-all active:scale-95">
-              🛑 Stop Array
-            </button>
-            <p class="text-xs text-gray-500 text-center">Unmount Disks safely</p>
+      <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/*) -->
+      <section id="od-card" class="od-card nas-sec" aria-labelledby="od-title">
+        <div class="nas-sec__head">
+          <h3 id="od-title">OneDrive backup</h3>
+          <span id="od-badge" class="od-badge od-badge--loading" role="status">Loading…</span>
+        </div>
+        <p id="od-error" class="nas-backup-alert hidden"></p>
+        <p id="od-push-alert" class="nas-backup-alert"></p>
+        <details class="net-details">
+          <summary><span>Backup details</span><span class="net-details__peek">Last upload: <b><time id="od-last-success">—</time></b></span></summary>
+          <div class="net-details__body">
+            <dl class="kv"><div><dt>Last run</dt><dd><time id="od-last-run">—</time></dd></div></dl>
+            <div class="od-actions">
+              <button type="button" id="od-log-btn" class="btn" aria-expanded="false" aria-controls="od-log" onclick="toggleOneDriveLog()">View log</button>
+              <button type="button" id="od-run-btn" class="btn" onclick="runOneDriveUploadNow()" disabled>Run now</button>
+            </div>
+            <pre id="od-log" class="od-log hidden"></pre>
+            <div id="od-sizes" class="od-sizes"></div>
+            <p id="od-opi-push" class="od-note"></p>
           </div>
+        </details>
+        <p id="od-updated" class="od-note od-note--bad"></p>
+      </section>
 
-          <div class="flex flex-col gap-4 bg-gray-900 p-4 rounded-xl border border-red-900/50">
-            <h3 class="text-red-500 font-bold text-center border-b border-gray-700 pb-2 mb-2">SYSTEM POWER</h3>
-            
-            <div class="flex items-center justify-center gap-2 mb-2">
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="safety-toggle" class="sr-only peer" onchange="toggleSafetyMode()">
-                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-600"></div>
-                <span class="ml-3 text-xs font-bold text-gray-400">UNLOCK</span>
-              </label>
+      <section class="nas-sec" aria-label="Controls and settings">
+        <details class="net-details">
+          <summary><span>Controls</span><span class="net-details__peek">Restart, disks, power</span></summary>
+          <div class="net-details__body">
+            <p class="nas-group">Restart</p>
+            <div class="nas-btns">
+              <button type="button" class="btn" onclick="sendNasCommand('restart_gui')">Unraid page</button>
+              <button type="button" class="btn" onclick="sendNasCommand('restart_docker')">Docker</button>
+            </div>
+            <p class="nas-help">Restart the Unraid page if it stops responding.</p>
+
+            <p class="nas-group">Hard disks</p>
+            <div class="nas-row">
+              <span><span id="disk1-indicator" class="nas-dot"></span>Disk 1 <small id="disk1-status-text">Checking…</small></span>
+              <button type="button" class="btn" onclick="wakeDisk('1')">Wake</button>
+            </div>
+            {% if disk2_installed %}
+            <div class="nas-row">
+              <span><span id="disk2-indicator" class="nas-dot"></span>Disk 2 <small id="disk2-status-text">Checking…</small></span>
+              <button type="button" class="btn" onclick="wakeDisk('2')">Wake</button>
+            </div>
+            {% else %}
+            <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py when replaced. -->
+            <div class="nas-row"><span><span class="nas-dot"></span>Disk 2 <small>Not installed</small></span></div>
+            {% endif %}
+            <div class="nas-row">
+              <span>Array <small>Unmount the disks</small></span>
+              <button type="button" class="btn" onclick="sendNasCommand('stop_array')">Stop array</button>
             </div>
 
-            <button onclick="confirmNasAction('reboot', 'REBOOT')" class="btn-danger opacity-50 cursor-not-allowed bg-gray-700 text-white font-bold py-3 rounded-lg shadow-md transition-all border border-gray-600" disabled>
-              System Reboot
-            </button>
-
-            <button onclick="confirmNasAction('shutdown', 'SHUTDOWN')" class="btn-danger opacity-50 cursor-not-allowed bg-red-700 text-white font-bold py-4 rounded-lg shadow-lg flex flex-col items-center gap-1 transition-all" disabled>
-              <span class="text-2xl">💤</span>
-              <span>SAFE SHUTDOWN</span>
-            </button>
-
-            <button onclick="confirmNasAction('soft_shutdown', '40m COOLDOWN & SHUTDOWN')" class="btn-danger opacity-50 cursor-not-allowed bg-purple-700 hover:bg-purple-600 border border-purple-500 text-white font-bold py-4 rounded-lg shadow-lg flex flex-col items-center gap-1 transition-all" disabled>
-              <span class="text-2xl">❄️</span>
-              <span class="text-center">SOFT SHUTDOWN<br><span class="text-xs font-normal text-purple-200">(Standby > Max Fan > Power Off)</span></span>
-            </button>
-
-            <button onclick="sendNasCommand('cancel_shutdown')" class="btn-danger opacity-50 cursor-not-allowed bg-gray-700 hover:bg-gray-600 border border-gray-500 text-white font-bold py-2 rounded-lg shadow-sm flex items-center justify-center gap-2 transition-all mt-2" disabled>
-              <span>🛑</span> Abort Cooldown
-            </button>
-          </div>
-
-        </div>
-      </div>
-      <div class="w-full mt-8 pt-6 border-t border-gray-700">
-      <h3 class="text-teal-400 font-bold text-center mb-6 tracking-widest text-sm">HDD ARRAY STATUS (IRONWOLF)</h3>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl mx-auto">
-        
-        <div class="bg-gray-900 p-5 rounded-xl border border-gray-700 flex flex-col items-center gap-3 shadow-inner">
-          <div class="flex justify-between w-full items-center mb-2">
-            <span class="text-white font-bold tracking-wide">DISK 1</span>
-            <div id="disk1-indicator" class="w-4 h-4 rounded-full bg-gray-600 transition-colors duration-300"></div>
-          </div>
-          <span id="disk1-status-text" class="text-xs text-gray-400 font-mono uppercase">Checking...</span>
-          <button onclick="wakeDisk('1')" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded shadow transition-all active:scale-95 mt-2">
-            Spin Up Disk 1
-          </button>
-        </div>
-
-        {% if disk2_installed %}
-        <div class="bg-gray-900 p-5 rounded-xl border border-gray-700 flex flex-col items-center gap-3 shadow-inner">
-          <div class="flex justify-between w-full items-center mb-2">
-            <span class="text-white font-bold tracking-wide">DISK 2</span>
-            <div id="disk2-indicator" class="w-4 h-4 rounded-full bg-gray-600 transition-colors duration-300"></div>
-          </div>
-          <span id="disk2-status-text" class="text-xs text-gray-400 font-mono uppercase">Checking...</span>
-          <button onclick="wakeDisk('2')" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded shadow transition-all active:scale-95 mt-2">
-            Spin Up Disk 2
-          </button>
-        </div>
-        {% else %}
-        <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py when replaced. -->
-        <div class="bg-gray-900 p-5 rounded-xl border border-dashed border-gray-700 flex flex-col items-center gap-3 opacity-50" aria-disabled="true">
-          <div class="flex justify-between w-full items-center mb-2">
-            <span class="text-gray-400 font-bold tracking-wide">DISK 2</span>
-            <div class="w-4 h-4 rounded-full bg-gray-700"></div>
-          </div>
-          <span class="text-xs text-gray-500 font-mono uppercase">No disk installed</span>
-          <button disabled class="w-full bg-gray-700 text-gray-400 font-bold py-2 rounded cursor-not-allowed mt-2">
-            Spin Up Disk 2
-          </button>
-        </div>
-        {% endif %}
-      </div>
-
-      {% if disk2_installed %}
-      <div class="flex justify-center mt-6">
-         <button onclick="wakeDisk('both')" class="bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-8 rounded-lg shadow-lg flex items-center gap-2 transform active:scale-95 transition-all">
-            <span class="text-xl">⚡</span>
-            <span>WAKE BOTH DISKS</span>
-         </button>
-      </div>
-      {% endif %}
-    </div>
-      <div class="w-full mt-8 pt-6 border-t border-gray-700" id="nas-lifepo4-shutdown-section">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-amber-400 font-bold tracking-widest text-sm">LIFEPO4 BATTERY AUTO-SHUTDOWN</h3>
-          <span id="nasLifepo4StateBadge" class="text-xs font-mono px-2.5 py-1 rounded bg-gray-900 border border-gray-600 text-gray-300">Status: Idle</span>
-        </div>
-
-        <div class="bg-gray-900 p-5 rounded-xl border border-gray-700 space-y-5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="nasShutdownVoltage" class="block text-xs font-bold text-gray-300 uppercase mb-1">Trigger Voltage (V)</label>
-              <input id="nasShutdownVoltage" type="number" step="0.1" min="0" max="60" value="12.3" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono text-sm focus:outline-none focus:border-amber-400" />
-              <p class="text-[11px] text-gray-500 mt-1">12V LiFePO4 safe trigger ~12.2V–12.4V (0 = disabled)</p>
+            <div class="nas-row">
+              <span class="nas-group">Power</span>
+              <label class="nas-switch nas-switch--danger">Unlock <input type="checkbox" id="safety-toggle" onchange="toggleSafetyMode()"><i aria-hidden="true"></i></label>
             </div>
-            <div>
-              <label for="nasShutdownSoc" class="block text-xs font-bold text-gray-300 uppercase mb-1">Optional Trigger SOC (%)</label>
-              <input id="nasShutdownSoc" type="number" step="1" min="0" max="100" value="15" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-white font-mono text-sm focus:outline-none focus:border-amber-400" />
-              <p class="text-[11px] text-gray-500 mt-1">Triggers if SOC drops to or below this % (0 = ignore SOC)</p>
+            <div class="nas-btns">
+              <button type="button" class="btn btn-danger" onclick="confirmNasAction('reboot', 'REBOOT')" disabled>Reboot</button>
+              <button type="button" class="btn btn-danger" onclick="confirmNasAction('shutdown', 'SHUTDOWN')" disabled>Shut down</button>
+              <button type="button" class="btn btn-danger" onclick="confirmNasAction('soft_shutdown', '40m COOLDOWN & SHUTDOWN')" disabled>Soft shutdown</button>
+              <button type="button" class="btn btn-danger btn-calm" onclick="sendNasCommand('cancel_shutdown')" disabled>Abort cooldown</button>
+            </div>
+            <p class="nas-help">Soft shutdown runs the fan at full speed for 40 minutes, then powers off.</p>
+          </div>
+        </details>
+
+        <details class="net-details" id="nas-lifepo4-shutdown-section">
+          <summary><span>Battery auto-shutdown</span><span class="net-details__peek"><b id="nasLifepo4StateBadge">--</b></span></summary>
+          <div class="net-details__body">
+            <label class="nas-check"><input id="nasShutdownEnabled" type="checkbox"> Shut down the NAS when the LiFePO4 battery is low</label>
+            <div class="nas-fields">
+              <label>Voltage (V)<input id="nasShutdownVoltage" type="number" step="0.1" min="0" max="60" value="12.3"><small>Safe: 12.2 to 12.4. 0 = ignore</small></label>
+              <label>Charge (%)<input id="nasShutdownSoc" type="number" step="1" min="0" max="100" value="15"><small>At or below. 0 = ignore</small></label>
+            </div>
+            <div class="nas-checks">
+              <label class="nas-check"><input id="nasShutdownSync" type="checkbox" checked> Finish writing files first</label>
+              <label class="nas-check"><input id="nasShutdownStopDocker" type="checkbox" checked> Stop Docker containers first</label>
+              <label class="nas-check"><input id="nasShutdownStopArray" type="checkbox" checked> Stop the array first</label>
+              <label class="nas-check"><input id="nasShutdownConfirmSample" type="checkbox" checked> Wait for 2 low readings in a row</label>
+            </div>
+            <div class="nas-row">
+              <small id="nasLifepo4SaveMsg" role="status"></small>
+              <button type="button" class="btn" onclick="saveNasLifepo4Shutdown()">Save</button>
             </div>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-800 text-sm text-gray-200">
-            <label class="flex items-center gap-2.5 cursor-pointer select-none">
-              <input id="nasShutdownEnabled" type="checkbox" class="w-4 h-4 accent-amber-500 rounded" />
-              <span>Enable LiFePO4 Auto-Shutdown</span>
-            </label>
-            <label class="flex items-center gap-2.5 cursor-pointer select-none">
-              <input id="nasShutdownSync" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
-              <span>Run <code class="text-teal-300">sync</code> before shutdown</span>
-            </label>
-            <label class="flex items-center gap-2.5 cursor-pointer select-none">
-              <input id="nasShutdownStopDocker" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
-              <span>Stop Docker containers first</span>
-            </label>
-            <label class="flex items-center gap-2.5 cursor-pointer select-none">
-              <input id="nasShutdownStopArray" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
-              <span>Stop Unraid array before poweroff</span>
-            </label>
-            <label class="flex items-center gap-2.5 cursor-pointer select-none sm:col-span-2">
-              <input id="nasShutdownConfirmSample" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
-              <span>Require 2 consecutive low readings before triggering</span>
-            </label>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-800">
-            <span id="nasLifepo4SaveMsg" class="text-xs font-mono text-gray-400"></span>
-            <button type="button" onclick="saveNasLifepo4Shutdown()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold py-2.5 px-6 rounded-lg shadow transition-all active:scale-95">
-              💾 Save Shutdown Settings
-            </button>
-          </div>
-        </div>
-      </div>
-
+        </details>
+      </section>
     </div>
     
 <!-- 12. CCTV TAB -->
@@ -2498,7 +2424,7 @@ async function loadNasLifepo4Shutdown() {
     document.getElementById('nasShutdownConfirmSample').checked = cfg.require_confirm_sample !== false;
     const badge = document.getElementById('nasLifepo4StateBadge');
     if (badge) {
-      badge.textContent = cfg.triggered ? 'Status: Triggered' : (cfg.enabled ? 'Status: Armed' : 'Status: Disabled');
+      badge.textContent = cfg.triggered ? 'Triggered' : (cfg.enabled ? 'On' : 'Off');
     }
   } catch (e) {
     console.error('Failed loading NAS LiFePO4 shutdown config:', e);

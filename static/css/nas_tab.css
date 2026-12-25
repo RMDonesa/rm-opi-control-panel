@@ -1,0 +1,108 @@
+/* NAS tab: compact overview on top, details behind arrows (.net-details from home.css). */
+#nas-tab { padding: 16px; }
+#nas-tab [data-level="ok"] { color: var(--ink); }
+#nas-tab [data-level="warn"] { color: var(--warn); }
+#nas-tab [data-level="bad"] { color: var(--bad); }
+.nas-num { font-variant-numeric: tabular-nums; }
+
+.nas-dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); }
+[data-state="on"] > .nas-dot, .nas-dot[data-state="on"] { background: var(--ok); }
+[data-state="warn"] > .nas-dot, [data-state="unknown"] > .nas-dot, .nas-dot[data-state="busy"] { background: var(--warn); }
+.nas-svc[data-state="off"] > .nas-dot, .nas-dot[data-state="bad"] { background: var(--bad); }
+
+/* ---------- Head ---------- */
+.nas-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.nas-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.nas-head__state { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.nas-head__state small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.nas-head .btn[hidden] { display: none; }
+.nas-switch { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.nas-head .nas-switch { margin-left: auto; }
+.nas-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nas-switch i { position: relative; flex: none; width: 40px; height: 24px; border-radius: 99px; background: var(--rule-strong); transition: background-color .15s; }
+.nas-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s ease-out; }
+.nas-switch input:checked + i { background: var(--ok); }
+.nas-switch--danger input:checked + i { background: var(--bad); }
+.nas-switch input:checked + i::after { transform: translateX(16px); }
+.nas-switch input:focus-visible + i { outline: 2px solid var(--line-network); outline-offset: 2px; }
+
+/* ---------- Resources ---------- */
+.nas-res { background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 12px; }
+.nas-res[data-state="loading"], .nas-res[data-state="stale"], .nas-res[data-state="error"] { opacity: .55; }
+.nas-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.nas-stats > div { min-width: 0; padding: 0 10px; border-left: 1px solid var(--rule); }
+.nas-stats > div:first-child { padding-left: 0; border-left: 0; }
+.nas-stats dt, .nas-stats small { display: block; font-size: 12px; color: var(--ink-3); }
+.nas-stats dd { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.nas-stats small { font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+.nas-stats small [data-level] { font-weight: 700; }
+.nas-storage { list-style: none; margin: 10px 0 0; padding: 0; }
+.nas-storage:empty { display: none; }
+.nas-disk { display: grid; grid-template-columns: 34px 1fr 38px; align-items: center; gap: 2px 8px; padding: 8px 0 0; font-size: 13px; }
+.nas-disk + .nas-disk { margin-top: 8px; border-top: 1px solid var(--rule); }
+.nas-disk__name { font-weight: 700; color: var(--ink-2); }
+.nas-disk b { text-align: right; }
+.nas-disk__info { grid-column: 2 / -1; font-size: 12px; color: var(--ink-3); }
+.nas-meter { height: 7px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+.nas-meter span { display: block; height: 100%; border-radius: inherit; background: var(--line-network); }
+.nas-meter[data-level="warn"] span { background: var(--warn); }
+.nas-meter[data-level="bad"] span { background: var(--bad); }
+.nas-note { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
+.nas-note:empty { display: none; }
+
+/* ---------- Sections ---------- */
+.nas-sec { margin-top: 18px; }
+.nas-sec__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.nas-sec__head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.nas-sec__sum { font-size: 12px; font-weight: 700; color: var(--ink-3); }
+#nas-tab .nas-sec__sum[data-level="ok"] { color: var(--ok); }
+#nas-tab .net-details { margin-bottom: 0; }
+#nas-tab .net-details > summary { min-height: 44px; }
+#nas-tab .net-details + .net-details { margin-top: 0; border-top: 0; }
+
+.nas-services { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.nas-svc { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 7px; min-height: 44px; padding: 4px 8px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-sm); font-size: 13px; font-weight: 700; color: var(--ink); text-decoration: none; }
+a.nas-svc:hover { border-color: var(--ink-3); }
+.nas-svc[data-state="off"] { border-color: var(--bad); }
+.nas-svc__state { flex-basis: 100%; margin-left: 16px; font-size: 11px; line-height: 1.2; font-weight: 600; color: var(--ink-3); }
+.nas-svc[data-state="off"] .nas-svc__state { color: var(--bad); }
+
+.nas-containers { list-style: none; margin: 0; padding: 0; }
+.nas-ct { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.nas-ct__name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.nas-ct__detail { margin-left: auto; flex: none; max-width: 50%; font-size: 12px; color: var(--ink-3); text-align: right; }
+.nas-ct[data-state="off"] .nas-ct__name { color: var(--ink-3); }
+.nas-ct[data-state="warn"] .nas-ct__detail { color: var(--warn); }
+
+/* ---------- Backup, controls, battery ---------- */
+#nas-tab .od-card { background: none; border: 0; padding: 0; }
+.nas-backup-alert { margin: 0 0 8px; font-size: 13px; color: var(--bad); overflow-wrap: anywhere; }
+.nas-backup-alert:empty, #od-updated:empty { display: none; }
+.nas-group { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.nas-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 12px; }
+.nas-btns .btn { padding: 0 8px; font-size: 13px; line-height: 1.2; }
+.nas-btns .btn-danger { color: color-mix(in oklab, var(--bad) 60%, var(--ink)); border-color: color-mix(in oklab, var(--bad) 55%, var(--rule)); }
+.nas-btns .btn-calm { color: var(--ink); border-color: var(--rule-strong); }
+#nas-tab .btn:disabled { opacity: .45; cursor: not-allowed; }
+.nas-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: 13px; }
+.nas-row + .nas-row { margin-top: 6px; }
+.nas-row > span { display: flex; align-items: center; gap: 8px; }
+.nas-row .btn { min-height: 44px; font-size: 13px; }
+.nas-row small { color: var(--ink-3); font-size: 12px; }
+.nas-help { margin: -6px 0 10px; font-size: 12px; color: var(--ink-3); }
+.nas-fields { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 8px; }
+.nas-fields label { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.nas-fields input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; background: var(--ground); border: 1px solid var(--rule-strong); border-radius: var(--r-sm); color: var(--ink); font-size: 16px; }
+.nas-fields small { display: block; margin-top: 3px; font-weight: 500; color: var(--ink-3); }
+.nas-check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.nas-check input { width: 18px; height: 18px; flex: none; accent-color: var(--line-network); }
+
+@media (min-width: 640px) {
+  #nas-tab { padding: 20px; }
+  .nas-storage { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; border-top: 1px solid var(--rule); }
+  .nas-disk + .nas-disk { margin-top: 0; border-top: 0; }
+  .nas-services { grid-template-columns: repeat(4, 1fr); }
+  .nas-containers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  .nas-btns { grid-template-columns: repeat(4, 1fr); }
+  .nas-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+}

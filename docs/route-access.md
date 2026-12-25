@@ -139,7 +139,7 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/solar/cleanings/<int:event_id>` | DELETE | UI | admin |
 | `/power/rescan` | POST | UI | open |
 | `/nas/control` | POST | UI | open |
-| `/nas/health` | GET | UI | open |
+| `/nas/overview` | GET | UI | admin |
 | `/nas_status` | GET | UI | open |
 | `/nas/disk_status` | GET | UI | open |
 | `/nas/wake_disk` | POST | UI | open |

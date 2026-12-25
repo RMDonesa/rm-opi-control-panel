@@ -84,14 +84,14 @@
 
   function renderPush(push) {
     const p = $('od-opi-push');
+    const alertLine = $('od-push-alert');  // outside the details, so a failure always shows
     p.replaceChildren();
-    p.classList.remove('od-note--bad');
+    alertLine.replaceChildren();
     if (!push) { p.textContent = 'Orange Pi push: has not run yet.'; return; }
     const when = el('time');
     setTime(when, push.last_run);
     if (push.state === 'error') {
-      p.classList.add('od-note--bad');
-      p.append(`Orange Pi push failed (`, when, `): ${push.message || 'unknown error'}`);
+      alertLine.append(`Orange Pi push failed (`, when, `): ${push.message || 'unknown error'}`);
     } else {
       p.append('Orange Pi push OK, ', when);
     }
@@ -116,8 +116,7 @@
     renderSizes(data.sizes);
     renderPush(data.opi_push);
     const upd = $('od-updated');
-    upd.textContent = lastOkAt ? `${stale ? "Couldn't refresh. Showing data from " : 'Updated '}${lastOkAt.toLocaleTimeString()}` : '';
-    upd.classList.toggle('od-note--bad', !!stale);
+    upd.textContent = stale && lastOkAt ? `Couldn't refresh. Showing data from ${lastOkAt.toLocaleTimeString()}` : '';
   }
 
   function loadOneDriveBackupCard() {
