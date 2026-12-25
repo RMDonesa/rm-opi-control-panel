@@ -1,27 +1,27 @@
 # HANDOFF
 
 - **Date:** 2026-12-25
-- **Current branch:** main (code at `f67f7d3`, pushed and live on the Pi; this handoff note is newer, docs only)
+- **Current branch:** main (code at `a598314`, pushed and live on the Pi; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Solar tab: a "Last clear-sky reading" date under the clear-sky chart (`lastClearText()` in `solar_health.js`). All three messages checked on a mock page at 375px and desktop, dark and lite mode; JS tests pass. Deployed 2026-12-25 11:40; home page 200, no logged errors, new script served.
-  - Why the line stopped at Dec 20: Dec 21-24 had too little steady sun with the battery charging. Not a fault; samples were recorded normally.
-  - Earlier today: fresh-OS restore (`restore/`), tested on a blank virtual machine; backup fixes; redtop backup on the Pi and NAS.
-- **Files modified:** `static/js/solar_health.js`, `templates/index.html`, `docs/CODEMAP.generated.md`
+  - NAS fan: the UGREEN NAS Control plugin (6.1.0) now drives the case fan (`pwm3` -> `fan3`; it8613). Two stuck Dynamix Auto Fan processes had blocked its probe. Dynamix Auto Fan and System Temp are uninstalled; keep `it87-driver`. Checked after deploy: daemon running, about 3340 RPM, CPU 67 C.
+  - Dashboard NAS buttons (`cmd_map` in `nas_control()`, app.py): Soft Shutdown stops the UGREEN fan daemon before setting the fan to 100%. Abort Cooldown used to power the NAS off at once; it now kills the countdown (tag `opi_soft_shutdown`) and starts the fan daemon and Docker again.
+  - `tests/test_nas_soft_shutdown.py`: 3 tests run the real commands locally with stand-ins; all failed on the old code, pass now. Deployed 2026-12-25 with a restart; Pi and public home pages 200, new commands found in the container.
+  - Solar rows after the 11:40 restart: one every 5 minutes up to 14:05, no gap.
+- **Files modified:** `app.py`, `tests/test_nas_soft_shutdown.py`, `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
-  - Solar saves since the 11:40 restart: rows are written once an hour, first one due about 12:40. At 11:44 the newest row was still 11:35 (expected).
-  - The new note was not seen on the signed-in live page, nor in light mode. On 2026-12-26 it should read Dec 25 if the afternoon stays steady.
-  - Restore not tested on real hardware: booting a Pi, relays, Bluetooth (BMS), infrared, printers, Tailscale sign-in. User has no spare SD card.
-  - First scheduled runs of the new scripts: Sat 2026-12-26 02:30 and 02:45, NAS push Sun 2026-12-27 01:30, OneDrive 03:00. Until Sunday the NAS archives hold the earlier restore scripts (then also run `pihole -g` and `usermod -aG bluetooth orangepi`).
-  - An `.env` change is only backed up on the next Saturday, unless `py/make_backup.py` and `backup_to_nas.sh` are run by hand.
-  - Python tests: `test_solar_api` and `test_asset_bundle` were skipped on the Mac; the rest not run (no Python changed).
-  - Carry-over: real Google sign-in from a signed-out device since its fix; real siren (Test Fire) not played since its change; recording's 10-minute stop, several cameras at once and an iPhone not tried live.
-  - Carry-over: enrolling a device, adding/removing a camera and saved positions 1-4 on real devices; Speak "Unable to play audio" phone test; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
-  - Carry-over speed ideas: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` in Nginx Proxy Manager (user's setting); live data speed over the web not timed.
-  - Carry-over leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted), clip `cam_93_222030_manual` (goes after 30 days).
-  - Own pytest process each: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`. The harness needs flask, numpy and google-auth, else its tests are skipped.
+  - Soft Shutdown and Abort Cooldown not pressed on the real NAS since the fix. Try when a power-off would be harmless.
+  - Array stop does nothing: `stop_array`, Soft Shutdown and Abort call `/usr/local/emhttp/bin/emhttp_event`, which does not exist on Unraid 7.4.1 (it is in `/usr/local/sbin`, and it only announces events, it does not stop the array). Disks stay in use during the 40-minute cooldown. Storage: ask the user before changing.
+  - After the next NAS reboot: check that CPU temperature still shows (`coretemp` should load by itself) and that the UGREEN fan daemon starts. Sensor names may go back to generic ones.
+  - Solar: the "Last clear-sky reading" note was not seen on the signed-in live page, nor in light mode. On 2026-12-26 it should read Dec 25 if the afternoon stays steady.
+  - Restore not tested on real hardware (boot, relays, Bluetooth, infrared, printers, Tailscale). No spare SD card.
+  - First scheduled backup runs: Sat 2026-12-26 02:30 and 02:45, NAS push Sun 2026-12-27 01:30, OneDrive 03:00. Until Sunday the NAS archives hold the earlier restore scripts (then also run `pihole -g` and `usermod -aG bluetooth orangepi`). An `.env` change is only backed up on the next Saturday.
+  - Carry-over, live checks: Google sign-in from a signed-out device; real siren (Test Fire); recording's 10-minute stop, several cameras at once, iPhone; enrolling a device, adding/removing a camera, saved positions 1-4; Speak "Unable to play audio" on a phone; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
+  - Carry-over, speed: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` (user's setting); live data speed over the web not timed.
+  - Carry-over, leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted), clip `cam_93_222030_manual` (goes after 30 days).
+  - Tests: the harness needs flask, numpy and google-auth, else its tests are skipped (they are on this Mac). Own pytest process each: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`.
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
-- **Current bug / blocker:** none known.
-- **Exact next step:** after 12:40 on 2026-12-25, check that `samples` in `solar/solar_metrics.db` has rows from 11:40 on (read-only). Then, on or after Sun 2026-12-27, check that `logs/nas_backup.log` shows no errors and that NAS `opi/flask`, `opi/system` and `opi/redtop` hold the weekend's archives.
-- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if a backup failed
+- **Current bug / blocker:** the dashboard's array stop does nothing (see above).
+- **Exact next step:** on or after Sun 2026-12-27, check that `logs/nas_backup.log` shows no errors and that NAS `opi/flask`, `opi/system` and `opi/redtop` hold the weekend's archives.
+- **Suggested model for next step:** Sonnet 5.5; Opus 5.5 if a backup failed, or for the array stop fix
