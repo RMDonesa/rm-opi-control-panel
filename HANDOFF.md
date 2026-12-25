@@ -1,15 +1,15 @@
 # HANDOFF
 
 - **Date:** 2026-12-25
-- **Current branch:** main (code at `a598314`, pushed and live on the Pi; this handoff note is newer, docs only)
+- **Current branch:** main (code at `7f52978`, pushed and live on the Pi; this handoff note is newer, docs only, not pushed)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - NAS fan: the UGREEN NAS Control plugin (6.1.0) now drives the case fan (`pwm3` -> `fan3`; it8613). Two stuck Dynamix Auto Fan processes had blocked its probe. Dynamix Auto Fan and System Temp are uninstalled; keep `it87-driver`. Checked after deploy: daemon running, about 3340 RPM, CPU 67 C.
-  - Dashboard NAS buttons (`cmd_map` in `nas_control()`, app.py): Soft Shutdown stops the UGREEN fan daemon before setting the fan to 100%. Abort Cooldown used to power the NAS off at once; it now kills the countdown (tag `opi_soft_shutdown`) and starts the fan daemon and Docker again.
-  - `tests/test_nas_soft_shutdown.py`: 3 tests run the real commands locally with stand-ins; all failed on the old code, pass now. Deployed 2026-12-25 with a restart; Pi and public home pages 200, new commands found in the container.
-  - Solar rows after the 11:40 restart: one every 5 minutes up to 14:05, no gap.
-- **Files modified:** `app.py`, `tests/test_nas_soft_shutdown.py`, `docs/CODEMAP.generated.md`
+  - Lite mode opens CCTV with 2 cameras per page instead of all 5 streams (`firstView` in `cctv_views.js`); a view saved on the device wins. Checked in a headless browser with stand-in cameras: 2 streams, still 2 on the next page.
+  - TV page `/tv`: camera names ("Garden · 4 of 5") and the solar advisor headline on the solar tile, hidden when solar data is old (`camLabel`, `adviceView` in `tv.js`). Checked with sample data at 1920x1080 and 1280x720.
+  - All 74 JavaScript tests pass. Both deployed with a restart: home page 200, no errors in the log, live site serves the new files.
+- **Files modified:** `static/js/cctv_views.js`, `static/js/tv.js`, `static/css/tv.css`, `templates/tv.html`, `templates/index.html`, `tests/cctv_views.test.js`, `tests/tv.test.js`, `docs/CODEMAP.md`, `docs/CODEMAP.generated.md`
 - **Not verified / risks:**
+  - Lite CCTV not tried on a real old phone with live video (`/?lite=1`, then `/?lite=0`). Signed-in `/tv` not seen on the real TV; reload it once. The TV reads camera names only when the page opens.
   - Soft Shutdown and Abort Cooldown not pressed on the real NAS since the fix. Try when a power-off would be harmless.
   - Array stop does nothing: `stop_array`, Soft Shutdown and Abort call `/usr/local/emhttp/bin/emhttp_event`, which does not exist on Unraid 7.4.1 (it is in `/usr/local/sbin`, and it only announces events, it does not stop the array). Disks stay in use during the 40-minute cooldown. Storage: ask the user before changing.
   - After the next NAS reboot: check that CPU temperature still shows (`coretemp` should load by itself) and that the UGREEN fan daemon starts. Sensor names may go back to generic ones.
@@ -19,7 +19,7 @@
   - Carry-over, live checks: Google sign-in from a signed-out device; real siren (Test Fire); recording's 10-minute stop, several cameras at once, iPhone; enrolling a device, adding/removing a camera, saved positions 1-4; Speak "Unable to play audio" on a phone; Talk/Listen volume; cam_91 mic silent; solar advisor midday check, `solar/jw_charge_events.log`, 8 AM solar-insufficient alert.
   - Carry-over, speed: `/api/hotspot/profile` takes 1.5-2 s (SSH to the MikroTik; ask first); HTTP/2 is off for `opi.rmdonesa.com` (user's setting); live data speed over the web not timed.
   - Carry-over, leftovers: `timelapse_2026-12-24_222254.mp4` (Printers tab, can be deleted), clip `cam_93_222030_manual` (goes after 30 days).
-  - Tests: the harness needs flask, numpy and google-auth, else its tests are skipped (they are on this Mac). Own pytest process each: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`.
+  - Tests: the harness needs flask, numpy and google-auth, else its tests are skipped. This Mac's default `python3` (3.13) lacks at least one, so `test_tv_route` was skipped on 2026-12-25; `app.py` was not changed. Own pytest process each: `test_cctv_nas_scripts`, `test_cctv_record_script` (Linux), `test_cctv_camera_script`, `test_printer_video_script`, `test_cctv_audio_levels`, `test_printer_timelapse`.
   - After an `.env` change use `docker compose up -d flask-dashboard`; `docker restart` does not reload it.
   - `.claude/launch.json`, `.claude/worktrees/` and `.playwright-cli/` are left uncommitted on purpose; do not `git add -A`.
 - **Current bug / blocker:** the dashboard's array stop does nothing (see above).
