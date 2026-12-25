@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="/static/css/cctv_views.css?v=3" />
   <link rel="stylesheet" href="/static/css/unraid.css?v=1" />
   <link rel="stylesheet" href="/static/css/nas_tab.css?v=1" />
+  <link rel="stylesheet" href="/static/css/mikrotik_tab.css?v=1" />
   <link rel="stylesheet" href="/static/css/tuya_tab.css?v=3" />
   <link rel="stylesheet" href="/static/css/theme_light.css?v=1" />
   <link rel="stylesheet" href="/static/css/bg_pattern.css?v=10" />
@@ -59,7 +60,7 @@
   <script src="/static/js/tab_groups.js?v=2" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
   <script src="/static/js/settings_subtabs.js?v=2" defer></script>
-  <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93_views1_tl1_nas2" defer></script>
+  <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93_views1_tl1_nas2_mt1" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
   <script src="/static/js/obico_power.js?v=1" defer></script>
@@ -87,6 +88,7 @@
   <script src="/static/js/app_setup.js?v=1" defer></script>
   <script src="/static/js/nas_backup.js?v=2" defer></script>
   <script src="/static/js/nas_overview.js?v=1" defer></script>
+  <script src="/static/js/mikrotik_tab.js?v=1" defer></script>
   <script src="/static/js/solar_health.js?v=2" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
@@ -1331,53 +1333,62 @@
 </div>
 
 
-<!-- 13. MIKROTIK TAB -->
+<!-- 13. MIKROTIK TAB (static/js/mikrotik_tab.js) -->
 
-<!-- 13. MIKROTIK TAB -->
-
-    <div id="mikrotik-tab" class="tab hidden bg-gray-800 p-6 rounded-xl border border-gray-700 max-w-4xl mx-auto">
-      <div class="flex flex-col gap-6">
-
-        <!-- Router Switcher Pill Toggle Inside Tab -->
-        <div class="flex justify-center items-center gap-3 bg-gray-900/90 px-4 py-2.5 rounded-2xl border border-gray-700 w-fit mx-auto select-none shadow-inner">
-          <span id="label-mt-home" class="text-xs font-mono font-bold text-teal-400 tracking-wider">🏠 HOME</span>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" id="mt-router-toggle" class="sr-only peer" onchange="toggleMikrotikRouter(this.checked)">
-            <div class="w-12 h-6 bg-teal-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
-          </label>
-          <span id="label-mt-redtop" class="text-xs font-mono font-bold text-gray-500 tracking-wider">🌐 REDTOP</span>
-        </div>
-        
-        <!-- Priority Scripts Box -->
-        <div class="bg-gray-900 p-5 rounded-xl border border-teal-500/40 shadow-inner">
-          <h2 class="text-sm font-bold tracking-widest text-teal-300 uppercase mb-3 text-center">Priority Scripts</h2>
-          <div id="priority-scripts" class="flex flex-wrap gap-2 justify-center">
-            <span class="text-gray-500 italic text-sm">Loading priority scripts...</span>
-          </div>
-        </div>
-
-        <!-- Other Scripts Box -->
-        <div class="bg-gray-900/60 p-5 rounded-xl border border-gray-700 shadow-inner">
-          <h2 class="text-sm font-bold tracking-widest text-gray-400 uppercase mb-3 text-center">Other Scripts</h2>
-          <div id="other-scripts" class="flex flex-wrap gap-2 justify-center">
-            <span class="text-gray-500 italic text-sm">Loading scripts...</span>
-          </div>
-        </div>
-
-        <!-- System Telemetry -->
-        <div>
-          <h2 class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-2">Router Telemetry</h2>
-          <p id="mt-info" class="bg-gray-900 text-teal-300 font-mono text-sm p-3 rounded-xl border border-gray-700 shadow-inner">Loading...</p>
-        </div>
-
+    <div id="mikrotik-tab" class="tab pg hidden bg-gray-800 rounded-xl border border-gray-700 max-w-3xl mx-auto">
+      <header class="nas-head">
+        <h2>MikroTik</h2>
+        <span class="nas-head__state" role="status">
+          <span id="mt-dot" class="nas-dot"></span>
+          <span id="mt-state">Checking…</span>
+          <small id="mt-uptime"></small>
+        </span>
+      </header>
+      <div id="mt-routers" class="mt-routers" role="group" aria-label="Router">
+        <button type="button" class="btn" data-router="home" aria-pressed="true">Home</button>
+        <button type="button" class="btn" data-router="redtop" aria-pressed="false">Redtop</button>
       </div>
 
-      <!-- Backups Section -->
-      <div class="mt-6 border-t border-gray-700 pt-6">
-        <h2 class="text-sm font-bold uppercase tracking-widest text-teal-300 mb-4">Daily Router Backups</h2>
-        <div id="backup-list" class="space-y-2 max-h-60 overflow-y-auto pr-2">
-          <p class="text-gray-500 italic">Loading backups...</p>
+      <section aria-label="Router numbers">
+        <div id="mt-res" class="nas-res" data-state="loading">
+          <dl class="nas-stats">
+            <div><dt>CPU</dt><dd><span id="mt-cpu">--</span></dd></div>
+            <div><dt>Memory</dt><dd><span id="mt-mem">--</span><small id="mt-mem-sub"></small></dd></div>
+            <div><dt>Temperature</dt><dd><span id="mt-temp">--</span></dd></div>
+            <div><dt>Devices online</dt><dd><span id="mt-online">--</span><small>on hotspot</small></dd></div>
+          </dl>
         </div>
+        <p id="mt-note" class="nas-note" role="status"></p>
+      </section>
+
+      <section class="nas-sec" aria-labelledby="mt-scripts-title">
+        <div class="nas-sec__head"><h3 id="mt-scripts-title">Scripts</h3></div>
+        <div id="priority-scripts" class="mt-scripts"></div>
+      </section>
+
+      <div class="mt-more">
+        <details class="net-details">
+          <summary><span>Other scripts</span><span id="mt-other-peek" class="net-details__peek"></span></summary>
+          <div class="net-details__body"><div id="other-scripts" class="mt-scripts"></div></div>
+        </details>
+        <details class="net-details">
+          <summary><span>Router details</span><span id="mt-details-peek" class="net-details__peek"></span></summary>
+          <div class="net-details__body">
+            <dl class="kv">
+              <div><dt>Model</dt><dd id="mt-model">--</dd></div>
+              <div><dt>RouterOS</dt><dd id="mt-version">--</dd></div>
+              <div><dt>Storage</dt><dd id="mt-storage">--</dd></div>
+              <div><dt>DHCP devices</dt><dd id="mt-dhcp">--</dd></div>
+              <div><dt>Admin logins</dt><dd id="mt-users">--</dd></div>
+            </dl>
+            <p class="net-details__sub">Ports and traffic now</p>
+            <ul id="mt-ports" class="nas-containers"></ul>
+          </div>
+        </details>
+        <details class="net-details">
+          <summary><span>Router backups</span><span id="mt-backup-peek" class="net-details__peek">Loading…</span></summary>
+          <div class="net-details__body"><ul id="backup-list" class="mt-files"></ul></div>
+        </details>
       </div>
     </div>
 
@@ -2289,7 +2300,7 @@
     <div class="bg-gray-800 border border-gray-600 rounded-xl p-6 max-w-sm w-full shadow-2xl transform transition-all scale-100">
       <h3 class="text-xl font-bold text-red-500 mb-2">Upload Confirmation</h3>
       <p class="text-gray-300 mb-4">
-        Are you sure you want to upload <span id="modal-filename" class="font-mono text-teal-300 font-bold"></span> to the MikroTik router?
+        Are you sure you want to upload <span id="modal-filename" class="font-mono text-teal-300 font-bold"></span> to the Home router?
       </p>
       <div class="flex flex-col gap-3">
         <button id="btn-confirm-upload" disabled onclick="executeUpload()"

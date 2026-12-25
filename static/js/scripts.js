@@ -753,131 +753,9 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
     // ==========================================
     // 9. MIKROTIK SCRIPTS & BACKUPS
     // ==========================================
-    let mtInterval = null;
+    // Numbers, scripts and the backup list: static/js/mikrotik_tab.js. Only the upload dialog is here.
     let selectedFile = "";
     let countdownInterval;
-
-	let currentMtTarget = 'home';
-
-    function toggleMikrotikRouter(isRedtop) {
-        currentMtTarget = isRedtop ? 'redtop' : 'home';
-
-        const labelHome = document.getElementById('label-mt-home');
-        const labelRedtop = document.getElementById('label-mt-redtop');
-
-        if (isRedtop) {
-            labelHome.className = "text-xs font-mono font-bold text-gray-500 tracking-wider transition-colors";
-            labelRedtop.className = "text-xs font-mono font-bold text-purple-400 tracking-wider transition-colors";
-        } else {
-            labelHome.className = "text-xs font-mono font-bold text-teal-400 tracking-wider transition-colors";
-            labelRedtop.className = "text-xs font-mono font-bold text-gray-500 tracking-wider transition-colors";
-        }
-
-        // Show immediate loading indicator with router tag
-        document.getElementById("mt-info").innerText = `[${currentMtTarget.toUpperCase()}] Polling router telemetry...`;
-
-        loadMikroTikScripts();
-        updateMTInfo();
-    }
-
-    function updateMTInfo() {
-        fetch(`/mikrotik_info?target=${currentMtTarget}`).then(r => r.json()).then(data => {
-            if (data.status !== "error") {
-                document.getElementById("mt-info").innerText = `[${currentMtTarget.toUpperCase()}] Uptime: ${data.uptime} | CPU: ${data.cpu_load}% | RAM: ${data.free_memory} | Users: ${data.users}`;
-            } else {
-                document.getElementById("mt-info").innerText = `[${currentMtTarget.toUpperCase()}] Offline or Unreachable (10.0.${currentMtTarget === 'home' ? '100' : '0'}.1)`;
-            }
-        }).catch(() => {
-            document.getElementById("mt-info").innerText = `[${currentMtTarget.toUpperCase()}] Network unreachable`;
-        });
-    }
-
-    function loadMikroTikScripts() {
-        const pContainer = document.getElementById("priority-scripts");
-        const oContainer = document.getElementById("other-scripts");
-        
-        pContainer.innerHTML = '<span class="text-gray-400 animate-pulse text-xs">Loading...</span>';
-        oContainer.innerHTML = '<span class="text-gray-400 animate-pulse text-xs">Loading...</span>';
-
-        fetch(`/mikrotik_scripts?target=${currentMtTarget}`).then(r => r.json()).then(data => {
-            pContainer.innerHTML = "";
-            oContainer.innerHTML = "";
-
-            if (data.status === "success") {
-                // Priority Scripts
-                if (data.priority_scripts && data.priority_scripts.length > 0) {
-                    data.priority_scripts.forEach(s => {
-                        let btn = document.createElement("button");
-                        btn.innerText = s.name;
-                        btn.className = "bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95 text-xs border border-teal-400/30";
-                        btn.onclick = function() { runMikroTikScript(s.name, this); };
-                        pContainer.appendChild(btn);
-                    });
-                } else {
-                    pContainer.innerHTML = '<span class="text-gray-600 text-xs italic">No priority scripts set (use comment: Script_1, Script_2, etc.)</span>';
-                }
-
-                // Other Scripts
-                if (data.other_scripts && data.other_scripts.length > 0) {
-                    data.other_scripts.forEach(s => {
-                        let btn = document.createElement("button");
-                        btn.innerText = s.name;
-                        btn.className = "bg-gray-800 hover:bg-gray-700 text-gray-200 hover:text-white font-medium px-3.5 py-2 rounded-xl shadow transition-all active:scale-95 text-xs border border-gray-700";
-                        btn.onclick = function() { runMikroTikScript(s.name, this); };
-                        oContainer.appendChild(btn);
-                    });
-                } else {
-                    oContainer.innerHTML = '<span class="text-gray-600 text-xs italic">No other scripts found.</span>';
-                }
-            } else {
-                pContainer.innerText = "Error: " + data.message;
-                oContainer.innerText = "Error: " + data.message;
-            }
-        }).catch(() => {
-            pContainer.innerText = "Connection failed.";
-            oContainer.innerText = "Connection failed.";
-        });
-    }
-
-    function runMikroTikScript(name, btnElement) {
-        const originalText = btnElement.innerText;
-        btnElement.innerText = "Running...";
-        btnElement.classList.add('cursor-not-allowed', 'opacity-75');
-        btnElement.disabled = true;
-        
-        fetch("/mikrotik_run_script", {
-            method: "POST", 
-            headers: {"Content-Type": "application/json"}, 
-            body: JSON.stringify({ name: name, target: currentMtTarget })
-        }).then(r => r.json()).then(data => alert(data.status === "success" ? "✅ " + data.message : "❌ " + data.message))
-          .finally(() => {
-              btnElement.innerText = originalText;
-              btnElement.classList.remove('cursor-not-allowed', 'opacity-75');
-              btnElement.disabled = false;
-          });
-    }
-
-
-
-    function loadBackups() {
-        const container = document.getElementById('backup-list');
-        fetch('/mikrotik_backups').then(r => r.json()).then(data => {
-            container.innerHTML = '';
-            if (data.status === 'success' && data.files && data.files.length > 0) {
-                data.files.forEach(f => {
-                    const div = document.createElement('div');
-                    div.className = 'flex justify-between items-center bg-gray-900 p-3 rounded border border-gray-600 hover:border-gray-500 transition-colors';
-                    div.innerHTML = `
-                        <div class="flex flex-col"><span class="text-white font-medium text-sm">${f.name}</span><span class="text-xs text-gray-400">${f.date} • ${f.size}</span></div>
-                        <div class="flex gap-2">
-                            <a href="/download_backup/${f.name}" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2 rounded flex items-center" title="Download">⬇</a>
-                            <button onclick="openUploadModal('${f.name}')" class="bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold px-3 py-2 rounded flex items-center gap-1">⬆ To Router</button>
-                        </div>`;
-                    container.appendChild(div);
-                });
-            } else container.innerHTML = '<p class="text-gray-500 italic">No backup files found.</p>';
-        });
-    }
 
     function openUploadModal(filename) {
         selectedFile = filename;
@@ -918,6 +796,9 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
         }).then(r => r.json()).then(data => {
             closeModal();
             alert(data.status === 'success' ? "✅ " + data.message : "❌ Error: " + data.message);
+        }).catch(() => {
+            closeModal();
+            alert("❌ No answer. The file may or may not have reached the router.");
         });
     }
 
@@ -2098,7 +1979,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'james-watt-tab': () => { pollJw(); setTimeout(loadBMSGraph, 60); },
         'unraid-tab': loadUnraidScripts,
         'backup-tab': updateBackupStatus,
-        'mikrotik-tab': () => { loadMikroTikScripts(); updateMTInfo(); loadBackups(); },
+        'mikrotik-tab': () => { if (window.loadMikrotikTab) loadMikrotikTab(); },
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
         'wifi-codes-tab': loadDashWifiCodes, 
@@ -4591,7 +4472,7 @@ function openCctvConsoleWithTimeout() {
 const tabTriggers = {
     'unraid-tab': loadUnraidScripts,
     'backup-tab': updateBackupStatus,
-    'mikrotik-tab': () => { loadMikroTikScripts(); updateMTInfo(); loadBackups(); },
+    'mikrotik-tab': () => { if (window.loadMikrotikTab) loadMikrotikTab(); },
     'solar-tab': () => { loadSolarGraph(); updateSolarDashboard(); },
     'member-panel-tab': updateSolarDashboard,
     'wifi-codes-tab': loadDashWifiCodes, 
