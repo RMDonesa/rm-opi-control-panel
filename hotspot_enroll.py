@@ -74,10 +74,29 @@ def _save_binding(api, mac: str, ip: str, comment: str):
         # By MAC only, so it already works while the device is still on its old IP.
         run(api, '/ip/hotspot/ip-binding/add', **{'mac-address': mac, 'type': 'bypassed', 'comment': comment})
         return
-    fields = {'.id': found[0]['.id'], 'type': 'bypassed', 'comment': comment}
-    if found[0].get('address'):
-        fields['address'] = ip
+    fields = {'.id': found[0]['.id'], 'type': 'bypassed', 'disabled': 'no', 'comment': comment}
+    for key in ('address', 'to-address'):  # else it keeps pointing at the device's old IP
+        if found[0].get(key):
+            fields[key] = ip
     run(api, '/ip/hotspot/ip-binding/set', **fields)
+
+
+def bound_macs(bindings, leases) -> set:
+    """MACs that already have a hotspot entry, so the scan can hide them.
+
+    An entry with an IP and a MAC only works on that IP. If the device now has another IP it is
+    left out here, so it shows up again and can be enrolled again.
+    """
+    ips = {}
+    for lease in leases:
+        found = ips.setdefault(norm_mac(lease.get('mac-address')), set())
+        found.update(str(lease.get(k)) for k in ('address', 'active-address') if lease.get(k))
+    macs = set()
+    for b in bindings:
+        mac, address = norm_mac(b.get('mac-address')), str(b.get('address') or "")
+        if mac and (not address or not ips.get(mac) or address in ips[mac]):
+            macs.add(mac)
+    return macs
 
 
 def enroll_device(api, mac: str, name: str) -> dict:

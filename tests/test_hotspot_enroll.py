@@ -72,6 +72,32 @@ class Enroll(unittest.TestCase):
         self.assertEqual((r.t["/ip/hotspot/ip-binding"][0]["type"], r.t["/ip/hotspot/ip-binding"][0]["address"]),
                          ("bypassed", "10.0.100.50"))
 
+    def test_moved_device_entry_follows_the_new_ip(self):
+        r = FakeRouter([lease()], bindings=[{".id": "*9", "mac-address": MAC, "type": "bypassed", "disabled": True,
+                                             "address": "10.0.100.45", "to-address": "10.0.100.45"}])
+        he.enroll_device(r, MAC, "x")
+        row = r.t["/ip/hotspot/ip-binding"][0]
+        self.assertEqual((row["address"], row["to-address"], row["disabled"]), ("10.0.100.50", "10.0.100.50", "no"))
+
+    def test_mac_only_entry_stays_mac_only(self):
+        r = FakeRouter([lease()], bindings=[{".id": "*9", "mac-address": MAC, "type": "bypassed"}])
+        he.enroll_device(r, MAC, "x")
+        self.assertNotIn("address", r.t["/ip/hotspot/ip-binding"][0])
+
+    def test_new_device_is_bypassed_by_mac_never_by_ip_alone(self):
+        r = FakeRouter([lease()])
+        he.enroll_device(r, MAC, "x")
+        row = r.t["/ip/hotspot/ip-binding"][0]
+        self.assertEqual((row["mac-address"], row.get("address")), (MAC, None))
+
+    def test_bound_macs(self):
+        tied = {"mac-address": MAC.lower(), "address": "10.0.100.60"}
+        ip_only = {"address": "10.0.100.61"}
+        self.assertEqual(he.bound_macs([tied, ip_only], [lease(ip="10.0.100.60")]), {MAC})
+        self.assertEqual(he.bound_macs([tied], []), {MAC})
+        self.assertEqual(he.bound_macs([tied], [lease(ip="10.0.100.162")]), set())
+        self.assertEqual(he.bound_macs([{"mac-address": MAC}], [lease()]), {MAC})
+
     def test_error_when_router_does_not_keep_it(self):
         with self.assertRaises(he.EnrollError):
             he.enroll_device(FakeRouter([lease()], ignore_set=True), MAC, "x")
