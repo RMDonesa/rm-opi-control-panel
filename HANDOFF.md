@@ -1,15 +1,20 @@
 # HANDOFF
 
-- **Date:** 2026-12-25
-- **Current branch:** main (code at `d6885ac`, pushed and live on the Pi; this handoff note is newer, docs only, not pushed)
+- **Date:** 2026-12-26
+- **Current branch:** `feat/cctv-new-cameras-gpu` (one small change, not merged, pushed or deployed). main is live on the Pi at `d6885ac`; its newer handoff notes are docs only
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
+  - CCTV conversion (NAS, live): cameras 54, 79 and 93 are converted to H.264 by the N100 graphics chip; camera work fell from about 32% to 8% of one CPU core. All five cameras checked on the NAS: live, photo, full quality, sound, keyframe every 1.00 s. Details and rollback: `docs/SETUP.md`, "Camera conversion on the NAS graphics chip".
+  - On this branch: cameras added from Settings use the same conversion (`_h264_copy` in `cctv_probe.py`). 7 camera test files pass in a temporary venv.
+  - NAS fan: quieter UGREEN curve, about 2600 RPM instead of 3400. 20 minutes of readings: CPU 70-73 C, main_data 42 C, NVMe 39-41 C. Old curve on the NAS: `/boot/config/plugins/ugreen-nas-control/fan.cfg.bak-20261226`.
   - Compact MikroTik tab: status, CPU, memory, temperature, devices online and priority scripts on top; other scripts, router details with ports, and backups behind arrows. `/mikrotik_info` now reads through `mikrotik_overview.py` (router API, read-only, every 60 s). Design: `docs/superpowers/specs/2026-12-25-mikrotik-tab-compact-design.md`. Deployed with a rebuild; the user confirmed Home and Redtop both look right on the live page.
   - Compact NAS tab: resources, 7 main services, all containers, OneDrive backup, controls and battery auto-shutdown behind arrows. New admin route `/nas/overview` (`nas_overview.py`) replaces `/nas/health`. Design: `docs/superpowers/specs/2026-12-25-nas-tab-compact-design.md`.
   - Checked with sample data at 375px and 1280px, light, dark and lite, with high readings, a service down, NAS offline and a failed connection. 78 JavaScript tests pass; Python tests pass except those skipped on this Mac (`test_cctv_record_script`, `test_printer_timelapse`, 2 in `test_cctv_audio_levels`).
   - Deployed with a container rebuild (`med_reminder` was recreated too, running): page 200, real NAS read in 0.8 s from the container, 7 services up, 26 containers, no errors in the log.
 - **Files modified:** MikroTik: `mikrotik_overview.py`, `static/js/mikrotik_tab.js`, `static/css/mikrotik_tab.css`, `tests/test_mikrotik_overview.py`, `tests/mikrotik_tab.test.js`, `app.py`, `scripts.js`, `index.html`, compose. NAS: `nas_overview.py`, `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/{nas_overview,nas_backup,scripts}.js`, `static/css/{nas_tab,custom}.css`, `tests/test_nas_overview.py`, `tests/nas_overview.test.js`, `docs/`
 - **Not verified / risks:**
+  - CCTV grid not looked at in the app since the graphics chip switch, and no real camera added with the new source. cam_79 had one 5 s gap right after the restart (iPhones may need a reload); not seen again in a 35 s check.
+  - The stream logins of cam_49 and cam_54 were printed in a Claude session's tool output on 2026-12-26 (not in git). Changing them is the user's choice; go2rtc and the dashboard need the new ones too.
   - MikroTik "To Home router" (`/upload_backup_to_mt`) probably fails: it logs in by password only, without `MT_SSH_KEY`, which the Home router refuses. Not tested. It always sends to Home. The backup list shows every file in `mikrotik/`, and scripts run on one tap; both left as they were.
   - `tests/test_nas_soft_shutdown.py` fails when run together with the harness tests (it blocks subprocess); passes in its own pytest process.
   - NAS tab not seen on the signed-in live page, and its control buttons not pressed on the real NAS (the commands did not change).

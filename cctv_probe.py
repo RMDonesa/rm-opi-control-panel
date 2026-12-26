@@ -57,6 +57,14 @@ def rtsp_has_video(ip: str, path: str, user: str = "", password: str = "") -> bo
     return " 200" in reply.split("\r\n", 1)[0] and "m=video" in reply
 
 
+def _h264_copy(cam_id: str) -> str:
+    """H.264 copy of the low stream, made by the NAS graphics chip; go2rtc runs it only for HEVC cameras.
+
+    Needs /dev/dri in the go2rtc container (docs/SETUP.md, "Camera conversion on the NAS graphics chip").
+    """
+    return f"low ffmpeg:{cam_id}_low#video=h264#hardware=vaapi"
+
+
 def _icsee(cam_id: str, ip: str, user: str, password: str) -> list:
     hashed = cctv_clients.sofia_hash(password)
     try:
@@ -75,7 +83,7 @@ def _icsee(cam_id: str, ip: str, user: str, password: str) -> list:
             url = f"rtsp://{ip}:{RTSP_PORT}/{path}"
             login = f"{urllib.parse.quote(user, safe='')}:{urllib.parse.quote(password, safe='')}"
             return [f"high {url % 0}", f"low {url % 1}",
-                    f"low ffmpeg:{cam_id}_low#video=h264",  # used only if the camera sends HEVC
+                    _h264_copy(cam_id),  # used only if the camera sends HEVC
                     f"audio ffmpeg:{cam_id}_low#audio=aac",
                     f"talk dvrip://{login}@{ip}:34567?backchannel=1"]
     raise ProbeError("The login is right, but the camera gave no video.")
@@ -91,7 +99,7 @@ def _tapo(cam_id: str, ip: str, user: str, password: str) -> list:
                          "(Advanced settings), not your Tapo email.")
     login = f"{urllib.parse.quote(user, safe='')}:{urllib.parse.quote(password, safe='')}"
     return [f"high rtsp://{login}@{ip}:554/stream1", f"low rtsp://{login}@{ip}:554/stream2",
-            f"low ffmpeg:{cam_id}_low#video=h264", f"audio ffmpeg:{cam_id}_low#audio=aac"]
+            _h264_copy(cam_id), f"audio ffmpeg:{cam_id}_low#audio=aac"]
 
 
 def sources(cam_id: str, cam_type: str, ip: str, user: str, password: str) -> list:
