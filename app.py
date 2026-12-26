@@ -70,6 +70,7 @@ import cctv_cameras_admin
 import hotspot_enroll
 import alert_routes
 import movies_gate
+import quick_controls
 
 # ==============================================================================
 # 1. HARDWARE CORE & INITIALIZATION (WiringPi & Relays)
@@ -835,6 +836,9 @@ def send_tuya_command():
     for dp_str, val in dps.items():
         dev.set_status(val, int(dp_str))
     return jsonify({'message': f'Set {dps} OK'})
+
+# Home quick controls: read-only on/off state. See quick_controls.py.
+quick_controls.setup(app, DEVICES_FILE, load_app_settings)
 
 @app.route('/command', methods=['GET', 'POST'])
 def handle_command():

@@ -171,19 +171,27 @@
 .profile__state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .profile__state [id$="-led"] { box-shadow: none !important; }
 
-/* ---------- Quick controls (rows rendered by JS) ---------- */
-.rows > div {
-  display: flex !important; flex-direction: row !important; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 0 !important; background: none !important; border: 0 !important; border-bottom: 1px solid var(--rule) !important; border-radius: 0 !important;
+/* ---------- Quick controls (rows drawn by quick_controls.js) ---------- */
+.qsw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.qsw__label { min-width: 0; display: grid; color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }
+.qsw__note { color: var(--ink-3); font-size: 12px; }
+.qsw__note:empty { display: none; }
+.qsw__pair { flex: none; display: flex; gap: 8px; }
+.qsw__btn {
+  min-width: 56px; min-height: 40px; border-radius: var(--r-sm); font-weight: 700; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--rule-strong); color: var(--ink-2);
+  transition: background-color .15s, color .15s;
 }
-.rows > div > span { margin: 0 !important; color: var(--ink) !important; text-transform: none !important; text-align: left !important; font-size: 15px !important; }
-.rows > div > .flex { width: auto !important; }
-.rows button {
-  min-width: 56px; min-height: 40px; border-radius: var(--r-sm) !important; font-weight: 700;
-  background: var(--panel-2) !important; border: 1px solid var(--rule-strong); color: var(--ink-2) !important;
-}
-.rows button:first-child:hover { border-color: var(--ok); color: var(--ink) !important; }
-.rows button:last-child:hover { border-color: var(--bad); color: var(--ink) !important; }
+.qsw__btn--on:hover { border-color: var(--ok); }
+.qsw__btn--off:hover { border-color: var(--bad); }
+.qsw__btn:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+.qsw__btn:disabled { cursor: wait; }
+/* --ground is dark on the dark theme and light on the light one, so the text stays readable */
+.qsw__btn--on[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--ground); }
+.qsw__btn--off[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--ground); }
+.qsw__btn.is-busy { animation: qsw-pulse .9s ease-in-out infinite; }
+@keyframes qsw-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .qsw__btn.is-busy { animation: none; opacity: .6; } }
 .rows > p { text-align: left !important; padding: 8px 0; }
 
 /* ---------- Apps ---------- */

@@ -1981,7 +1981,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'backup-tab': updateBackupStatus,
         'mikrotik-tab': () => { if (window.loadMikrotikTab) loadMikrotikTab(); },
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
-        'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); },
+        'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); if (window.refreshQuickControls) refreshQuickControls(); },
         'wifi-codes-tab': loadDashWifiCodes, 
         'cctv-tab': () => {
             // Start hls.js (Android/Desktop only) but don't wait for it: tiles render and
@@ -2879,40 +2879,7 @@ if(actionContainer && mappedInfo.device_id) {
     window.cctvViews.apply();
 };
 
-function renderMemberTuyaGrid() {
-    const container = document.getElementById('member-tuya-grid');
-    if(!container) return;
-    const devices = currentAppSettings.member_tuya_devices || [];
-    
-    if(devices.length === 0) {
-        container.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-4">No devices assigned to your account.</p>';
-        return;
-    }
-    
-    container.innerHTML = '';
-    devices.forEach(d => {
-        container.innerHTML += `
-            <div class="bg-gray-900 p-4 rounded-xl flex flex-col items-center shadow-md border border-gray-700">
-                <span class="text-teal-300 font-bold mb-3 text-center tracking-wide uppercase text-sm">${d.name}</span>
-                <div class="flex gap-2 w-full">
-                    <button onclick="toggleMemberTuya('${d.id}', ${d.dp}, true)" class="flex-1 bg-green-600 hover:bg-green-500 text-white py-2 rounded font-bold shadow active:scale-95 transition-transform">ON</button>
-                    <button onclick="toggleMemberTuya('${d.id}', ${d.dp}, false)" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-2 rounded font-bold shadow active:scale-95 transition-transform">OFF</button>
-                </div>
-            </div>
-        `;
-    });
-}
-
-function toggleMemberTuya(id, dp, state) {
-    fetch('/send_tuya_command', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ device_id: id, dps: { [dp]: state } })
-    })
-    .then(r => r.json())
-    .then(res => console.log("Success:", res.message))
-    .catch(err => alert('Error sending command: ' + err));
-}
+// Home quick controls (renderMemberTuyaGrid): static/js/quick_controls.js
 
 function launchApp(service) {
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);

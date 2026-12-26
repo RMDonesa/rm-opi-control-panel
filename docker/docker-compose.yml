@@ -73,6 +73,7 @@ services:
       - /home/orangepi/flask/ntfy_alerts.py:/home/orangepi/flask/ntfy_alerts.py:ro
       - /home/orangepi/flask/alert_routes.py:/home/orangepi/flask/alert_routes.py:ro
       - /home/orangepi/flask/movies_gate.py:/home/orangepi/flask/movies_gate.py:ro
+      - /home/orangepi/flask/quick_controls.py:/home/orangepi/flask/quick_controls.py:ro
       - /home/orangepi/flask/backup_config.py:/home/orangepi/flask/backup_config.py:ro
       - /home/orangepi/flask/backup_paths.conf:/home/orangepi/flask/backup_paths.conf:ro
       - /home/orangepi/flask/generate_daily_codes.py:/home/orangepi/flask/generate_daily_codes.py:ro
