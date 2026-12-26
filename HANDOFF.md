@@ -1,15 +1,15 @@
 # HANDOFF
 
 - **Date:** 2026-12-26
-- **Current branch:** main (code at `898b814`, live on the Pi since 2026-12-26; later commits are docs only)
+- **Current branch:** main (code at `0bd49b6`, pushed and live on the Pi since 2026-12-26; later commits are docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
-  - Tapo opened slowly (7.3 s, others 0.05 s). Cause: its NAS video was on demand and the Tapo sends a keyframe only about every 3.4 s; Wi-Fi is fine (2 ms, no loss). `cam_91_low` is always on again (NAS `mediamtx.yml`, MediaMTX restarted). Measured on the NAS: all five open in about 0.05 s; go2rtc + MediaMTX use about 7.4% of one core (about 2% of the CPU). Rollback: `docs/SETUP.md`.
-  - Earlier on 2026-12-26, all live: Tapo switch (Settings → CCTV, now on CCTV); camera conversion on the NAS graphics chip; NAS hard disk rests except Wed and Sun; Immich time zone; quieter NAS fan curve (old one: `/boot/config/plugins/ugreen-nas-control/fan.cfg.bak-20261226`); compact MikroTik and NAS tabs. Details: `docs/SETUP.md` and `docs/superpowers/specs/`.
-- **Files modified:** this session `docs/SETUP.md`, `HANDOFF.md`, `docs/superpowers/specs/2026-12-26-tapo-use-switch-design.md`; on the NAS `mediamtx.yml` (backup `mediamtx.yml.bak-20261226-tapo-ondemand`)
+  - Home quick controls show the real state: ON green, OFF red, both grey with "No answer". Read-only `/api/quick_controls` (`quick_controls.py`), drawn by `static/js/quick_controls.js`. Tested with simulated devices (taps, outside change, stuck, offline, failed command; 375px, desktop, dark, light, lite) and the test files that can run on this Mac. On the Pi, 7 of 8 real devices answered a read-only check.
+  - Earlier on 2026-12-26, all live: Tapo video always on again on the NAS (opens in about 0.05 s; rollback in `docs/SETUP.md`); Tapo switch; camera conversion on the NAS graphics chip; NAS hard disk rests except Wed and Sun; Immich time zone; quieter NAS fan curve (old one: `/boot/config/plugins/ugreen-nas-control/fan.cfg.bak-20261226`); compact MikroTik and NAS tabs. Details: `docs/SETUP.md` and `docs/superpowers/specs/`.
+- **Files modified:** `quick_controls.py`, `static/js/quick_controls.js` and their tests (new); `app.py`, `access_control.py`, `docker/docker-compose.yml`, `static/js/scripts.js`, `static/css/home.css`, `templates/index.html`, `docs/`
 - **Not verified / risks:**
-  - Tapo opening time not checked on a phone or in the dashboard. It may run a few seconds behind the others (3.4 to 3.9 s between keyframes). MediaMTX logs "segment duration changed" for it, a possible iPhone error; also logged before this change.
-  - Tapo switch not pressed on the live page, and no timelapse tried since. Tapo alarm checks are now at least 1 s apart (`ONVIF_MIN_GAP` in `cctv_clients.py`, was about 11 a second with motion); live link checked, but a real person alert has not been seen since.
+  - Quick controls: no button tapped on the live page yet (try a light; Gate Alarm and Likod Alarm are real alarms). Sprinkler is unreachable at its saved address (no power, off Wi-Fi or new IP); if it works in the Tuya app, run the wizard in Power controls.
+  - Tapo opening time not checked on a phone or in the dashboard. It may run a few seconds behind the others (3.4 to 3.9 s between keyframes). MediaMTX logs "segment duration changed" for it, a possible iPhone error; also logged before this change. Tapo switch not pressed on the live page, and no timelapse tried since. Tapo alarm checks are now at least 1 s apart (`ONVIF_MIN_GAP` in `cctv_clients.py`, was about 11 a second with motion); live link checked, but a real person alert has not been seen since.
   - First scheduled runs of the reworked NAS jobs: Sun 2026-12-27 (01:15 to 04:50). Check `/mnt/cache_drive/appdata/rclone/logs/` and that no FAIL notification came.
   - Redis, PostgreSQL and go2rtc have a blank time zone (rebuilt with Unraid's `rebuild_container` from the command line); log times are 8 hours off.
   - CCTV grid not looked at in the app since the graphics chip switch, and no real camera added with the new source. cam_79 had one 5 s gap right after the restart (iPhones may need a reload); not seen again in a 35 s check.
