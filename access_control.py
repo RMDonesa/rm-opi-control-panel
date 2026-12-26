@@ -111,7 +111,7 @@ POLICY.update(dict.fromkeys((
     "/api/printers/settings", "/api/printers/rules", "/api/spotify/settings",
     "/api/spotify/wake_login", "/api/spotify/wake_connect", "/spotify/login", "/spotify/callback",
     "/api/cctv_ptz/settings", "/api/cctv_audio/levels",
-    "/api/cctv_cameras/order", "/api/cctv_cameras/<cam_id>",
+    "/api/cctv_cameras/order", "/api/cctv_cameras/tapo", "/api/cctv_cameras/<cam_id>",
     "/api/printer_videos/sync", "/api/printer_videos/delete",
 ), ADMIN))
 

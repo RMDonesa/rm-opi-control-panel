@@ -130,6 +130,7 @@
     probe.onerror = () => {
       setTile('tile-camera', 'error');
       $('tv-cam-full').dataset.state = 'error';
+      loadCams(); // it may have left the CCTV list (Settings → CCTV)
     };
     probe.src = `/api/cctv_frame/${cam}?t=${Date.now()}`;
     paintCamLabel();

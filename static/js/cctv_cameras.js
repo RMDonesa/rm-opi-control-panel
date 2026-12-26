@@ -35,7 +35,11 @@
     const status = card.querySelector('.ca-feedback');
     const hint = card.querySelector('[data-type-hint]');
     let cams = [];
+    const tapo = card.querySelector('.tapo-use');
+    let use = '';
     let busy = false;
+
+    const take = (data) => { cams = data.all; use = data.tapo_use; };
 
     const say = (text, bad) => {
       status.textContent = text;
@@ -51,7 +55,7 @@
         const name = document.createElement('strong');
         name.textContent = shownName(cam);
         const info = document.createElement('span');
-        info.textContent = `${TYPE_NAMES[cam.type] || cam.type} · ${cam.ip}`;
+        info.textContent = `${TYPE_NAMES[cam.type] || cam.type} · ${cam.ip}${cam.away ? ' · at the 3D printer' : ''}`;
         text.append(name, info);
         const up = button('↑', `Move ${shownName(cam)} up`, () => move(i, -1));
         const down = button('↓', `Move ${shownName(cam)} down`, () => move(i, 1));
@@ -66,6 +70,14 @@
         return row;
       }));
       form.querySelector('[type="submit"]').disabled = busy;
+      tapo.hidden = !use;
+      tapo.querySelectorAll('[data-tapo-use]').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.tapoUse === use));
+        b.disabled = busy;
+      });
+      tapo.querySelector('[data-tapo-note]').textContent = use === 'printer'
+        ? 'It is hidden from CCTV. Its person alarm and its earthquake and fire recording are off.'
+        : 'Its live view and new timelapses are off in the Printers tab.';
     }
 
     /** One change at a time; the server's answer is what we show. */
@@ -77,8 +89,8 @@
       let ok = false;
       try {
         const data = await work();
-        cams = data.cams;
-        window.cctvViews.setCams(cams);
+        take(data);
+        window.cctvViews.setCams(data.cams);
         say(data.message);
         ok = true;
       } catch (err) {
@@ -103,6 +115,15 @@
       change('Removing…', () => send(`/${cam.id}`, 'DELETE'));
     }
 
+    tapo.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-tapo-use]');
+      if (!b || b.dataset.tapoUse === use) return;
+      const next = b.dataset.tapoUse;
+      if (next === 'printer' && !confirm('Use the Tapo at the 3D printer?\n\nIts person alarm and its earthquake and fire recording stop until you switch it back to CCTV.')) return;
+      await change('Switching…', () => send('/tapo', 'POST', { use: next }));
+      b.focus();
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(form));
@@ -125,7 +146,7 @@
         const res = await fetch(URL);
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || `Error ${res.status}`);
-        cams = data.cams;
+        take(data);
         paint();
         say('');
       } catch (err) {

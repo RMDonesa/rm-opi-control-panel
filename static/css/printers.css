@@ -149,6 +149,8 @@
 
 /* ---------- Tapo C100 Stream & Timelapse section ---------- */
 .pr-cam3d { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 16px; }
+.pr-cam3d [hidden] { display: none; }
+.pr-cam3d__away { margin: 0; font-size: 13px; color: var(--ink-2); }
 .pr-cam3d__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
 .pr-cam3d__head h3 { margin: 0; font-size: 18px; }
 .pr-cam3d__sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }

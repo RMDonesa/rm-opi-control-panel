@@ -2474,18 +2474,18 @@ ntfy = ntfy_alerts.setup(app, os.path.join(BASE_DIR, 'config/ntfy_settings.json'
 # Camera list (built-in + added in Settings → CCTV) and its order. See cctv_cameras.py.
 cctv_cameras.setup(os.path.join(BASE_DIR, 'config/cctv_cameras.json'))
 # PTZ nudges for the CCTV tab (all signed-in users). Camera list = CCTV alarm cameras. See cctv_ptz.py.
-cctv_ptz.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
+cctv_ptz.setup(app, lambda: _cctv_live_cameras())
 # Saved home position + auto-return when idle. See cctv_ptz_home.py.
-cctv_ptz_home.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}), os.path.join(BASE_DIR, 'data/cctv_ptz_home.json'))
+cctv_ptz_home.setup(app, lambda: _cctv_live_cameras(), os.path.join(BASE_DIR, 'data/cctv_ptz_home.json'))
 # Listen and hold-to-talk for all members. See cctv_audio.py.
-cctv_audio.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
+cctv_audio.setup(app, lambda: _cctv_live_cameras(),
                  os.path.join(BASE_DIR, 'data/cctv_talk'))
 # Per-camera Listen/Talk volume (Settings → CCTV). See cctv_audio_levels.py.
 cctv_audio_levels.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
                         lambda cams: cctv_audio.caps_for(cams, cctv_audio.stream_names()),
                         os.path.join(BASE_DIR, 'data/cctv_audio_levels.json'))
 # Record button on each camera; the NAS records. See cctv_record.py.
-cctv_record.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}))
+cctv_record.setup(app, lambda: _cctv_live_cameras())
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
 # Admin "View as member" switch. See view_as.py.
@@ -3151,9 +3151,17 @@ def get_cctv_alarm_manager():
     return _cctv_alarm_mgr
 
 
+def _cctv_live_cameras():
+    """Alarm cameras without the Tapo while it is at the 3D printer."""
+    cams = get_cctv_alarm_manager()._config.get('cameras', {})
+    return {cid: cam for cid, cam in cams.items() if cctv_cameras.in_use(cid)}
+
+
 def _sync_emergency_cams():
-    if not os.environ.get("CCTV_EMERGENCY_CAMS", "").strip():  # a list in .env wins
-        CCTV_EMERGENCY.cams = cctv_cameras.ids()
+    # a list in .env wins
+    listed = os.environ.get("CCTV_EMERGENCY_CAMS", "").strip()
+    cams = cctv_emergency._env_cams(os.environ) if listed else cctv_cameras.ids()
+    CCTV_EMERGENCY.cams = [c for c in cams if cctv_cameras.in_use(c)]
 
 
 def _cctv_cameras_changed():
@@ -3163,7 +3171,8 @@ def _cctv_cameras_changed():
 
 _sync_emergency_cams()
 # Add, remove and reorder cameras (Settings → CCTV). See cctv_cameras_admin.py.
-cctv_cameras_admin.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}), _cctv_cameras_changed)
+cctv_cameras_admin.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}), _cctv_cameras_changed,
+                         timelapse_busy=lambda: CAM3D_TIMELAPSE.busy())
 
 
 @app.route('/api/cctv_frame/<cam_id>', methods=['GET'])
@@ -3173,6 +3182,8 @@ def api_cctv_frame(cam_id):
         return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
     if not re.fullmatch(r'cam_\d{1,4}', cam_id or ''):
         return jsonify({'status': 'error', 'message': 'Bad camera id'}), 400
+    if not cctv_cameras.in_use(cam_id):
+        return jsonify({'status': 'error', 'message': 'This camera is at the 3D printer'}), 409
     streams_url = os.environ.get("GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
     base_url = streams_url.rsplit("/api/", 1)[0] if "/api/" in streams_url else "http://10.0.100.5:1984"
     try:
@@ -5563,10 +5574,16 @@ os.makedirs(RECORD_DIR, exist_ok=True)
 CAM3D_TIMELAPSE = printer_timelapse.Timelapse(
     RECORD_DIR, ("-rtsp_transport", "tcp", "-timeout", "10000000", "-i", TAPO_RTSP_MAIN))
 
+def _tapo_not_here():
+    """An error answer while the Tapo is a CCTV camera (Settings → CCTV), else None."""
+    if cctv_cameras.tapo_use() == "printer":
+        return None
+    return jsonify({"status": "error", "message": "The Tapo is used as CCTV. Switch it in Settings → CCTV."}), 409
+
 def gen_tapo_stream():
     os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
     cap = cv2.VideoCapture(TAPO_RTSP_SUB, cv2.CAP_FFMPEG)
-    while cap.isOpened():
+    while cap.isOpened() and cctv_cameras.tapo_use() == "printer":  # a page left open must not keep it going
         success, frame = cap.read()
         if not success:
             break
@@ -5577,10 +5594,14 @@ def gen_tapo_stream():
 
 @app.route('/api/camera/stream')
 def camera_stream():
+    if away := _tapo_not_here():
+        return away
     return Response(gen_tapo_stream(), mimetype='multipart/x-mixed-replace; boundary=frame')
 
 @app.route('/api/camera/snapshot')
 def camera_snapshot():
+    if away := _tapo_not_here():
+        return away
     os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
     cap = cv2.VideoCapture(TAPO_RTSP_SUB, cv2.CAP_FFMPEG)
     success, frame = cap.read()
@@ -5600,6 +5621,8 @@ def manage_timelapse():
     data = request.get_json(silent=True)
     data = data if isinstance(data, dict) else {}
     if data.get('action') == 'start':
+        if away := _tapo_not_here():
+            return away
         try:
             seconds = int(data.get('duration') or 0)
         except (TypeError, ValueError):
@@ -5613,7 +5636,7 @@ def manage_timelapse():
 
 @app.route('/api/camera/timelapse_status', methods=['GET'])
 def timelapse_status():
-    return jsonify(CAM3D_TIMELAPSE.status())
+    return jsonify({**CAM3D_TIMELAPSE.status(), "tapo_use": cctv_cameras.tapo_use()})
 
 @app.route('/api/camera/download/<path:filename>')
 def download_3drecord(filename):
@@ -6211,6 +6234,8 @@ def api_printer_camera_frame(printer_key):
 
         elif printer_key == "elegoo_cc2":
             if source == "tapo":
+                if away := _tapo_not_here():
+                    return away
                 os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
                 cap = cv2.VideoCapture(TAPO_RTSP_SUB, cv2.CAP_FFMPEG)
                 ok, frame = cap.read()

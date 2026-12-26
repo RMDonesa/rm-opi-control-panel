@@ -22,7 +22,8 @@ SCRIPT = "/mnt/cache_drive/appdata/cctv_clips/cctv_camera.sh"
 SSH_TIMEOUT = 60
 USER_RE = re.compile(r"[A-Za-z0-9.@_-]{1,64}")
 _busy = threading.Lock()
-_state = {"get_cameras": lambda: {}, "on_change": lambda: None, "runner": None}
+_state = {"get_cameras": lambda: {}, "on_change": lambda: None, "runner": None,
+          "timelapse_busy": lambda: False}
 
 
 class NasError(Exception):
@@ -43,19 +44,24 @@ def _nas(action: str, cam_id: str, lines=()):
         raise NasError(f"The NAS said: {(done.stdout or '').strip()[:120] or 'error'}")
 
 
-def _listing(is_admin: bool) -> list:
+def _listing(is_admin: bool, every: bool = False) -> list:
+    """The cameras in use, or `every` known one (Settings), where the Tapo can be `away`."""
     live = _state["get_cameras"]() or {}
     rows = []
     for cid, base in cctv_cameras.cameras().items():
+        away = not cctv_cameras.in_use(cid)
+        if away and not every:
+            continue
         row = {"id": cid, "name": (live.get(cid) or base).get("name") or base["name"]}
         if is_admin:
-            row.update(ip=base["ip"], type=base["type"], added=cctv_cameras.is_added(cid))
+            row.update(ip=base["ip"], type=base["type"], added=cctv_cameras.is_added(cid), away=away)
         rows.append(row)
     return rows
 
 
 def _reply(message=""):
-    return jsonify({"status": "success", "message": message, "cams": _listing(True)})
+    return jsonify({"status": "success", "message": message, "cams": _listing(True),
+                    "all": _listing(True, every=True), "tapo_use": cctv_cameras.tapo_use()})
 
 
 def _error(message, code=400):
@@ -90,7 +96,7 @@ def api_cameras():
     if request.method == "GET":
         if session.get("user_role") not in ("admin", "member"):
             return _error("Unauthorized", 401)
-        return jsonify({"status": "success", "cams": _listing(is_admin)})
+        return _reply() if is_admin else jsonify({"status": "success", "cams": _listing(False)})
     if not is_admin:
         return _error("Admin authorization required", 403)
     body = request.get_json(silent=True)
@@ -134,6 +140,26 @@ def api_order():
     return _reply("Order saved.")
 
 
+@bp.route("/api/cctv_cameras/tapo", methods=["POST"])
+def api_tapo_use():
+    """{use: "cctv"|"printer"}: where the Tapo is now. The other side stops using it."""
+    if session.get("user_role") != "admin":
+        return _error("Admin authorization required", 403)
+    body = request.get_json(silent=True)
+    use = body.get("use") if isinstance(body, dict) else None
+    if use == "cctv" and _state["timelapse_busy"]():
+        return _error("A timelapse is recording or its video is being made. Stop it or wait, then switch.", 409)
+    try:
+        cctv_cameras.set_tapo_use(use)
+    except ValueError as exc:
+        return _error(str(exc))
+    except OSError:
+        return _error("Could not save the change on the Pi.", 500)
+    _state["on_change"]()
+    logger.info("[CCTV-CAMS] Tapo used for %s", use)
+    return _reply("The Tapo is now a CCTV camera." if use == "cctv" else "The Tapo is now the 3D printer camera.")
+
+
 @bp.route("/api/cctv_cameras/<cam_id>", methods=["DELETE"])
 def api_remove(cam_id):
     if session.get("user_role") != "admin":
@@ -155,7 +181,7 @@ def api_remove(cam_id):
     return _reply("Camera removed.")
 
 
-def setup(app, get_cameras, on_change, runner=None):
+def setup(app, get_cameras, on_change, runner=None, timelapse_busy=lambda: False):
     """get_cameras() -> alarm cameras (for their names); on_change() runs after every change."""
-    _state.update(get_cameras=get_cameras, on_change=on_change, runner=runner)
+    _state.update(get_cameras=get_cameras, on_change=on_change, runner=runner, timelapse_busy=timelapse_busy)
     app.register_blueprint(bp)
