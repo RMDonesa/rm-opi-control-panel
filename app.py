@@ -4196,10 +4196,7 @@ def hotspot_enroll_start():
             m = _normalize_mac(u.get('mac-address') or u.get('name'))
             if m and ":" in m:
                 known_macs.add(m)
-        for b in ip_bindings:
-            m = _normalize_mac(b.get('mac-address'))
-            if m:
-                known_macs.add(m)
+        known_macs |= hotspot_enroll.bound_macs(ip_bindings, leases)
 
         ros_clock = ""
         try:
