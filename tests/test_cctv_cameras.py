@@ -169,6 +169,7 @@ class Probe(unittest.TestCase):
         lines = self.icsee(100, lambda _ip, path, *_a: "channel=1" in path)
         self.assertEqual([x.split(" ")[0] for x in lines], ["high", "low", "low", "audio", "talk"])
         self.assertIn("_channel=1_stream=0", lines[0])
+        self.assertEqual(lines[2], "low ffmpeg:cam_60_low#video=h264#hardware=vaapi")
         self.assertNotIn("p@ss", lines[0])
         self.assertIn("viewer:p%40ss%2F1@", lines[-1])
         self.assertFalse(any(c in line.split(" ", 1)[1] for line in lines for c in ' "\\'))

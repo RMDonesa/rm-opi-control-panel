@@ -52,6 +52,12 @@
 - The host 8 Advanced config lives in [`docs/npm/opi-host8-advanced.conf`](npm/opi-host8-advanced.conf); paste it in the NPM UI (never edit `8.conf`). Deploy Flask first.
 - Still open on the LAN without login: MediaMTX `10.0.100.5:8888` and go2rtc `:1984` directly (not through NPM).
 
+## Camera conversion on the NAS graphics chip (2026-12-26)
+- Cameras 54, 79 and 93 send only HEVC on their low stream (79 and 93 cannot send H.264), so go2rtc converts them to H.264 all day. The Intel N100 graphics chip now does it: all camera work fell from about 32% to 8% of one CPU core.
+- Two parts, both needed: the Unraid `go2rtc` template has Extra Parameters `--device=/dev/dri:/dev/dri`, and `go2rtc.yaml` uses `ffmpeg:<cam>_low#video=h264#hardware=vaapi` with an `h264/vaapi` line under `ffmpeg:` (keyframe every 12 frames, about 1 s). Without the device, these three cameras have no live video.
+- Cameras added from Settings get the same source (`_h264_copy` in `cctv_probe.py`).
+- Rollback on the NAS: copy `go2rtc.yaml.bak-20261226-vaapi` (same folder) over `go2rtc.yaml` and `/boot/config/plugins/dockerMan/my-go2rtc.xml.bak-20261226-vaapi` over `templates-user/my-go2rtc.xml`, then run `/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/rebuild_container go2rtc`. This also undoes any camera added since.
+
 ## Movies behind dashboard sign-in (2026-12-15)
 - NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask and after copying [`docs/npm/movies-http-top.conf`](npm/movies-http-top.conf) to NPM's `data/nginx/custom/http_top.conf` (cache zone; a "yes" is cached 60 s, so logout locks movies within a minute).
 - Not signed in → `opi.rmdonesa.com/movies/go`: whitelisted login gets a 2-minute ticket → `movies.rmdonesa.com/_gate/enter` sets a 30-day `movies_pass` cookie; otherwise the "Not allowed" page. Logout or whitelist removal revokes it (code: `movies_gate.py`).

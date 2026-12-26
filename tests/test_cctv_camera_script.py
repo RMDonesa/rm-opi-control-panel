@@ -16,7 +16,7 @@ exit 0
 GO = "streams:\n  cam_49_high:\n    - rtsp://a\n"
 MTX = ("hls: yes\npaths:\n  cam_49_high:\n    source: rtsp://a\n    sourceOnDemand: yes\n"
        "  cam_49_low:\n    source: rtsp://b\n")
-LINES = "high rtsp://h/pw=secret/1\nlow rtsp://h/pw=secret/2\nlow ffmpeg:cam_60_low#video=h264\n"
+LINES = "high rtsp://h/pw=secret/1\nlow rtsp://h/pw=secret/2\nlow ffmpeg:cam_60_low#video=h264#hardware=vaapi\n"
 
 
 class Script(unittest.TestCase):

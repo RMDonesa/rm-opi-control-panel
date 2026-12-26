@@ -521,16 +521,17 @@ Feature-level map: `docs/CODEMAP.md`.
 - 113 thread `self`
 
 
-## cctv_probe.py (102 lines)
+## cctv_probe.py (110 lines)
 
 **Other top-level functions**
 
 - 20 `_rtsp_request()`
 - 41 `_digest()`
 - 51 `rtsp_has_video()`
-- 60 `_icsee()`
-- 84 `_tapo()`
-- 97 `sources()`
+- 60 `_h264_copy()`
+- 68 `_icsee()`
+- 92 `_tapo()`
+- 105 `sources()`
 
 
 ## cctv_ptz.py (226 lines)
@@ -1058,6 +1059,9 @@ Feature-level map: `docs/CODEMAP.md`.
 - 118 thread `_loop`
 
 
+## test_hk_gw.py (32 lines)
+
+
 ## test_sems.py (22 lines)
 
 
@@ -1293,7 +1297,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_cctv_camera_script.py (71 lines)
 
 
-## tests/test_cctv_cameras.py (200 lines)
+## tests/test_cctv_cameras.py (201 lines)
 
 
 ## tests/test_cctv_clip.py (188 lines)
@@ -1600,7 +1604,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `cctv_clients.py` | 357 |  |
 | `cctv_clip.py` | 181 |  |
 | `cctv_emergency.py` | 199 |  |
-| `cctv_probe.py` | 102 |  |
+| `cctv_probe.py` | 110 |  |
 | `cctv_ptz.py` | 226 |  |
 | `cctv_ptz_home.py` | 267 |  |
 | `cctv_record.py` | 230 |  |
@@ -1643,6 +1647,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `spotify_desktop.py` | 152 |  |
 | `spotify_hub.py` | 327 |  |
 | `spotify_idle.py` | 119 |  |
+| `test_hk_gw.py` | 32 |  |
 | `test_sems.py` | 22 |  |
 | `test_sems_live.py` | 65 |  |
 | `tts_engine.py` | 410 |  |
@@ -1781,7 +1786,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_cctv_audio.py` | 136 |  |
 | `tests/test_cctv_audio_levels.py` | 149 |  |
 | `tests/test_cctv_camera_script.py` | 71 |  |
-| `tests/test_cctv_cameras.py` | 200 |  |
+| `tests/test_cctv_cameras.py` | 201 |  |
 | `tests/test_cctv_clip.py` | 188 |  |
 | `tests/test_cctv_emergency.py` | 167 |  |
 | `tests/test_cctv_nas_scripts.py` | 123 |  |
