@@ -73,3 +73,8 @@
 - Not signed in → `opi.rmdonesa.com/movies/go`: whitelisted login gets a 2-minute ticket → `movies.rmdonesa.com/_gate/enter` sets a 30-day `movies_pass` cookie; otherwise the "Not allowed" page. Logout or whitelist removal revokes it (code: `movies_gate.py`).
 - Cloudflare Access app "Movies" deleted 2026-12-15 (the dashboard login replaces it; settings saved outside the repo in `~/cf-backups/`). Zone cache rule "movies.rmdonesa.com: never cache" keeps Cloudflare from serving a cached file past the gate; keep it while the gate exists.
 - Still open on the LAN without login: the NAS nginx directly on `10.0.100.5:8085`.
+
+## Tapo video on demand on the NAS (2026-12-26)
+
+`cam_91_low` in `/mnt/cache_drive/appdata/mediamtx/mediamtx.yml` has `sourceOnDemand: yes`, so the NAS pulls the Tapo only while someone watches. First picture takes about 5 s. The other `_low` streams still run all day.
+Rollback: `cat mediamtx.yml.bak-20261226-tapo > mediamtx.yml` in that folder (write in place, the file is mounted by itself), then `docker restart MediaMTX`. All cameras pause a few seconds.
