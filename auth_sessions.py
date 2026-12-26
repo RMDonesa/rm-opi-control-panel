@@ -45,12 +45,12 @@ class AuthSessions:
         for sid in [s for s, v in self._data.items() if v.get('last_seen', 0) < cutoff]:
             del self._data[sid]
 
-    def create(self, email):
+    def create(self, email, label=""):
         now = time.time()
         sid = secrets.token_urlsafe(24)
         with _LOCK:
             self._prune(now)
-            self._data[sid] = {'email': email, 'last_seen': now}
+            self._data[sid] = {'email': email, 'last_seen': now, **({'label': label} if label else {})}
             self._save()
         return sid
 
@@ -73,10 +73,11 @@ class AuthSessions:
         return True
 
     def entries(self):
-        """Unexpired logins, newest first: [{"sid", "email", "last_seen"}]."""
+        """Unexpired logins, newest first: [{"sid", "email", "label", "last_seen"}]."""
         cutoff = time.time() - self.lifetime
         with _LOCK:
-            found = [{"sid": sid, "email": v.get("email", ""), "last_seen": v.get("last_seen", 0)}
+            found = [{"sid": sid, "email": v.get("email", ""),
+                      "label": v.get("label", ""), "last_seen": v.get("last_seen", 0)}
                      for sid, v in self._data.items() if v.get("last_seen", 0) >= cutoff]
         return sorted(found, key=lambda e: e["last_seen"], reverse=True)
 

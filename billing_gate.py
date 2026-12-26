@@ -10,6 +10,8 @@ Different from movies:
 - Only emails in BILLING_USERS (.env, comma list) that are also dashboard users get in.
   Empty means nobody.
 """
+import hashlib
+from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote, urlencode
 
 from flask import make_response, redirect, render_template, request, session
@@ -22,11 +24,23 @@ GO_URL = "https://opi.rmdonesa.com/billing/go"
 COOKIE = "billing_pass"
 TICKET_MAX_AGE = 120
 PASS_MAX_AGE = 365 * 24 * 3600
+MANILA = timezone(timedelta(hours=8))
 
 
 def parse_users(raw):
     """'a@x.com, B@x.com' -> {'a@x.com', 'b@x.com'}"""
     return {e.strip().lower() for e in raw.split(",") if e.strip()}
+
+
+def device_id(sid):
+    """Safe to show on a page; the sid itself is the secret."""
+    return hashlib.sha256(sid.encode()).hexdigest()[:12]
+
+
+def device_label(agent):
+    names = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"),
+             ("Macintosh", "Mac"), ("Windows", "Windows PC"), ("Linux", "Linux PC"))
+    return next((label for word, label in names if word in agent), "")
 
 
 def raw_next():
@@ -81,7 +95,7 @@ def setup(app, auth_sessions, devices, whitelist, billing_users):
         if not (allowed(data.get("email")) and auth_sessions.is_active(data.get("sid"))):
             # Expired or forged ticket: start over at the dashboard.
             return no_store(redirect(f"{GO_URL}?{urlencode({'next': nxt})}", code=302))
-        return give_pass(redirect(nxt, code=302), devices.create(data["email"]))
+        return give_pass(redirect(nxt, code=302), devices.create(data["email"], device_label(request.user_agent.string)))
 
     @app.route("/api/billing_auth", methods=["GET", "HEAD"])
     def billing_auth():
@@ -90,3 +104,22 @@ def setup(app, auth_sessions, devices, whitelist, billing_users):
         if not (sid and allowed(email) and devices.is_active(sid)):
             return no_store(make_response("", 401))
         return give_pass(make_response("", 204), sid)  # renews the cookie on every visit
+
+    @app.route("/billing/devices", methods=["GET"])  # admin only (access_control.py)
+    def billing_devices_page():
+        rows = [{"id": device_id(e["sid"]), "email": e["email"], "label": e["label"],
+                 "last_used": datetime.fromtimestamp(e["last_seen"], MANILA).strftime("%b %d, %Y %I:%M %p")}
+                for e in devices.entries()]
+        return no_store(make_response(render_template("billing_devices.html", devices=rows)))
+
+    @app.route("/billing/devices/remove", methods=["POST"])  # admin only
+    def billing_devices_remove():
+        wanted = request.form.get("id", "")
+        entry = next((e for e in devices.entries() if device_id(e["sid"]) == wanted), None)
+        if entry:
+            devices.revoke(entry["sid"])
+            # A lost phone may still be signed in to the dashboard and would get a new pass at once.
+            for login in auth_sessions.entries():
+                if login["email"] == entry["email"] and login["sid"] != session.get("sid"):
+                    auth_sessions.revoke(login["sid"])
+        return no_store(redirect("/billing/devices", code=303))

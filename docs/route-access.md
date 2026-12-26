@@ -112,6 +112,8 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 ## Admin
 | Route | Method | Caller | Now |
 | --- | --- | --- | --- |
+| `/billing/devices` | GET | UI (Settings, System) | added 2026-12-26 |
+| `/billing/devices/remove` | POST | that page | added 2026-12-26 |
 | `/restart` | POST | UI | open |
 | `/restart_flask` | POST | UI | open |
 | `/get_cpu_temp` | GET | UI | open |

@@ -4491,6 +4491,16 @@ async function handleGoogleAuthResponse(response) {
             localStorage.setItem('loggedIn', 'true');
             localStorage.setItem('userRole', data.role);
             if (data.email) localStorage.setItem('userEmail', data.email.toLowerCase());
+            // Came from Redtop Billing's sign-in page (billing_signin.html): go back there.
+            let billingNext = null;
+            try {
+                billingNext = sessionStorage.getItem('billingNext');
+                sessionStorage.removeItem('billingNext');
+            } catch (e) { /* storage blocked */ }
+            if (billingNext) {
+                location.replace('/billing/go?next=' + encodeURIComponent(billingNext));
+                return;
+            }
             // Show the panel now; settings and live data fill in as they arrive.
             setLoginState('idle');
             document.getElementById('login-form').style.display = 'none';
