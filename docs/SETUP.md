@@ -69,6 +69,12 @@
 - User Scripts keeps two schedule files, `/boot/config/plugins/user.scripts/schedule.json` and `/tmp/user.scripts/schedule.json`. Change both, plus `customSchedule.cron`, then run `update_cron`; a stale copy can drop jobs when Apply is clicked.
 - Rollback on the NAS: `/boot/config/plugins/user.scripts.bak-20261226/` (scripts, `schedule.json`, `customSchedule.cron`), `/boot/config/main_data.cfg.bak-20261226` (the live file is `/boot/config/pools/main_data.cfg`). Jellyfin: in `/mnt/cache_drive/appdata/Jellyfin/config/ScheduledTasks/` delete `64f5f44c-*.js` and `4e6637c8-*.js`, restore `7738148f-*.js` from `../ScheduledTasks.bak-20261226/`, then restart Jellyfin.
 
+## Billing behind dashboard sign-in (built 2026-12-26, NOT live yet)
+- `redtop.rmdonesa.com` works like movies (next section), with its own rules: `billing_gate.py`, config [`docs/npm/redtop-advanced.conf`](npm/redtop-advanced.conf).
+- `.env` on the Pi: `BILLING_USERS="a@example.com,b@example.com"`. The same emails must also be in `WHITELISTED_USERS`. Empty = nobody. Restart Flask after a change.
+- Each device stays signed in for 1 year after its last use (`data/billing_devices.json`), also after a dashboard logout. Remove one in Settings, System, Billing devices; that also ends the person's dashboard logins.
+- Order: deploy Flask and set `BILLING_USERS` first, then in one NPM save paste the config and set Access List to "Publicly Accessible". Back, or if the Pi is down: empty the box and select the password list, in one save.
+
 ## Movies behind dashboard sign-in (2026-12-15)
 - NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask and after copying [`docs/npm/movies-http-top.conf`](npm/movies-http-top.conf) to NPM's `data/nginx/custom/http_top.conf` (cache zone; a "yes" is cached 60 s, so logout locks movies within a minute).
 - Not signed in → `opi.rmdonesa.com/movies/go`: whitelisted login gets a 2-minute ticket → `movies.rmdonesa.com/_gate/enter` sets a 30-day `movies_pass` cookie; otherwise the "Not allowed" page. Logout or whitelist removal revokes it (code: `movies_gate.py`).
