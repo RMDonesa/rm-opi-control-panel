@@ -69,6 +69,7 @@ import cctv_cameras
 import cctv_cameras_admin
 import hotspot_enroll
 import alert_routes
+import billing_gate
 import movies_gate
 import quick_controls
 
@@ -2492,6 +2493,10 @@ cctv_audio_levels.setup(app, lambda: get_cctv_alarm_manager()._config.get('camer
 cctv_record.setup(app, lambda: _cctv_live_cameras())
 # movies.rmdonesa.com sign-in gate (NPM auth_request). See movies_gate.py.
 movies_gate.setup(app, auth_sessions, WHITELISTED_USERS)
+# redtop.rmdonesa.com (billing) sign-in gate. BILLING_USERS="a@example.com,b@example.com". See billing_gate.py.
+billing_devices = AuthSessions(os.path.join(BASE_DIR, 'data/billing_devices.json'), billing_gate.PASS_MAX_AGE)
+billing_gate.setup(app, auth_sessions, billing_devices, WHITELISTED_USERS,
+                   billing_gate.parse_users(os.environ.get("BILLING_USERS", "")))
 # Admin "View as member" switch. See view_as.py.
 view_as.setup(app, WHITELISTED_USERS)
 

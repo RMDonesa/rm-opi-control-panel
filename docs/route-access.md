@@ -21,6 +21,8 @@ The "Now" column is what each route did **before** that change.
 | `/static/<path:filename>` | GET | Browser | open |
 | `/static/bundle/<name>` | GET | Browser | open |
 | `/api/cctv_auth` | GET, HEAD | nginx | own 204/401 check, unchanged |
+| `/api/billing_auth` | GET, HEAD | nginx (redtop host) | added 2026-12-26: own 204/401 check |
+| `/billing/go`, `/api/billing_gate/enter` | GET | Browser, nginx (redtop host) | added 2026-12-26: signed ticket |
 
 The sign-in page and dashboard are one page, so sign-in needs all of `/static/`.
 

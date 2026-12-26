@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sign in · Redtop Billing</title>
+  <style>
+    :root { --bg: #f4f4f5; --card: #fff; --ink: #18181b; --muted: #52525b; --line: #e4e4e7; --red: #c62828; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111113; --card: #1c1c1f; --ink: #f4f4f5; --muted: #a1a1aa; --line: #333338; }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 20px;
+      background: var(--bg); color: var(--ink);
+      font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main {
+      width: 100%; max-width: 420px; padding: 32px 24px; text-align: center;
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    }
+    h1 { font-size: 1.5rem; line-height: 1.25; }
+    p { margin-top: 12px; color: var(--muted); }
+    a.btn {
+      display: block; margin-top: 24px; padding: 15px 20px; border-radius: 10px;
+      background: var(--red); color: #fff; font-weight: 700; text-decoration: none;
+    }
+    a.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    {% if signed_in %}
+    <h1>No access to billing</h1>
+    <p>This account is not on the billing list. Ask the owner to add it.</p>
+    {% else %}
+    <h1>Sign in once to open Redtop Billing</h1>
+    <p>This phone or computer will be remembered after that.</p>
+    <a class="btn" id="signin" href="/" data-next="{{ next }}">Sign in with Google</a>
+    <script>
+      // scripts.js reads this after the Google sign-in and comes back to billing.
+      document.getElementById('signin').addEventListener('click', function () {
+        try { sessionStorage.setItem('billingNext', this.dataset.next); } catch (e) { /* private mode */ }
+      });
+    </script>
+    {% endif %}
+  </main>
+</body>
+</html>

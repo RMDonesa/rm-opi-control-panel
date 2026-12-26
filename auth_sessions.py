@@ -72,6 +72,14 @@ class AuthSessions:
                 self._save()
         return True
 
+    def entries(self):
+        """Unexpired logins, newest first: [{"sid", "email", "last_seen"}]."""
+        cutoff = time.time() - self.lifetime
+        with _LOCK:
+            found = [{"sid": sid, "email": v.get("email", ""), "last_seen": v.get("last_seen", 0)}
+                     for sid, v in self._data.items() if v.get("last_seen", 0) >= cutoff]
+        return sorted(found, key=lambda e: e["last_seen"], reverse=True)
+
     def revoke(self, sid):
         if not sid:
             return
