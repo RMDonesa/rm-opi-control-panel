@@ -71,9 +71,9 @@
 
 ## Billing behind dashboard sign-in (built 2026-12-26, NOT live yet)
 - `redtop.rmdonesa.com` works like movies (next section), with its own rules: `billing_gate.py`, config [`docs/npm/redtop-advanced.conf`](npm/redtop-advanced.conf).
-- `.env` on the Pi: `BILLING_USERS="a@example.com,b@example.com"`. The same emails must also be in `WHITELISTED_USERS`. Empty = nobody. Restart Flask after a change.
-- Each device stays signed in for 1 year after its last use (`data/billing_devices.json`), also after a dashboard logout. Remove one in Settings, System, Billing devices; that also ends the person's dashboard logins.
-- Order: deploy Flask and set `BILLING_USERS` first, then in one NPM save paste the config and set Access List to "Publicly Accessible". Back, or if the Pi is down: empty the box and select the password list, in one save.
+- `.env` on the Pi: `BILLING_USERS="a@example.com,b@example.com"`. The same emails must also be in `WHITELISTED_USERS`. Empty = nobody. After a change run `docker compose up -d` in the `docker` folder on the Pi: "Restart Flask" keeps the OLD list, so a removed person would keep access. Then check it.
+- Each device stays signed in for 1 year after its last use (`data/billing_devices.json`), also after a dashboard logout. Remove one, or all of a person (lost phone), in Settings, System, Billing devices; that also ends the person's dashboard logins.
+- Order: deploy Flask and set `BILLING_USERS` first, then in one NPM save paste the config and set Access List to "Publicly Accessible". Before that save, check in the generated host file that "Cache Assets" adds no location of its own. Undoing the Flask side needs `docker compose up -d --build`, not a plain restart: the container mounts `billing_gate.py`. Back, or if the Pi is down: empty the box and select the password list, in one save.
 
 ## Movies behind dashboard sign-in (2026-12-15)
 - NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask and after copying [`docs/npm/movies-http-top.conf`](npm/movies-http-top.conf) to NPM's `data/nginx/custom/http_top.conf` (cache zone; a "yes" is cached 60 s, so logout locks movies within a minute).

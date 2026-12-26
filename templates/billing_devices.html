@@ -16,14 +16,17 @@
     main { max-width: 560px; margin: 0 auto; }
     a { color: inherit; }
     h1 { margin-top: 12px; font-size: 1.5rem; }
+    h2 { margin-top: 24px; font-size: 1.05rem; overflow-wrap: anywhere; }
+    p { margin-top: 8px; }
     p, small { color: var(--muted); }
-    ul { margin-top: 20px; padding: 0; list-style: none; }
+    ul { margin-top: 10px; padding: 0; list-style: none; }
     li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 10px;
          background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
     li div { flex: 1; min-width: 0; }
     b, small { display: block; overflow-wrap: anywhere; }
     button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px;
              background: var(--red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button.wide { width: 100%; background: transparent; color: var(--ink); border: 2px solid var(--red); }
     button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   </style>
 </head>
@@ -31,21 +34,33 @@
   <main>
     <a href="/">Back to the dashboard</a>
     <h1>Billing devices</h1>
-    <p>Phones and computers that open Redtop Billing without signing in. A removed device is locked out right away, and its owner has to sign in to the dashboard again. If the phone is lost, also remove it from their Google account.</p>
+    <p>Phones and computers that open Redtop Billing without signing in. After a removal, that person has to sign in to the dashboard again.</p>
+    <p><strong>Lost phone?</strong> Use "Remove all": one phone can be listed twice, once for the browser and once for the home screen app. Also remove the phone from their Google account.</p>
+    {% for email, devices in people.items() %}
+    <h2>{{ email }}</h2>
     <ul>
       {% for d in devices %}
       <li>
-        <div><b>{{ d.label or "Unknown device" }}</b><small>{{ d.email }}</small><small>Last used {{ d.last_used }}</small></div>
+        <div><b>{{ d.label or "Unknown device" }}</b><small>Last used {{ d.last_used }}</small></div>
         <form method="post" action="/billing/devices/remove"
               onsubmit="return confirm('Remove this device from billing?')">
           <input type="hidden" name="id" value="{{ d.id }}">
-          <button type="submit" aria-label="Remove {{ d.label or 'device' }} of {{ d.email }}">Remove</button>
+          <button type="submit" aria-label="Remove {{ d.label or 'device' }} of {{ email }}">Remove</button>
         </form>
       </li>
-      {% else %}
-      <li>No devices yet</li>
       {% endfor %}
     </ul>
+    {% if devices|length > 1 %}
+    <form method="post" action="/billing/devices/remove"
+          onsubmit="return confirm('Remove all billing devices of this person?')">
+      <input type="hidden" name="id" value="{{ devices[0].id }}">
+      <input type="hidden" name="all" value="1">
+      <button type="submit" class="wide">Remove all {{ devices|length }} devices</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <h2>No devices yet</h2>
+    {% endfor %}
   </main>
 </body>
 </html>

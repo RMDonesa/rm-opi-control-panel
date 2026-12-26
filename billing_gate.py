@@ -110,16 +110,22 @@ def setup(app, auth_sessions, devices, whitelist, billing_users):
         rows = [{"id": device_id(e["sid"]), "email": e["email"], "label": e["label"],
                  "last_used": datetime.fromtimestamp(e["last_seen"], MANILA).strftime("%b %d, %Y %I:%M %p")}
                 for e in devices.entries()]
-        return no_store(make_response(render_template("billing_devices.html", devices=rows)))
+        people = {}
+        for row in rows:
+            people.setdefault(row["email"], []).append(row)
+        return no_store(make_response(render_template("billing_devices.html", people=people)))
 
     @app.route("/billing/devices/remove", methods=["POST"])  # admin only
     def billing_devices_remove():
         wanted = request.form.get("id", "")
         entry = next((e for e in devices.entries() if device_id(e["sid"]) == wanted), None)
         if entry:
-            devices.revoke(entry["sid"])
-            # A lost phone may still be signed in to the dashboard and would get a new pass at once.
+            # Logins first: a lost phone still signed in to the dashboard would get a new pass at once.
             for login in auth_sessions.entries():
                 if login["email"] == entry["email"] and login["sid"] != session.get("sid"):
                     auth_sessions.revoke(login["sid"])
+            for device in devices.entries():
+                same_person = request.form.get("all") and device["email"] == entry["email"]
+                if same_person or device["sid"] == entry["sid"]:
+                    devices.revoke(device["sid"])
         return no_store(redirect("/billing/devices", code=303))

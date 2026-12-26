@@ -48,6 +48,26 @@ class Devices(unittest.TestCase):
         self.c.post("/billing/devices/remove", data={"id": billing_gate.device_id(own)})
         self.assertEqual([e["sid"] for e in self.app.logins.entries()], [here])
 
+    def test_remove_all_of_one_person(self):
+        # Browser and home screen app are two entries that look the same.
+        ids = [billing_gate.device_id(self.app.devices.create(FAM, "iPhone")) for _ in range(2)]
+        kept = self.app.devices.create("other@example.com", "iPhone")
+        html = self.c.get("/billing/devices").get_data(as_text=True)
+        self.assertEqual(html.count("Remove all 2 devices"), 1)
+        self.c.post("/billing/devices/remove", data={"id": ids[0], "all": "1"})
+        self.assertEqual([e["sid"] for e in self.app.devices.entries()], [kept])
+
+    def test_logins_end_before_devices(self):
+        # Otherwise a ticket still in hand could make a new device in between.
+        self.app.logins.create(FAM)
+        lost = self.app.devices.create(FAM)
+        order = []
+        for store, name in ((self.app.logins, "login"), (self.app.devices, "device")):
+            real = store.revoke
+            store.revoke = lambda sid, n=name, r=real: (order.append(n), r(sid))
+        self.c.post("/billing/devices/remove", data={"id": billing_gate.device_id(lost)})
+        self.assertEqual(order, ["login", "device"])
+
     def test_unknown_id_changes_nothing(self):
         self.app.devices.create(FAM)
         for data in ({"id": "nope"}, {}):
