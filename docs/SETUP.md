@@ -59,14 +59,15 @@
 - Rollback on the NAS: copy `go2rtc.yaml.bak-20261226-vaapi` (same folder) over `go2rtc.yaml` and `/boot/config/plugins/dockerMan/my-go2rtc.xml.bak-20261226-vaapi` over `templates-user/my-go2rtc.xml`, then run `/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/rebuild_container go2rtc`. This also undoes any camera added since.
 
 ## NAS hard disk sleeps except on disk days, Wed and Sun (2026-12-26)
-- Goal: `main_data` (the 12 TB hard disk) is not woken every night. Spin-down delay is 1 hour (was the 9-hour default).
+- Goal: `main_data` (the 12 TB hard disk) is not woken every night. Spin-down delay is 3 hours (was the 9-hour default), so the Wednesday jobs from 01:15 to 04:50 need one spin-up. Checked 2026-12-26 with a 1-hour delay: it spun down 1 hour after its last use and stayed down for the 20 minutes watched; then set to 3 hours.
 - Every day, SSD only: billing database 03:30, 3D shop 02:40 and `Daily_OneDrive_Backup` 03:45 write to `/mnt/cache_drive/backups/daily` and upload from there with `rclone copy`. Snapshot of `cache_drive/appdata` 01:15.
 - Wed and Sun: `nas-tools/disk_day_mirror.sh` copies that folder to `main_data/backups` (no delete; billing copies older than 14 days and shop zips older than 30 are removed). Also `main_data` snapshots, `CCTV_Clips_Mover` 03:35, `Immich_OneDrive_Upload` 04:30, `Redtop_Backup_Age_Check` 04:50.
 - Sun 03:00 `backups-to-onedrive` runs the mirror first; without it, old hard disk copies would replace newer ones on OneDrive. It is the only job that removes old files there (limit 40 per run).
 - Trade-off: new Immich photos can wait up to 4 days for their OneDrive copy.
 - Still wakes the disk: opening Jellyfin, saved clips or full-size photos, new Immich photos, app updates of the shop or billing app, the weekly Redtop and Mac backups arriving, the scrub on the 8th.
+- Immich integrity checks (missing files, untracked files, checksums) run Wed 04:45. Jellyfin scans its library Sun 05:00; its Trickplay and Chapter Images tasks have no schedule (run them by hand).
 - User Scripts keeps two schedule files, `/boot/config/plugins/user.scripts/schedule.json` and `/tmp/user.scripts/schedule.json`. Change both, plus `customSchedule.cron`, then run `update_cron`; a stale copy can drop jobs when Apply is clicked.
-- Rollback on the NAS: `/boot/config/plugins/user.scripts.bak-20261226/` (scripts, `schedule.json`, `customSchedule.cron`), `/boot/config/main_data.cfg.bak-20261226`.
+- Rollback on the NAS: `/boot/config/plugins/user.scripts.bak-20261226/` (scripts, `schedule.json`, `customSchedule.cron`), `/boot/config/main_data.cfg.bak-20261226` (the live file is `/boot/config/pools/main_data.cfg`). Jellyfin: in `/mnt/cache_drive/appdata/Jellyfin/config/ScheduledTasks/` delete `64f5f44c-*.js` and `4e6637c8-*.js`, restore `7738148f-*.js` from `../ScheduledTasks.bak-20261226/`, then restart Jellyfin.
 
 ## Movies behind dashboard sign-in (2026-12-15)
 - NPM host 10 (`movies.rmdonesa.com`) asks Flask on every request (`auth_request` → `/api/movies_auth`). Config: [`docs/npm/movies-host10-advanced.conf`](npm/movies-host10-advanced.conf), paste in the NPM UI after deploying Flask and after copying [`docs/npm/movies-http-top.conf`](npm/movies-http-top.conf) to NPM's `data/nginx/custom/http_top.conf` (cache zone; a "yes" is cached 60 s, so logout locks movies within a minute).

@@ -5,7 +5,7 @@
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
   - Tapo switch (Settings → CCTV, "Tapo camera used for: CCTV | 3D printer"), live, now on CCTV. NAS: `cam_91_low` in `mediamtx.yml` is on demand (idle 0 pulls, opens in about 5 s, stops within about 66 s of the last viewer). Tapo alarm listener checked after the restart. Design: `docs/superpowers/specs/2026-12-26-tapo-use-switch-design.md`; rollback in `docs/SETUP.md`.
-  - NAS hard disk rests except Wed and Sun: daily backups moved to the SSD, other disk jobs to those two days, spin-down 1 hour. Billing, shop and daily upload run for real; SSD, hard disk and OneDrive copies match; Sunday's upload rehearsed (dry run). See `docs/SETUP.md`, "NAS hard disk sleeps except on disk days".
+  - NAS hard disk rests except Wed and Sun: daily backups moved to the SSD, other disk jobs to those two days, spin-down 3 hours (the disk was seen to spin down by itself on 2026-12-26). Immich integrity checks run Wed 04:45, the Jellyfin library scan Sun 05:00. Billing, shop and daily upload run for real; SSD, hard disk and OneDrive copies match; Sunday's upload rehearsed (dry run). See `docs/SETUP.md`, "NAS hard disk sleeps except on disk days".
   - Immich container time zone set to Asia/Manila (was blank, so nightly jobs ran at 11 AM).
   - CCTV conversion (NAS, live): cameras 54, 79 and 93 are converted to H.264 by the N100 graphics chip; camera work fell from about 32% to 8% of one CPU core. All five cameras checked on the NAS: live, photo, full quality, sound, keyframe every 1.00 s. Details and rollback: `docs/SETUP.md`, "Camera conversion on the NAS graphics chip".
   - Deployed with a restart (dashboard 200, all five streams 200): cameras added from Settings use the same conversion (`_h264_copy` in `cctv_probe.py`). 7 camera test files pass in a temporary venv.
@@ -18,7 +18,6 @@
 - **Not verified / risks:**
   - Tapo switch not pressed on the live page, and no timelapse tried since. Tapo alarm checks are now at least 1 s apart (`ONVIF_MIN_GAP` in `cctv_clients.py`, was about 11 a second with motion); live link checked, but a real person alert has not been seen since.
   - First scheduled runs of the reworked NAS jobs: Sun 2026-12-27 (01:15 to 04:50). Check `/mnt/cache_drive/appdata/rclone/logs/` and that no FAIL notification came.
-  - The user still has to set Immich's integrity checks to `45 4 * * 3` (Administration, Settings), or they wake the disk every night at 03:00.
   - Redis, PostgreSQL and go2rtc have a blank time zone (rebuilt with Unraid's `rebuild_container` from the command line); log times are 8 hours off.
   - CCTV grid not looked at in the app since the graphics chip switch, and no real camera added with the new source. cam_79 had one 5 s gap right after the restart (iPhones may need a reload); not seen again in a 35 s check.
   - The stream logins of cam_49 and cam_54 were printed in a Claude session's tool output on 2026-12-26 (not in git). Changing them is the user's choice; go2rtc and the dashboard need the new ones too.
