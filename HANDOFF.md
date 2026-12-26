@@ -1,7 +1,7 @@
 # HANDOFF
 
 - **Date:** 2026-12-26
-- **Current branch:** main (code at `749db82`, pushed and live on the Pi since 2026-12-26; later commits are docs only)
+- **Current branch:** main (code at `898b814`, pushed and live on the Pi since 2026-12-26; later commits are docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
   - Tapo switch (Settings → CCTV, "Tapo camera used for: CCTV | 3D printer"), live, now on CCTV. NAS: `cam_91_low` in `mediamtx.yml` is on demand (idle 0 pulls, opens in about 5 s, stops within about 66 s of the last viewer). Tapo alarm listener checked after the restart. Design: `docs/superpowers/specs/2026-12-26-tapo-use-switch-design.md`; rollback in `docs/SETUP.md`.
@@ -16,7 +16,7 @@
   - Deployed with a container rebuild (`med_reminder` was recreated too, running): page 200, real NAS read in 0.8 s from the container, 7 services up, 26 containers, no errors in the log.
 - **Files modified:** MikroTik: `mikrotik_overview.py`, `static/js/mikrotik_tab.js`, `static/css/mikrotik_tab.css`, `tests/test_mikrotik_overview.py`, `tests/mikrotik_tab.test.js`, `app.py`, `scripts.js`, `index.html`, compose. NAS: `nas_overview.py`, `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/{nas_overview,nas_backup,scripts}.js`, `static/css/{nas_tab,custom}.css`, `tests/test_nas_overview.py`, `tests/nas_overview.test.js`, `docs/`
 - **Not verified / risks:**
-  - Tapo switch not pressed on the live page, and no timelapse tried since. With motion in view, the Pi asked the Tapo for alarm events about 11 times a second (254 connections in 22 s); a short pause in `run_onvif_session` would cut that. Not changed.
+  - Tapo switch not pressed on the live page, and no timelapse tried since. Tapo alarm checks are now at least 1 s apart (`ONVIF_MIN_GAP` in `cctv_clients.py`, was about 11 a second with motion); live link checked, but a real person alert has not been seen since.
   - First scheduled runs of the reworked NAS jobs: Sun 2026-12-27 (01:15 to 04:50). Check `/mnt/cache_drive/appdata/rclone/logs/` and that no FAIL notification came.
   - The user still has to set Immich's integrity checks to `45 4 * * 3` (Administration, Settings), or they wake the disk every night at 03:00.
   - Redis, PostgreSQL and go2rtc have a blank time zone (rebuilt with Unraid's `rebuild_container` from the command line); log times are 8 hours off.
