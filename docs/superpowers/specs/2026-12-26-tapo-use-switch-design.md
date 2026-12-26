@@ -23,6 +23,8 @@ video is pulled all day by the NAS, and opening the Printers tab opens a second 
 (2) remove/add the camera on the NAS at each switch: interrupts all cameras each time.
 (3) hide in the pages only: saves almost nothing.
 
+**Changed later the same day:** NAS video is always on again, because on demand opened in 7.3 s (see `docs/SETUP.md`).
+
 **Not included:** automatic switching; on-demand video for the other cameras.
 
 ## Plan
