@@ -67,7 +67,7 @@ POLICY = {
 POLICY.update(dict.fromkeys((
     "/system_resources",  # footer on every screen
     "/api/glance", "/api/get_isp_status", "/api/pldt_icmp", "/api/dito/telemetry",
-    "/api/hotspot/profile", "/send_tuya_command", "/api/get_daily_wifi_codes",
+    "/api/hotspot/profile", "/send_tuya_command", "/api/quick_controls", "/api/get_daily_wifi_codes",
     "/api/spotify/play", "/api/spotify/commands", "/api/spotify/control", "/api/spotify/now",
     "/bms/graph_data", "/bms/history", "/solar/live", "/solar/graph_data",
     "/api/solar/health", "/api/solar/alarms", "/api/solar/trend", "/power/live", "/power/graph",
