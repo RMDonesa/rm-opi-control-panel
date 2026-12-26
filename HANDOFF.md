@@ -4,6 +4,8 @@
 - **Current branch:** main (code at `27f2f17`, pushed and live on the Pi since 2026-12-26; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
+  - NAS hard disk rests except Wed and Sun: daily backups moved to the SSD, other disk jobs to those two days, spin-down 1 hour. Billing, shop and daily upload run for real; SSD, hard disk and OneDrive copies match; Sunday's upload rehearsed (dry run). See `docs/SETUP.md`, "NAS hard disk sleeps except on disk days".
+  - Immich container time zone set to Asia/Manila (was blank, so nightly jobs ran at 11 AM).
   - CCTV conversion (NAS, live): cameras 54, 79 and 93 are converted to H.264 by the N100 graphics chip; camera work fell from about 32% to 8% of one CPU core. All five cameras checked on the NAS: live, photo, full quality, sound, keyframe every 1.00 s. Details and rollback: `docs/SETUP.md`, "Camera conversion on the NAS graphics chip".
   - Deployed with a restart (dashboard 200, all five streams 200): cameras added from Settings use the same conversion (`_h264_copy` in `cctv_probe.py`). 7 camera test files pass in a temporary venv.
   - NAS fan: quieter UGREEN curve, about 2600 RPM instead of 3400. 20 minutes of readings: CPU 70-73 C, main_data 42 C, NVMe 39-41 C. Old curve on the NAS: `/boot/config/plugins/ugreen-nas-control/fan.cfg.bak-20261226`.
@@ -13,6 +15,9 @@
   - Deployed with a container rebuild (`med_reminder` was recreated too, running): page 200, real NAS read in 0.8 s from the container, 7 services up, 26 containers, no errors in the log.
 - **Files modified:** MikroTik: `mikrotik_overview.py`, `static/js/mikrotik_tab.js`, `static/css/mikrotik_tab.css`, `tests/test_mikrotik_overview.py`, `tests/mikrotik_tab.test.js`, `app.py`, `scripts.js`, `index.html`, compose. NAS: `nas_overview.py`, `app.py`, `access_control.py`, `docker/docker-compose.yml`, `templates/index.html`, `static/js/{nas_overview,nas_backup,scripts}.js`, `static/css/{nas_tab,custom}.css`, `tests/test_nas_overview.py`, `tests/nas_overview.test.js`, `docs/`
 - **Not verified / risks:**
+  - First scheduled runs of the reworked NAS jobs: Sun 2026-12-27 (01:15 to 04:50). Check `/mnt/cache_drive/appdata/rclone/logs/` and that no FAIL notification came.
+  - The user still has to set Immich's integrity checks to `45 4 * * 3` (Administration, Settings), or they wake the disk every night at 03:00.
+  - Redis, PostgreSQL and go2rtc have a blank time zone (rebuilt with Unraid's `rebuild_container` from the command line); log times are 8 hours off.
   - CCTV grid not looked at in the app since the graphics chip switch, and no real camera added with the new source. cam_79 had one 5 s gap right after the restart (iPhones may need a reload); not seen again in a 35 s check.
   - The stream logins of cam_49 and cam_54 were printed in a Claude session's tool output on 2026-12-26 (not in git). Changing them is the user's choice; go2rtc and the dashboard need the new ones too.
   - MikroTik "To Home router" (`/upload_backup_to_mt`) probably fails: it logs in by password only, without `MT_SSH_KEY`, which the Home router refuses. Not tested. It always sends to Home. The backup list shows every file in `mikrotik/`, and scripts run on one tap; both left as they were.
