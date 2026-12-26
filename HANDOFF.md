@@ -1,11 +1,11 @@
 # HANDOFF
 
 - **Date:** 2026-12-26
-- **Current branch:** main, pushed. The Pi runs `d6885ac`; the merged `feat/cctv-new-cameras-gpu` is not deployed yet (only `cctv_probe.py` changes the app: plain restart)
+- **Current branch:** main (code at `27f2f17`, pushed and live on the Pi since 2026-12-26; this handoff note is newer, docs only)
 - **Last AI used:** Claude Code, Opus 5.6
 - **Completed & verified:**
   - CCTV conversion (NAS, live): cameras 54, 79 and 93 are converted to H.264 by the N100 graphics chip; camera work fell from about 32% to 8% of one CPU core. All five cameras checked on the NAS: live, photo, full quality, sound, keyframe every 1.00 s. Details and rollback: `docs/SETUP.md`, "Camera conversion on the NAS graphics chip".
-  - Merged, not deployed: cameras added from Settings use the same conversion (`_h264_copy` in `cctv_probe.py`). 7 camera test files pass in a temporary venv.
+  - Deployed with a restart (dashboard 200, all five streams 200): cameras added from Settings use the same conversion (`_h264_copy` in `cctv_probe.py`). 7 camera test files pass in a temporary venv.
   - NAS fan: quieter UGREEN curve, about 2600 RPM instead of 3400. 20 minutes of readings: CPU 70-73 C, main_data 42 C, NVMe 39-41 C. Old curve on the NAS: `/boot/config/plugins/ugreen-nas-control/fan.cfg.bak-20261226`.
   - Compact MikroTik tab: status, CPU, memory, temperature, devices online and priority scripts on top; other scripts, router details with ports, and backups behind arrows. `/mikrotik_info` now reads through `mikrotik_overview.py` (router API, read-only, every 60 s). Design: `docs/superpowers/specs/2026-12-25-mikrotik-tab-compact-design.md`. Deployed with a rebuild; the user confirmed Home and Redtop both look right on the live page.
   - Compact NAS tab: resources, 7 main services, all containers, OneDrive backup, controls and battery auto-shutdown behind arrows. New admin route `/nas/overview` (`nas_overview.py`) replaces `/nas/health`. Design: `docs/superpowers/specs/2026-12-25-nas-tab-compact-design.md`.
