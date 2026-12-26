@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 DVRIP_PORT = 34567
 TAPO_ONVIF_PORT = 2020
+ONVIF_MIN_GAP = 1.0  # seconds between checks: with motion in view the Tapo answers at once, ~11 times a second
 GO2RTC_STREAMS_URL = os.environ.get("GO2RTC_STREAMS_URL", "http://10.0.100.5:1984/api/streams")
 _HUMAN_KW = (
     "human", "pedestrian", "person", "intrusion", "linecross",
@@ -341,6 +342,7 @@ def run_onvif_session(ip: str, user: str, password: str,
                     last_renew = time.monotonic()
                 except Exception:
                     return 2.0
+            asked = time.monotonic()
             r = sess.post(sub_url, data=_soap_envelope(pull_act, sub_url, user, password, pull_body),
                           headers=headers, timeout=16)
             if r.status_code != 200 or ":Fault>" in r.text or "<Fault>" in r.text:
@@ -351,6 +353,9 @@ def run_onvif_session(ip: str, user: str, password: str,
                     on_event(kind, raw)
             elif "NotificationMessage" in r.text:
                 logger.info("[CCTV-ALARM] Unmatched Tapo ONVIF message: %s", re.sub(r"\s+", " ", r.text)[:300])
+            gap = ONVIF_MIN_GAP - (time.monotonic() - asked)
+            if gap > 0:
+                stop_event.wait(gap)
         return 3.0
     finally:
         sess.close()
