@@ -1,7 +1,9 @@
 """The list of CCTV cameras: the built-in ones plus those added in Settings → CCTV, in display order.
 
 File: config/cctv_cameras.json (only on the Pi, owner-only, holds the added cameras' logins):
-  {"order": ["cam_49", ...], "added": {"cam_60": {"name", "ip", "type", "user", "password"}}}
+  {"order": ["cam_49", ...], "added": {"cam_60": {"name", "ip", "type", "user", "password"}}, "tapo_use": "cctv"}
+The Tapo is moved between the living room and the 3D printer. While `tapo_use` is "printer" it stays in
+`cameras()` and keeps its settings, but `in_use()` is False and nothing on the CCTV side may use it.
 Everything that needs the camera list reads `cameras()`; logins come only from `creds()`.
 """
 import json
@@ -22,8 +24,11 @@ BUILTIN = {
     "cam_91": {"name": "Camera 91", "ip": "10.0.100.91", "type": "tapo", "enabled": True, "filter_mode": "default"},
 }
 
+TAPO_CAM = "cam_91"
+TAPO_USES = ("cctv", "printer")
+
 _lock = threading.RLock()
-_state = {"path": None, "order": [], "added": {}}
+_state = {"path": None, "order": [], "added": {}, "tapo_use": "cctv"}
 
 
 def _valid_added(cam) -> bool:
@@ -48,19 +53,20 @@ def setup(path: str):
         _state["added"] = {cid: cam for cid, cam in added.items()
                            if CAM_ID.fullmatch(cid) and cid not in BUILTIN and _valid_added(cam)}
         _state["order"] = [c for c in order if isinstance(c, str)]
+        _state["tapo_use"] = "printer" if raw.get("tapo_use") == "printer" else "cctv"
 
 
-def _save(order, added):
+def _save(order, added, tapo_use=None):
     """Write first, then use: a failed save leaves the running list as it was."""
-    path = _state["path"]
+    path, tapo_use = _state["path"], tapo_use or _state["tapo_use"]
     if path:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = f"{path}.tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump({"order": order, "added": added}, fh, indent=2)
+            json.dump({"order": order, "added": added, "tapo_use": tapo_use}, fh, indent=2)
         os.replace(tmp, path)
-    _state["order"], _state["added"] = order, added
+    _state["order"], _state["added"], _state["tapo_use"] = order, added, tapo_use
 
 
 def _ids(order, added) -> list:
@@ -83,6 +89,23 @@ def cameras() -> dict:
             out[cid] = {"name": cam["name"], "ip": cam["ip"], "type": cam["type"],
                         "enabled": True, "filter_mode": "default"}
         return out
+
+
+def tapo_use() -> str:
+    """"cctv" or "printer"."""
+    return _state["tapo_use"]
+
+
+def set_tapo_use(use: str):
+    if use not in TAPO_USES:
+        raise ValueError("Choose CCTV or 3D printer.")
+    with _lock:
+        _save(_state["order"], _state["added"], use)
+
+
+def in_use(cam_id: str) -> bool:
+    """False only for the Tapo while it is at the 3D printer."""
+    return cam_id != TAPO_CAM or _state["tapo_use"] == "cctv"
 
 
 def is_added(cam_id: str) -> bool:

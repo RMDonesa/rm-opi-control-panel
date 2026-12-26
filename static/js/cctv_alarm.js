@@ -160,7 +160,7 @@
     syncAdminVisibility(!!data.is_admin);
     const mode = data.mode || 'disarmed';
     const armedIds = data.armed_cameras || [];
-    const enabled = Object.values(data.cameras || {}).filter((c) => c.enabled);
+    const enabled = Object.values(data.cameras || {}).filter((c) => c.enabled && !c.away);
     if (data.armed_now) {
       if (mode === 'schedule') {
         const label = armedIds.length === 1 && data.cameras[armedIds[0]]
@@ -257,7 +257,7 @@
           '</select>' +
           '<div class="ca-cam-badges">' + armedBadge +
           '<span class="ca-cam-state ca-cam-state--' + cls + '" title="' + esc(c.message) + '">' +
-          '<span class="ca-dot"></span>' + esc(c.state) + '</span></div></div>';
+          '<span class="ca-dot"></span>' + esc(c.away ? 'at 3D printer' : c.state) + '</span></div></div>';
       }).join('');
     }
 

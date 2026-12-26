@@ -81,6 +81,9 @@ class Timelapse:
         return (f"Recording started. It stops by itself after {seconds // 60} minutes." if seconds
                 else "Recording started. Press Stop when the print is done."), True
 
+    def busy(self):
+        return self._state != "idle"
+
     def stop(self):
         with self._lock:
             if self._state != "recording":

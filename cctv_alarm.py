@@ -322,7 +322,8 @@ class CctvAlarmManager:
         if not self._started:
             return
         for cid, cam in self._config["cameras"].items():
-            if cam["enabled"] and cid not in self._workers:
+            wanted = cam["enabled"] and cctv_cameras.in_use(cid)
+            if wanted and cid not in self._workers:
                 stop_ev = threading.Event()
                 t = threading.Thread(
                     target=self._camera_loop, args=(cid, cam["ip"], cam["type"], stop_ev),
@@ -331,7 +332,7 @@ class CctvAlarmManager:
                 self._workers[cid] = (stop_ev, t)
                 self._set_cam_status(cid, "connecting", "Connecting...")
                 t.start()
-            elif not cam["enabled"] and cid in self._workers:
+            elif not wanted and cid in self._workers:
                 stop_ev, _ = self._workers.pop(cid)
                 stop_ev.set()
                 self._set_cam_status(cid, "disabled", "Disabled")
@@ -367,7 +368,7 @@ class CctvAlarmManager:
         with self._lock:
             cfg = copy.deepcopy(self._config)
             cam = cfg["cameras"].get(cam_id)
-            if not cam or not cam.get("enabled"):
+            if not cam or not cam.get("enabled") or not cctv_cameras.in_use(cam_id):
                 return "disabled"
             cam_name = cam["name"]
             self._cam_status.setdefault(cam_id, {}).update({"last_event_ts": ts, "last_event_kind": kind})
@@ -537,12 +538,15 @@ class CctvAlarmManager:
             cams = {}
             armed_cameras = []
             for cid, cam in cfg["cameras"].items():
-                active = get_active_methods(cfg, cid, now=now) if cam.get("enabled") else []
+                away = not cctv_cameras.in_use(cid)  # the Tapo, at the 3D printer
+                active = get_active_methods(cfg, cid, now=now) if cam.get("enabled") and not away else []
                 if active:
                     armed_cameras.append(cid)
                 cams[cid] = {
                     **cam, "id": cid,
                     **self._cam_status.get(cid, {"state": "connecting", "message": ""}),
+                    **({"state": "disabled", "message": "At the 3D printer"} if away else {}),
+                    "away": away,
                     "active_methods": active,
                     "armed_now": bool(active),
                 }
@@ -573,7 +577,7 @@ def status_for_role(status: dict, is_admin: bool) -> dict:
         cid: {
             "id": cam.get("id", cid),
             "name": cam.get("name", cid),
-            "enabled": bool(cam.get("enabled")),
+            "enabled": bool(cam.get("enabled")) and not cam.get("away"),
             "state": cam.get("state", "connecting"),
             "armed_now": bool(cam.get("armed_now")),
         }

@@ -5211,12 +5211,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let cam3dPollInterval = null;
 
+/** Settings → CCTV says where the Tapo is. The live view starts only while it is at the printer. */
+function applyTapoUse(use) {
+    const section = document.getElementById('cam3d-section');
+    const streamImg = document.getElementById('cam3d-live-stream');
+    if (!section || !streamImg) return;
+    const here = use !== 'cctv';
+    section.querySelector('.pr-cam3d__grid').hidden = !here;
+    section.querySelector('.pr-rec-pill').hidden = !here;
+    document.getElementById('cam3d-away-note').hidden = here;
+    if (here && !streamImg.getAttribute('src')) streamImg.src = '/api/camera/stream';
+    if (!here && streamImg.getAttribute('src')) streamImg.removeAttribute('src');
+
+    const source = document.getElementById('cam-source-elegoo-cc2');
+    const option = source && source.querySelector('option[value="tapo"]');
+    if (!option) return;
+    option.hidden = option.disabled = !here;
+    if (!here && source.value === 'tapo') {
+        source.value = 'builtin';
+        switchElegooCamSource();
+    }
+}
+
 function initCam3dTab() {
     const streamImg = document.getElementById('cam3d-live-stream');
     const placeholder = document.getElementById('cam3d-stream-placeholder');
     
     if (streamImg) {
-        streamImg.src = '/api/camera/stream';
         streamImg.onload = () => {
             if (placeholder) placeholder.classList.add('hidden');
             const dot = document.getElementById('cam3d-rec-dot');
@@ -5240,7 +5261,7 @@ function teardownCam3dTab() {
     const streamImg = document.getElementById('cam3d-live-stream');
     const placeholder = document.getElementById('cam3d-stream-placeholder');
     if (streamImg) {
-        streamImg.src = '';
+        streamImg.removeAttribute('src');
     }
     if (placeholder) placeholder.classList.remove('hidden');
     if (cam3dPollInterval) {
@@ -5254,7 +5275,10 @@ async function checkCam3dStatus() {
     try {
         const res = await fetch('/api/camera/timelapse_status');
         const data = await res.json();
-        
+        if (!res.ok) throw new Error(data.message || `Error ${res.status}`);
+        if (!isTabVisible('printers-tab') && !isTabVisible('cam3d-tab')) return; // left while waiting
+        applyTapoUse(data.tapo_use);
+
         const dot = document.getElementById('cam3d-rec-dot');
         const text = document.getElementById('cam3d-rec-text');
         const frameSpan = document.getElementById('cam3d-frame-count');
