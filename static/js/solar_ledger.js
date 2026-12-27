@@ -177,6 +177,7 @@
     if ($('sl-rate-sync')) $('sl-rate-sync').hidden = !canEdit;
     if ($('sl-cloud-sync')) $('sl-cloud-sync').hidden = !canEdit;
     renderSavings(data.savings || {}, canEdit);
+    if (window.solarRoi) window.solarRoi.render(data.roi, canEdit, load);
     renderBrownouts(data.brownouts || {});
   }
 

@@ -61,6 +61,7 @@ POLICY = {
     "/jw/settings": _READ_MEMBER,
     "/api/solar/cleanings": _READ_MEMBER,
     "/api/solar/rates": _READ_MEMBER,
+    "/api/solar/roi": _READ_MEMBER,
     "/api/cctv_tuya/config": _READ_MEMBER,
     "/api/cctv_cameras": _READ_MEMBER,
     "/api/alerts": _READ_MEMBER,
