@@ -140,6 +140,7 @@
       `${Number(sum.total_hours || 0).toFixed(1)} h total`, sum.total_backup_kwh ? `${m.fmtKwh(sum.total_backup_kwh)} carried` : '',
     ].filter(Boolean) : ['No outages ≥ 1 min logged']).join(' · ');
 
+    if ($('sl-bo-since')) $('sl-bo-since').textContent = bo.tracking_since ? `Since ${m.fmtDate(bo.tracking_since)}` : '';
     const g = m.fmtGlitchSummary(bo.glitches);
     $('sl-glitch-head').textContent = g.headline;
     $('sl-glitch-detail').textContent = g.detail;
@@ -173,6 +174,7 @@
     if ($('sl-admin-bar')) $('sl-admin-bar').hidden = !canEdit;
     $('sl-rate-open').hidden = !canEdit;
     if ($('sl-rate-sync')) $('sl-rate-sync').hidden = !canEdit;
+    if ($('sl-cloud-sync')) $('sl-cloud-sync').hidden = !canEdit;
     renderSavings(data.savings || {}, canEdit);
     renderBrownouts(data.brownouts || {});
   }
@@ -206,14 +208,13 @@
     finally { btn.disabled = false; }
   }
 
-  async function syncRates() {
-    const btn = $('sl-rate-sync');
+  async function runSync(btn, url, label, fmt) {
     const msg = $('sl-sync-msg');
     btn.disabled = true;
-    msg.textContent = 'Syncing SOCOTECO II…';
+    msg.textContent = label;
     msg.dataset.level = '';
     try {
-      msg.textContent = M().fmtSyncResult(await api('/api/solar/rates/sync', { method: 'POST' }));
+      msg.textContent = fmt(await api(url, { method: 'POST' }));
       await load();
     } catch (e) { msg.textContent = `Sync failed: ${e.message}`; msg.dataset.level = 'warn'; }
     finally { btn.disabled = false; }
@@ -234,7 +235,8 @@
         openRateForm(cur ? cur.month : null, cur ? cur.rate : null);
       } else closeRateForm();
     };
-    if ($('sl-rate-sync')) $('sl-rate-sync').onclick = syncRates;
+    if ($('sl-rate-sync')) $('sl-rate-sync').onclick = () => runSync($('sl-rate-sync'), '/api/solar/rates/sync', 'Syncing SOCOTECO II…', (r) => M().fmtSyncResult(r));
+    if ($('sl-cloud-sync')) $('sl-cloud-sync').onclick = () => runSync($('sl-cloud-sync'), '/api/solar/cloud/sync', 'Syncing GoodWe cloud…', (r) => M().fmtCloudSyncResult(r));
     $('sl-rate-cancel').onclick = closeRateForm;
     $('sl-rate-form').onsubmit = saveRate;
     new MutationObserver(() => { if (visible()) load(); }).observe($('solar-tab'), { attributes: true, attributeFilter: ['class'] });

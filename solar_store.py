@@ -25,8 +25,9 @@ class SolarStore:
             db.execute("CREATE TABLE IF NOT EXISTS weather (date TEXT PRIMARY KEY, payload TEXT) WITHOUT ROWID")
             db.execute("CREATE TABLE IF NOT EXISTS cleaning_events (id INTEGER PRIMARY KEY, date TEXT, notes TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS status_log (t TEXT, badge TEXT, advice TEXT)")
-            db.execute("CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY, code TEXT, title TEXT, started TEXT, ended TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY, code TEXT, title TEXT, started TEXT, ended TEXT, source TEXT DEFAULT 'local', external_id TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS electricity_rates (month TEXT PRIMARY KEY, php_per_kwh REAL NOT NULL, note TEXT, source TEXT DEFAULT 'manual') WITHOUT ROWID")
+            db.execute("CREATE TABLE IF NOT EXISTS cloud_daily (date TEXT PRIMARY KEY, pv_kwh REAL, load_kwh REAL, self_kwh REAL, grid_import_kwh REAL, grid_export_kwh REAL, batt_charge_kwh REAL, batt_discharge_kwh REAL) WITHOUT ROWID")
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
             have = {r[1] for r in db.execute("PRAGMA table_info(daily)")}
             for col in DAILY_COLS:
@@ -35,6 +36,11 @@ class SolarStore:
             rate_cols = {r[1] for r in db.execute("PRAGMA table_info(electricity_rates)")}
             if "source" not in rate_cols:
                 db.execute("ALTER TABLE electricity_rates ADD COLUMN source TEXT DEFAULT 'manual'")
+            alarm_cols = {r[1] for r in db.execute("PRAGMA table_info(alarms)")}
+            if "source" not in alarm_cols:
+                db.execute("ALTER TABLE alarms ADD COLUMN source TEXT DEFAULT 'local'")
+            if "external_id" not in alarm_cols:
+                db.execute("ALTER TABLE alarms ADD COLUMN external_id TEXT")
 
     def _open(self):
         """Locked connection that commits on success and always closes."""
@@ -194,6 +200,81 @@ class SolarStore:
     def close_alarm(self, alarm_id, when):
         with self._open() as db:
             db.execute("UPDATE alarms SET ended = ? WHERE id = ?", (when.strftime(STAMP), alarm_id))
+
+    def import_cloud_alarms(self, rows, match_window_min=5):
+        """Insert cloud alarms deduplicated by external_id or same code within +/-match_window_min."""
+        added, updated = 0, 0
+        with self._open() as db:
+            existing = [dict(r) for r in db.execute("SELECT id, code, started, ended, external_id FROM alarms")]
+            by_ext = {r["external_id"]: r for r in existing if r.get("external_id")}
+            by_code = {}
+            for r in existing:
+                try:
+                    by_code.setdefault(r["code"], []).append((datetime.strptime(r["started"], STAMP), r))
+                except (TypeError, ValueError):
+                    pass
+            for item in rows:
+                ext = item.get("external_id")
+                if ext and ext in by_ext:
+                    prev = by_ext[ext]
+                    if prev.get("ended") is None and item.get("ended"):
+                        db.execute("UPDATE alarms SET ended = ? WHERE id = ?", (item["ended"], prev["id"]))
+                        prev["ended"] = item["ended"]
+                        updated += 1
+                    continue
+                try:
+                    st = datetime.strptime(item["started"], STAMP)
+                except (TypeError, ValueError):
+                    continue
+                near = any(abs((st - t).total_seconds()) <= match_window_min * 60 for t, _ in by_code.get(item["code"], ()))
+                if near:
+                    continue
+                cur = db.execute(
+                    "INSERT INTO alarms (code, title, started, ended, source, external_id) VALUES (?, ?, ?, ?, 'cloud', ?)",
+                    (item["code"], item["title"], item["started"], item.get("ended"), ext),
+                )
+                rec = {"id": cur.lastrowid, "code": item["code"], "started": item["started"],
+                       "ended": item.get("ended"), "external_id": ext}
+                if ext:
+                    by_ext[ext] = rec
+                by_code.setdefault(item["code"], []).append((st, rec))
+                added += 1
+        return added, updated
+
+    def save_cloud_daily(self, rows):
+        cols = ("date", "pv_kwh", "load_kwh", "self_kwh", "grid_import_kwh", "grid_export_kwh", "batt_charge_kwh", "batt_discharge_kwh")
+        with self._open() as db:
+            db.executemany(
+                f"INSERT OR REPLACE INTO cloud_daily ({', '.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                [[r.get(c) for c in cols] for r in rows],
+            )
+
+    def cloud_daily(self, since=""):
+        with self._open() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM cloud_daily WHERE date >= ? ORDER BY date", (since,))]
+
+    def fill_daily_from_cloud(self, rows, today_iso):
+        """Fill missing past daily rows (or NULL self_kwh) from cloud_daily without overwriting local data."""
+        filled = 0
+        with self._open() as db:
+            existing = {r[0]: r[1] for r in db.execute("SELECT date, self_kwh FROM daily")}
+            for r in rows:
+                d, sk = r.get("date"), r.get("self_kwh")
+                if not d or d >= today_iso or sk is None:
+                    continue
+                gk = r.get("grid_import_kwh") or 0.0
+                if d not in existing:
+                    db.execute(
+                        "INSERT INTO daily (date, kwh, self_kwh, grid_import_kwh, samples) VALUES (?, ?, ?, ?, 0)",
+                        (d, r.get("pv_kwh"), sk, gk),
+                    )
+                    existing[d] = sk
+                    filled += 1
+                elif existing[d] is None:
+                    db.execute("UPDATE daily SET self_kwh = ?, grid_import_kwh = ? WHERE date = ?", (sk, gk, d))
+                    existing[d] = sk
+                    filled += 1
+        return filled
 
     def meta(self, key, value=None):
         with self._open() as db:

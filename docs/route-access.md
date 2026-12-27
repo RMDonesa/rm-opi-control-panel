@@ -145,6 +145,7 @@ The two webhooks also accept an admin login, so the test buttons keep working.
 | `/api/solar/cleanings/<int:event_id>` | DELETE | UI | admin |
 | `/api/solar/rates/<month>` | DELETE | UI | added 2026-12-27: admin |
 | `/api/solar/rates/sync` | POST | UI | added 2026-12-27: admin (fetches socoteco2.com) |
+| `/api/solar/cloud/sync` | POST | UI | added 2026-12-27: admin (backfills SEMS+ alarms & cloud_daily) |
 | `/power/rescan` | POST | UI | open |
 | `/nas/control` | POST | UI | open |
 | `/nas/overview` | GET | UI | admin |

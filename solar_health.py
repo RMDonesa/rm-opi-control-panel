@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, jsonify, request, session
 
 import goodwe_local
+import sems_history
 import socoteco_rates
 import solar_alarms
 import solar_ledger
@@ -45,6 +46,15 @@ def _try_sync_rates(store):
         logger.warning("[SOLAR RATES] Auto-sync skipped: %s", exc)
 
 
+def _try_sync_cloud_history(store, cloud):
+    try:
+        res = sems_history.sync_cloud_history(store, cloud)
+        logger.info("[SOLAR CLOUD] Synced %d alarms (+%d new), %d cloud days (+%d daily filled)",
+                    res["alarms_fetched"], res["alarms_added"], res["cloud_days"], res["daily_filled"])
+    except Exception as exc:
+        logger.warning("[SOLAR CLOUD] History sync skipped: %s", exc)
+
+
 def setup(app, solar_dir, cloud, active=lambda: True, channels=lambda *_: {}):
     """Create the store and source, register routes, start threads. Returns the SolarSource."""
     store = SolarStore(os.path.join(solar_dir, "solar_metrics.db"))
@@ -55,7 +65,7 @@ def setup(app, solar_dir, cloud, active=lambda: True, channels=lambda *_: {}):
         tracker.process(reading)
         recorder.add(reading)
     source = SolarSource(None, cloud, record)
-    _state.update(store=store, recorder=recorder, source=source, channels=channels)
+    _state.update(store=store, recorder=recorder, source=source, cloud=cloud, channels=channels)
     app.register_blueprint(bp)
     threading.Thread(target=_poll_loop, args=(source, active), daemon=True).start()
     threading.Thread(target=_upkeep_loop, args=(store, recorder, cloud, solar_dir), daemon=True).start()
@@ -107,6 +117,7 @@ def _upkeep_loop(store, recorder, cloud, solar_dir):
                 recorder.fill_gaps(cloud, 5)
                 store.prune(datetime.now())
                 _try_sync_rates(store)
+                _try_sync_cloud_history(store, cloud)
                 store.backup()
                 last_day = today
             recorder.rollup([(today - timedelta(days=1)).isoformat(), today.isoformat()])
@@ -292,5 +303,16 @@ def sync_solar_rates():
     try:
         res = socoteco_rates.sync_rates(_state["store"])
     except socoteco_rates.SocotecoFetchError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 502
+    return jsonify({"status": "success", **res})
+
+
+@bp.route("/api/solar/cloud/sync", methods=["POST"])
+def sync_solar_cloud():
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    try:
+        res = sems_history.sync_cloud_history(_state["store"], _state.get("cloud"), full=True)
+    except sems_history.CloudHistoryError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 502
     return jsonify({"status": "success", **res})

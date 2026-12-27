@@ -30,9 +30,9 @@ function mountLedger(fetchImpl, confirmImpl = () => true) {
   const ids = [
     'solar-tab', 'solar-ledger', 'sl-state', 'sl-month-label', 'sl-month-php', 'sl-month-sub',
     'sl-life-php', 'sl-life-sub', 'sl-bo-count', 'sl-bo-sub', 'sl-rate-hint', 'sl-admin-bar', 'sl-rate-open',
-    'sl-rate-sync', 'sl-sync-msg', 'sl-rate-form', 'sl-rate-month', 'sl-rate-val', 'sl-rate-note', 'sl-rate-err',
-    'sl-rate-save', 'sl-rate-cancel', 'sl-months', 'sl-rates-wrap', 'sl-rates-title', 'sl-rates',
-    'sl-glitch-head', 'sl-glitch-detail', 'sl-bo-list', 'sl-bo-older', 'sl-bo-older-title', 'sl-bo-older-list',
+    'sl-rate-sync', 'sl-cloud-sync', 'sl-sync-msg', 'sl-rate-form', 'sl-rate-month', 'sl-rate-val', 'sl-rate-note',
+    'sl-rate-err', 'sl-rate-save', 'sl-rate-cancel', 'sl-months', 'sl-rates-wrap', 'sl-rates-title', 'sl-rates',
+    'sl-bo-since', 'sl-glitch-head', 'sl-glitch-detail', 'sl-bo-list', 'sl-bo-older', 'sl-bo-older-title', 'sl-bo-older-list',
   ];
   const nodes = Object.fromEntries(ids.map((id) => [id, makeNode('div')]));
   nodes['solar-ledger'].dataset.state = 'loading';
@@ -98,9 +98,11 @@ test('formats PHP amounts, rates, kWh, and watts cleanly', () => {
 
 test('formats months, durations, windows, and SoC ranges', () => {
   assert.equal(m.fmtMonth('2026-12'), 'Dec 2026');
+  assert.equal(m.fmtDate('2026-04-17'), 'Apr 17, 2026');
   assert.equal(m.fmtDuration(48), '48 min');
   assert.equal(m.fmtDuration(60), '1h');
   assert.equal(m.fmtDuration(125), '2h 05m');
+  assert.equal(m.fmtDuration(1710), '28h 30m');
   assert.equal(m.fmtWindow({ started: '2026-12-26 14:14', ended: '2026-12-26 15:02', ongoing: false }), 'Dec 26, 2:14 PM – 3:02 PM');
   assert.equal(m.fmtWindow({ started: '2026-12-26 23:40', ended: '2026-12-27 00:20', ongoing: false }), 'Dec 26, 11:40 PM – Dec 27, 12:20 AM');
   assert.equal(m.fmtWindow({ started: '2026-12-27 10:02', ended: null, ongoing: true }), 'Ongoing since Dec 27, 10:02 AM');
@@ -166,6 +168,21 @@ test('controller renders admin vs member views, brownout overflow, glitches, and
   await syncNodes['sl-rate-sync'].onclick();
   assert.equal(syncCalls[1][0], '/api/solar/rates/sync');
   assert.equal(syncNodes['sl-sync-msg'].textContent, 'Synced 35 of 36 months · latest Dec 2026 (₱11.6799/kWh) · kept 1 manual');
+
+  // Admin clicks Sync GoodWe cloud
+  const cloudCalls = [];
+  const { nodes: cloudNodes } = mountLedger(async (url, opts) => {
+    cloudCalls.push([url, opts]);
+    if (url === '/api/solar/cloud/sync') {
+      return { ok: true, status: 200, json: async () => ({ status: 'success', since: '2026-04-17', alarms_added: 12, cloud_days: 255, daily_filled: 19 }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ...SAMPLE_PAYLOAD, brownouts: { ...SAMPLE_PAYLOAD.brownouts, tracking_since: '2026-04-17' } }) };
+  });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(cloudNodes['sl-bo-since'].textContent, 'Since Apr 17, 2026');
+  await cloudNodes['sl-cloud-sync'].onclick();
+  assert.equal(cloudCalls[1][0], '/api/solar/cloud/sync');
+  assert.equal(cloudNodes['sl-sync-msg'].textContent, 'GoodWe cloud synced since Apr 17, 2026: +12 alarms, 255 archive days · +19 daily filled');
 });
 
 test('controller shows error on initial failure and stale when a later refresh fails', async () => {

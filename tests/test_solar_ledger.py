@@ -236,6 +236,17 @@ class TestBrownoutsAndGlitches(unittest.TestCase):
         self.assertEqual((ev["start_soc"], ev["min_soc"], ev["peak_load_w"]), (90.0, 81.0, 1200))
         self.assertGreater(ev["backup_kwh"], 0.25)
 
+    def test_dense_1min_csv_samples_do_not_double_count_backup_kwh(self):
+        # 10 one-minute samples at 1200 W over a 10-min brownout = 0.20 kWh (not 5x = 1.00 kWh!)
+        self.store.add_samples([
+            {"t": datetime(2026, 6, 8, 6, m), "pv_w": 0.0, "soc": 80.0 - m * 0.2, "load_w": 1200.0, "grid_w": 0.0}
+            for m in range(10)
+        ])
+        alarms = [{"id": 1, "code": "inv:9", "title": "Grid power lost",
+                   "started": "2026-06-08 06:00", "ended": "2026-06-08 06:10"}]
+        ev, = build_brownouts(alarms, self.store.samples_between, datetime(2026, 12, 27, 12, 0))["events"]
+        self.assertEqual((ev["duration_min"], ev["backup_kwh"]), (10, 0.2))
+
 
 if __name__ == "__main__":
     unittest.main()

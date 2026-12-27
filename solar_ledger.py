@@ -180,13 +180,14 @@ def build_brownouts(alarms, fetch_samples, now, pending_samples=None):
         socs = [float(r["soc"]) for r in rows if r.get("soc") is not None]
         loads = [max(0.0, float(r["load_w"])) for r in rows if r.get("load_w") is not None]
         backup_wh, load_buckets = 0.0, 0
-        for r in rows:
+        for idx, r in enumerate(rows):
             if r.get("load_w") is None:
                 continue
-            secs = (min(r["t"] + timedelta(minutes=BUCKET_MIN), end) - max(r["t"], start)).total_seconds()
+            cap = r["t"] + timedelta(minutes=BUCKET_MIN)
+            b_end = min(cap, rows[idx + 1]["t"]) if idx + 1 < len(rows) else cap
+            secs = (min(b_end, end) - max(r["t"], start)).total_seconds()
             if secs > 0:
-                backup_wh += max(0.0, float(r["load_w"])) * secs / 3600.0
-                load_buckets += 1
+                backup_wh, load_buckets = backup_wh + max(0.0, float(r["load_w"])) * secs / 3600.0, load_buckets + 1
         events.append({
             "id": a.get("id"), "started": a["started"], "ended": a.get("ended"), "ongoing": ongoing,
             "duration_min": max(1, int(round(dur_secs / 60.0))),
@@ -242,7 +243,7 @@ def build_ledger(store, recorder=None, now=None):
     )
     savings = build_savings(store.daily(), store.rates(), now.date(), today_samples=today_merged)
     savings["rates_synced_at"] = store.meta("socoteco_rates_synced")
-    return {
-        "savings": savings,
-        "brownouts": build_brownouts(store.alarms_by_codes(GRID_LEDGER_CODES), store.samples_between, now, pending_samples=pending),
-    }
+    brownouts = build_brownouts(store.alarms_by_codes(GRID_LEDGER_CODES), store.samples_between, now, pending_samples=pending)
+    brownouts["tracking_since"] = store.meta("station_created") or (brownouts["events"][-1]["started"][:10] if brownouts["events"] else None)
+    brownouts["cloud_synced_at"] = store.meta("cloud_history_synced")
+    return {"savings": savings, "brownouts": brownouts}
