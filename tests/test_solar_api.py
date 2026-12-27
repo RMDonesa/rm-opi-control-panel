@@ -92,6 +92,13 @@ class TestApi(unittest.TestCase):
             syn = self.client.post("/api/solar/rates/sync")
             self.assertEqual((syn.status_code, syn.json["saved"]), (200, 12))
 
+        with mock.patch("sems_history.sync_cloud_history", return_value={"since": "2026-04-17", "alarms_fetched": 72, "alarms_added": 10, "alarms_updated": 0, "cloud_days": 250, "daily_filled": 19, "synced_at": "2026-12-27T14:00"}):
+            self.sign_in("member")
+            self.assertEqual(self.client.post("/api/solar/cloud/sync").status_code, 403)
+            self.sign_in("admin")
+            cs = self.client.post("/api/solar/cloud/sync")
+            self.assertEqual((cs.status_code, cs.json["alarms_added"]), (200, 10))
+
 
 if __name__ == "__main__":
     unittest.main()

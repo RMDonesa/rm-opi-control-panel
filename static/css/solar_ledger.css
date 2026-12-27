@@ -26,6 +26,7 @@
 .sl__form-note { font-size: .75rem; color: var(--ink-3); margin: 0; }
 .sl__subhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 16px 0 8px; }
 .sl__subhead h4 { font-size: .875rem; font-weight: 700; margin: 0; color: var(--ink); }
+.sl__since { font-size: .75rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .sl__list { list-style: none; margin: 0; padding: 0; }
 .sl__empty { font-size: .8125rem; color: var(--ink-2); padding: 10px 0; border-top: 1px solid var(--rule); }
 .sl__mrow { border-top: 1px solid var(--rule); padding: 10px 0; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }

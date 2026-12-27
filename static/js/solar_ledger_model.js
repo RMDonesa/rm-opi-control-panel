@@ -45,6 +45,13 @@
     return name ? `${name} ${m[1]}` : ym;
   }
 
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return String(iso || '');
+    const name = MONTHS[Number(m[2]) - 1];
+    return name ? `${name} ${Number(m[3])}, ${m[1]}` : iso;
+  }
+
   function fmtDuration(mins) {
     const n = Math.max(1, Math.round(Number(mins) || 0));
     if (n < 60) return `${n} min`;
@@ -107,9 +114,16 @@
     return `Synced ${res.saved} of ${res.fetched} months${latest}${kept}`;
   }
 
+  function fmtCloudSyncResult(res) {
+    if (!res) return '';
+    const since = res.since ? ` since ${fmtDate(res.since)}` : '';
+    const daily = res.daily_filled ? ` · +${res.daily_filled} daily filled` : '';
+    return `GoodWe cloud synced${since}: +${res.alarms_added || 0} alarms, ${res.cloud_days || 0} archive days${daily}`;
+  }
+
   const api = {
-    comma, fmtPhp, fmtRate, fmtKwh, fmtWatts, fmtMonth,
-    fmtDuration, fmtStamp, fmtWindow, fmtSocRange, fmtGlitchSummary, fmtSyncResult,
+    comma, fmtPhp, fmtRate, fmtKwh, fmtWatts, fmtMonth, fmtDate,
+    fmtDuration, fmtStamp, fmtWindow, fmtSocRange, fmtGlitchSummary, fmtSyncResult, fmtCloudSyncResult,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.solarLedgerModel = api;

@@ -85,6 +85,24 @@ class DirectSEMS:
             "user-agent": self.user_agent
         }
 
+    def _signed_headers(self):
+        headers = self._get_headers()
+        ms = round(time.time() * 1000)
+        uid, tok = self.token_data.get("uid", ""), self.token_data.get("token", "")
+        sig = hashlib.sha256(f"{ms}@{uid}@{tok}".encode()).hexdigest()
+        headers["X-Signature"] = base64.b64encode(f"{sig}@{ms}".encode()).decode()
+        return headers
+
+    def _post_sems(self, path, body, params=None, timeout=20, retry=True):
+        if (not self.token_data or time.time() - self.token_time > 1800) and not self.login():
+            return None
+        url = f"https://hk-gateway.semsportal.com/web/sems{path}"
+        res = requests.post(url, params=params, json=body, headers=self._signed_headers(), timeout=timeout).json()
+        if res.get("code") in ("C0602", "100002") and retry:
+            self.token_data = None
+            return self._post_sems(path, body, params=params, timeout=timeout, retry=False)
+        return res.get("data") if res.get("code") in ("0", "00000") else None
+
     def get_station_data(self, retry=True):
         if not self.token_data or (time.time() - self.token_time > 1800):
             if not self.login():
@@ -261,3 +279,35 @@ class DirectSEMS:
         r = requests.post("https://hk-gateway.semsportal.com/web/sems/sems-plant/api/v1/hems/power/statisticsAndPreV2",
                           json=body, headers=self._get_headers(), timeout=20).json()
         return {e.get("item"): e.get("powerData", []) for e in (r.get("data") or {}).get("dataList", [])}
+
+    def get_station_info(self):
+        """Station metadata including createTime (install date)."""
+        return self._post_sems("/sems-plant/api/app/v2/stations/basic/info", {}, params={"stationId": self.system_id}) or {}
+
+    def get_alarms(self, start_date, end_date, page_size=50, max_pages=20):
+        """Paginated alarm history for [start_date, end_date] ('YYYY-MM-DD')."""
+        out, page = [], 1
+        while page <= max_pages:
+            data = self._post_sems("/sems-alarm/api/v2/alarm/page", {
+                "pageIndex": page, "pageSize": page_size, "stationIds": [self.system_id],
+                "startTime": f"{start_date} 00:00:00", "endTime": f"{end_date} 23:59:59",
+            })
+            if not isinstance(data, dict):
+                break
+            rows = data.get("dataList") or []
+            out.extend(rows)
+            total = int(data.get("total") or 0)
+            if not rows or len(out) >= total:
+                break
+            page += 1
+        return out
+
+    def get_daily_stats(self, start_date, end_date):
+        """Daily energy totals (kWh) within a single calendar year: PV, load, self-use, grid, battery."""
+        items = ["proSystemTotalStats", "proConsumStats", "proSelfConsumStats",
+                 "proPurchaseStats", "proGridStats", "proCharStats", "proDischarStats"]
+        data = self._post_sems("/sems-plant/api/stations/statistics", {
+            "stationId": self.system_id, "isReport": False, "dimension": "day", "items": items,
+            "startTime": f"{start_date} 00:00:00", "endTime": f"{end_date} 23:59:59",
+        })
+        return (data or {}).get("dataList") or []
