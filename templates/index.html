@@ -95,6 +95,7 @@
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/solar_ledger_model.js?v=1" defer></script>
   <script src="/static/js/solar_ledger.js?v=1" defer></script>
+  <script src="/static/js/solar_graph_nav.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
   <script src="/static/js/alert_routes.js?v=1" defer></script>
   <script src="/static/js/tts_speak.js?v=3" defer></script>
@@ -465,7 +466,7 @@
         <div class="home__meta">
             <span id="solar-status-badge" class="status-pill">Waiting for inverter…</span>
             <span id="solar-last-updated" class="home__time"></span>
-            <button id="btn-refresh-solar" onclick="loadSolarGraph()" class="btn btn--ghost">Refresh graph</button>
+            <button id="btn-refresh-solar" onclick="loadSolarGraph(true)" class="btn btn--ghost">Refresh graph</button>
         </div>
     </div>
 
@@ -676,6 +677,17 @@
             <p class="text-xs font-mono text-yellow-400 font-bold truncate"><span id="solar-work-mode">Loading...</span></p>
             <p class="text-xs text-gray-400 mt-1">Discharge Limit: <span id="solar-bms-discharge">225</span>A</p>
         </div>
+    </div>
+
+    <!-- Solar graph day navigator (solar_graph_nav.js) -->
+    <div id="solar-graph-nav" class="sg-nav" aria-label="Solar graph date navigation">
+        <div class="sg-nav__controls">
+            <button type="button" id="sg-prev" class="btn btn--ghost sg-nav__btn" aria-label="Previous day">◀</button>
+            <input type="date" id="sg-date" class="sg-nav__date" aria-label="Select solar graph date">
+            <button type="button" id="sg-next" class="btn btn--ghost sg-nav__btn" aria-label="Next day" disabled>▶</button>
+            <button type="button" id="sg-live" class="btn btn--ghost sg-nav__live" aria-pressed="true">Live 24h</button>
+        </div>
+        <span id="sg-status" class="sg-nav__status" role="status">Last 24 hours</span>
     </div>
 
     <!-- Chart Toggle Chips -->

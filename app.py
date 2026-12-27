@@ -2923,6 +2923,17 @@ def get_solar_live_data():
 
 @app.route('/solar/graph_data', methods=['GET'])
 def get_solar_graph_data():
+    day = (request.args.get("date") or "").strip()
+    if day:
+        try:
+            datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"status": "error", "message": "Enter a valid date (YYYY-MM-DD)"}), 400
+        rows, min_day = solar_health.day_graph(day)
+        resp = jsonify(rows)
+        if min_day:
+            resp.headers["X-Solar-Min-Date"] = min_day
+        return resp
     sanitized = []
     # Only the last 24h: after a restart the cache is refilled from the CSV tail,
     # which can be weeks old and would pin the time axis to stale dates.
@@ -2979,7 +2990,13 @@ def get_solar_graph_data():
         except Exception as parse_e:
             logger.error(f"[SOLAR GRAPH DATA] Row parse error: {parse_e}")
             continue
-    return jsonify(sanitized)
+    resp = jsonify(sanitized)
+    store = solar_health.get_store()
+    if store is not None:
+        min_day = store.sample_date_bounds()[0]
+        if min_day:
+            resp.headers["X-Solar-Min-Date"] = min_day
+    return resp
 
 # ==============================================================================
 # 8. LIVE TELEMETRY SWITCH OVERLAYS (CCTV Map Actions)

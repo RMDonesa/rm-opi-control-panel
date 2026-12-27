@@ -54,7 +54,16 @@
 .sl__btop strong { color: var(--ink); }
 .sl__bdur { font-size: .8125rem; font-weight: 700; color: var(--warn); }
 .sl__brow[data-ongoing="true"] .sl__bdur { color: var(--bad); }
-.sl__bstats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .75rem; color: var(--ink-2); }
+.sl__bstats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .75rem; color: var(--ink-2); align-items: baseline; }
+/* Solar graph day navigator (solar_graph_nav.js) */
+.sg-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px; scroll-margin-top: 112px; }
+.sg-nav__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sg-nav__btn { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: .875rem; }
+.sg-nav__date { min-height: 44px; padding: 0 10px; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.sg-nav__live { min-height: 44px; padding: 0 12px; font-size: .8125rem; }
+.sg-nav__live[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); font-weight: 700; border-color: var(--ink-3); }
+.sg-nav__status { font-size: .75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sg-nav__status[data-level="warn"] { color: var(--warn); }
 @media (min-width: 640px) {
   .sl__mrow { grid-template-columns: 180px 1fr; align-items: baseline; gap: 8px 16px; }
   .sl__mmeta { justify-content: flex-end; }
