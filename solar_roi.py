@@ -128,10 +128,13 @@ def _payback_block(saved_php, capex, eff_months, today):
         breakeven = (today + timedelta(days=round(rem_months * DAYS_PER_MONTH))).strftime("%Y-%m") if rem_months <= 1200 else None
     else:
         payback_yrs, breakeven = None, None
-    return {
+    out = {
         "saved_php": saved, "remaining_php": remaining, "pct": pct, "paid_back": paid_back,
         "avg_monthly_php": avg_mo, "payback_years": payback_yrs, "breakeven_month": breakeven,
     }
+    if not paid_back and avg_mo <= 0:
+        out["below_baseline"] = True
+    return out
 
 
 def build_roi(savings, config, today):
@@ -185,4 +188,27 @@ def build_roi(savings, config, today):
         "actual_usage": actual,
         "vs_old_bill": vs_old,
         "lifestyle_bonus_monthly_php": bonus,
+    }
+
+
+def redact_for_member(roi):
+    """Strip CAPEX and peso amounts for non-admin members; keep % progress and payback years only."""
+    cfg = roi.get("config") or {}
+
+    def _strip(block):
+        out = {k: block.get(k) for k in ("pct", "paid_back", "payback_years", "breakeven_month")}
+        if block.get("below_baseline"):
+            out["below_baseline"] = True
+        return out
+
+    return {
+        "amounts_hidden": True,
+        "config": {
+            "baseline_kwh_month": cfg.get("baseline_kwh_month"),
+            "summer_boost_pct": cfg.get("summer_boost_pct"),
+        },
+        "eff_months": roi.get("eff_months"),
+        "actual_usage": _strip(roi.get("actual_usage") or {}),
+        "vs_old_bill": _strip(roi.get("vs_old_bill") or {}),
+        "lifestyle_bonus_monthly_php": None,
     }

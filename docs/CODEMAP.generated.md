@@ -4,21 +4,21 @@ Made by `python3 scripts/codemap.py`. Line numbers are exact as of the last run.
 Use it with grep: `grep -n solar docs/CODEMAP.generated.md`, then read only that line range in the source.
 Feature-level map: `docs/CODEMAP.md`.
 
-## access_control.py (282 lines)
+## access_control.py (281 lines)
 
 **Other top-level functions**
 
-- 152 `level_for()`
-- 159 `same_origin()`
-- 170 `_token_ok()`
-- 180 `_grace_group()`
-- 188 `_home_page_origin()`
-- 200 `_log_grace()`
-- 208 `_deny()`
-- 212 `_check_device()`
-- 233 `check_access()`
-- 253 `add_security_headers()`
-- 279 `init_app()`
+- 151 `level_for()`
+- 158 `same_origin()`
+- 169 `_token_ok()`
+- 179 `_grace_group()`
+- 187 `_home_page_origin()`
+- 199 `_log_grace()`
+- 207 `_deny()`
+- 211 `_check_device()`
+- 232 `check_access()`
+- 252 `add_security_headers()`
+- 278 `init_app()`
 
 
 ## alert_routes.py (221 lines)
@@ -962,7 +962,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 113 `summarise_day()`
 
 
-## solar_health.py (354 lines)
+## solar_health.py (357 lines)
 
 **Other top-level functions**
 
@@ -985,11 +985,11 @@ Feature-level map: `docs/CODEMAP.md`.
 - 244 `solar_cleanings()`
 - 264 `delete_solar_cleaning()`
 - 273 `solar_ledger_view()`
-- 286 `solar_rates()`
-- 307 `delete_solar_rate()`
-- 319 `sync_solar_rates()`
-- 330 `sync_solar_cloud()`
-- 341 `solar_roi_settings()`
+- 289 `solar_rates()`
+- 310 `delete_solar_rate()`
+- 322 `sync_solar_rates()`
+- 333 `sync_solar_cloud()`
+- 344 `solar_roi_settings()`
 
 **Background threads started**
 
@@ -1058,7 +1058,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 47 `curve_samples()`
 
 
-## solar_roi.py (189 lines)
+## solar_roi.py (215 lines)
 
 **Other top-level functions**
 
@@ -1069,7 +1069,8 @@ Feature-level map: `docs/CODEMAP.md`.
 - 92 `save_roi_config()`
 - 104 `_month_days()`
 - 112 `_payback_block()`
-- 137 `build_roi()`
+- 140 `build_roi()`
+- 194 `redact_for_member()`
 
 
 ## solar_source.py (100 lines)
@@ -1595,7 +1596,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_solar_alarms.py (143 lines)
 
 
-## tests/test_solar_api.py (130 lines)
+## tests/test_solar_api.py (138 lines)
 
 
 ## tests/test_solar_forecast.py (89 lines)
@@ -1631,7 +1632,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_solar_recorder.py (65 lines)
 
 
-## tests/test_solar_roi.py (199 lines)
+## tests/test_solar_roi.py (224 lines)
 
 
 ## tests/test_solar_source.py (96 lines)
@@ -1749,7 +1750,7 @@ Feature-level map: `docs/CODEMAP.md`.
 
 | File | Lines | Page title |
 | --- | --- | --- |
-| `access_control.py` | 282 |  |
+| `access_control.py` | 281 |  |
 | `alert_routes.py` | 221 |  |
 | `app.py` | 6691 |  |
 | `asset_bundle.py` | 114 |  |
@@ -1801,12 +1802,12 @@ Feature-level map: `docs/CODEMAP.md`.
 | `solar_advisor.py` | 161 |  |
 | `solar_alarms.py` | 191 |  |
 | `solar_daily.py` | 146 |  |
-| `solar_health.py` | 354 |  |
+| `solar_health.py` | 357 |  |
 | `solar_ledger.py` | 247 |  |
 | `solar_load_advisor.py` | 332 |  |
 | `solar_model.py` | 48 |  |
 | `solar_recorder.py` | 134 |  |
-| `solar_roi.py` | 189 |  |
+| `solar_roi.py` | 215 |  |
 | `solar_source.py` | 100 |  |
 | `solar_store.py` | 323 |  |
 | `solar_weather.py` | 117 |  |
@@ -1874,7 +1875,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/printers.css` | 259 |  |
 | `static/css/settings_subtabs.css` | 29 |  |
 | `static/css/solar_health.css` | 55 |  |
-| `static/css/solar_ledger.css` | 88 |  |
+| `static/css/solar_ledger.css` | 91 |  |
 | `static/css/theme.css` | 292 |  |
 | `static/css/theme_light.css` | 103 |  |
 | `static/css/tts_speak.css` | 132 |  |
@@ -1920,7 +1921,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/solar_health.js` | 246 |  |
 | `static/js/solar_ledger.js` | 249 |  |
 | `static/js/solar_ledger_model.js` | 131 |  |
-| `static/js/solar_roi.js` | 162 |  |
+| `static/js/solar_roi.js` | 176 |  |
 | `static/js/spotify_hub.js` | 270 |  |
 | `static/js/spotify_player.js` | 154 |  |
 | `static/js/spotify_voice.js` | 60 |  |
@@ -1957,7 +1958,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/quick_controls.test.js` | 19 |  |
 | `tests/solar_graph_nav.test.js` | 65 |  |
 | `tests/solar_ledger.test.js` | 208 |  |
-| `tests/solar_roi.test.js` | 166 |  |
+| `tests/solar_roi.test.js` | 206 |  |
 | `tests/sw.test.js` | 71 |  |
 | `tests/tab_groups.test.js` | 24 |  |
 | `tests/test_access_control.py` | 206 |  |
@@ -2005,13 +2006,13 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_smoke_alarm.py` | 92 |  |
 | `tests/test_socoteco_rates.py` | 116 |  |
 | `tests/test_solar_alarms.py` | 143 |  |
-| `tests/test_solar_api.py` | 130 |  |
+| `tests/test_solar_api.py` | 138 |  |
 | `tests/test_solar_forecast.py` | 89 |  |
 | `tests/test_solar_health.py` | 114 |  |
 | `tests/test_solar_ledger.py` | 269 |  |
 | `tests/test_solar_load_advisor.py` | 264 |  |
 | `tests/test_solar_recorder.py` | 65 |  |
-| `tests/test_solar_roi.py` | 199 |  |
+| `tests/test_solar_roi.py` | 224 |  |
 | `tests/test_solar_source.py` | 96 |  |
 | `tests/test_solar_watchdog.py` | 123 |  |
 | `tests/test_spotify_controls.py` | 116 |  |
@@ -3032,7 +3033,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 117 `fmtCloudSyncResult()`
 
 
-## static/js/solar_roi.js (162 lines)
+## static/js/solar_roi.js (176 lines)
 
 **Functions**
 
@@ -3042,13 +3043,13 @@ Feature-level map: `docs/CODEMAP.md`.
 - 14 `fmtCapexSummary()`
 - 21 `fmtOldTitle()`
 - 29 `fmtPaybackLine()`
-- 43 `fmtBonusText()`
-- 54 `setBar()`
-- 59 `closeForm()`
-- 65 `openForm()`
-- 77 `saveForm()`
-- 106 `bindOnce()`
-- 116 `render()`
+- 48 `fmtBonusText()`
+- 59 `setBar()`
+- 64 `closeForm()`
+- 70 `openForm()`
+- 82 `saveForm()`
+- 111 `bindOnce()`
+- 121 `render()`
 
 
 ## static/js/spotify_hub.js (270 lines)
@@ -3328,12 +3329,12 @@ Feature-level map: `docs/CODEMAP.md`.
 - 29 `mountLedger()`
 
 
-## tests/solar_roi.test.js (166 lines)
+## tests/solar_roi.test.js (206 lines)
 
 **Functions**
 
 - 11 `makeNode()`
-- 25 `mountRoi()`
+- 26 `mountRoi()`
 
 
 ## tests/sw.test.js (71 lines)

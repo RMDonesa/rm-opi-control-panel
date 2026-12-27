@@ -28,16 +28,21 @@
 
   function fmtPaybackLine(block, m) {
     if (!block) return '–';
+    const avg = hasVal(block.avg_monthly_php) ? ` · avg ${m.fmtPhp(block.avg_monthly_php)}/mo` : '';
     if (block.paid_back) {
       const yrs = hasVal(block.payback_years) ? ` in ${Number(block.payback_years).toFixed(1)} yrs` : '';
-      const avg = hasVal(block.avg_monthly_php) ? ` · avg ${m.fmtPhp(block.avg_monthly_php)}/mo` : '';
       return `Paid back${yrs}${avg}`;
     }
-    if (!hasVal(block.avg_monthly_php)) return 'Need 3+ rated days for payback estimate';
-    if (Number(block.avg_monthly_php) <= 0) return `Avg ${m.fmtPhp(block.avg_monthly_php)}/mo · grid bill exceeds baseline`;
-    const est = block.breakeven_month ? ` (est. ${m.fmtMonth(block.breakeven_month)})` : '';
-    const yrs = hasVal(block.payback_years) ? `~${Number(block.payback_years).toFixed(1)} yrs payback${est}` : 'Long payback';
-    return `${yrs} · avg ${m.fmtPhp(block.avg_monthly_php)}/mo`;
+    if (hasVal(block.payback_years)) {
+      const est = block.breakeven_month ? ` (est. ${m.fmtMonth(block.breakeven_month)})` : '';
+      return `~${Number(block.payback_years).toFixed(1)} yrs payback${est}${avg}`;
+    }
+    if (block.below_baseline || (hasVal(block.avg_monthly_php) && Number(block.avg_monthly_php) <= 0)) {
+      return hasVal(block.avg_monthly_php)
+        ? `Avg ${m.fmtPhp(block.avg_monthly_php)}/mo · grid bill exceeds baseline`
+        : 'Grid usage currently exceeds baseline';
+    }
+    return 'Need 3+ rated days for payback estimate';
   }
 
   function fmtBonusText(roi, m) {
@@ -130,27 +135,36 @@
     const cfg = roi.config;
     const act = roi.actual_usage || {};
     const old = roi.vs_old_bill || {};
+    const showAmt = Boolean(canEdit) && !roi.amounts_hidden && hasVal(cfg.total_capex_php);
+    if (wrap.dataset) wrap.dataset.mode = showAmt ? 'full' : 'summary';
 
-    if ($('sl-roi-capex')) $('sl-roi-capex').textContent = fmtCapexSummary(cfg, m);
+    if ($('sl-roi-capex')) {
+      $('sl-roi-capex').textContent = showAmt ? fmtCapexSummary(cfg, m) : '';
+      $('sl-roi-capex').hidden = !showAmt;
+    }
 
     $('sl-roi-act-pct').textContent = `${Number(act.pct || 0).toFixed(1)}%`;
     setBar('sl-roi-act-bar', act.pct);
-    $('sl-roi-act-val').textContent = `${m.fmtPhp(act.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}`;
+    $('sl-roi-act-val').hidden = !showAmt;
+    $('sl-roi-act-val').textContent = showAmt ? `${m.fmtPhp(act.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}` : '';
     $('sl-roi-act-payback').textContent = fmtPaybackLine(act, m);
-    $('sl-roi-act-note').textContent = act.paid_back
-      ? 'Full solar value powering today\'s expanded load'
-      : `${m.fmtPhp(act.remaining_php)} left · full solar value on current usage`;
+    $('sl-roi-act-note').textContent = showAmt
+      ? (act.paid_back ? 'Full solar value powering today\'s expanded load' : `${m.fmtPhp(act.remaining_php)} left · full solar value on current usage`)
+      : 'Based on current solar usage';
 
     $('sl-roi-old-title').textContent = fmtOldTitle(cfg, m);
     $('sl-roi-old-pct').textContent = `${Number(old.pct || 0).toFixed(1)}%`;
     setBar('sl-roi-old-bar', old.pct);
-    $('sl-roi-old-val').textContent = `${m.fmtPhp(old.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}`;
+    $('sl-roi-old-val').hidden = !showAmt;
+    $('sl-roi-old-val').textContent = showAmt ? `${m.fmtPhp(old.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}` : '';
     $('sl-roi-old-payback').textContent = fmtPaybackLine(old, m);
-    $('sl-roi-old-note').textContent = hasVal(old.baseline_total_php) && Number(old.baseline_total_php) > 0
-      ? `Est. ${m.fmtPhp(old.baseline_total_php)} old bills (${m.fmtKwh(old.baseline_total_kwh)} at monthly rates) − ${m.fmtPhp(old.grid_paid_php)} grid paid`
-      : 'Waiting for rated solar history';
+    $('sl-roi-old-note').textContent = showAmt
+      ? (hasVal(old.baseline_total_php) && Number(old.baseline_total_php) > 0
+        ? `Est. ${m.fmtPhp(old.baseline_total_php)} old bills (${m.fmtKwh(old.baseline_total_kwh)} at monthly rates) − ${m.fmtPhp(old.grid_paid_php)} grid paid`
+        : 'Waiting for rated solar history')
+      : 'Compared against pre-solar monthly usage';
 
-    const bonus = fmtBonusText(roi, m);
+    const bonus = showAmt ? fmtBonusText(roi, m) : '';
     $('sl-roi-bonus').textContent = bonus;
     $('sl-roi-bonus').hidden = !bonus;
   }

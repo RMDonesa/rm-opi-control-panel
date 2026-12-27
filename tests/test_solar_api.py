@@ -101,16 +101,21 @@ class TestApi(unittest.TestCase):
 
     def test_roi_access_and_validation(self):
         self.sign_in("member")
+        self.assertEqual(self.client.get("/api/solar/roi").status_code, 403)
+        self.assertEqual(self.client.post("/api/solar/roi", json={
+            "initial_capex_php": 395000, "extra_capex_php": 124000, "baseline_kwh_month": 600, "summer_boost_pct": 15,
+        }).status_code, 403)
+        m_roi = self.client.get("/api/solar/ledger").json["roi"]
+        self.assertTrue(m_roi["amounts_hidden"])
+        self.assertNotIn("total_capex_php", m_roi["config"])
+        self.assertNotIn("saved_php", m_roi["actual_usage"])
+
+        self.sign_in("admin")
         got = self.client.get("/api/solar/roi")
         self.assertEqual(got.status_code, 200)
         self.assertEqual(got.json["config"]["total_capex_php"], 519000.0)
         self.assertEqual(got.json["config"]["baseline_kwh_month"], 634.0)
         self.assertEqual(got.json["config"]["summer_boost_pct"], 15.0)
-        self.assertEqual(self.client.post("/api/solar/roi", json={
-            "initial_capex_php": 395000, "extra_capex_php": 124000, "baseline_kwh_month": 600, "summer_boost_pct": 15,
-        }).status_code, 403)
-
-        self.sign_in("admin")
         for bad in ({"initial_capex_php": 0, "baseline_kwh_month": 634},
                     {"initial_capex_php": 395000, "extra_capex_php": -10, "baseline_kwh_month": 634},
                     {"initial_capex_php": 395000, "extra_capex_php": 0, "baseline_kwh_month": 0},
@@ -122,7 +127,10 @@ class TestApi(unittest.TestCase):
         })
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json["config"]["total_capex_php"], 395000.0)
-        self.assertEqual(self.client.get("/api/solar/ledger").json["roi"]["config"]["baseline_kwh_month"], 600.0)
+        a_roi = self.client.get("/api/solar/ledger").json["roi"]
+        self.assertFalse(a_roi.get("amounts_hidden", False))
+        self.assertEqual(a_roi["config"]["total_capex_php"], 395000.0)
+        self.assertEqual(a_roi["config"]["baseline_kwh_month"], 600.0)
 
 
 if __name__ == "__main__":

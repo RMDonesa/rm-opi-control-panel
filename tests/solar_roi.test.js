@@ -15,6 +15,7 @@ function makeNode(tag) {
     value: '',
     hidden: false,
     disabled: false,
+    dataset: {},
     style: {},
     attrs: {},
     setAttribute(k, v) { this.attrs[k] = String(v); },
@@ -79,6 +80,18 @@ test('pure ROI helpers format percentages, capex splits, seasonal titles, paybac
     '~4.0 yrs payback (est. Apr 2030) · avg ₱10,935/mo',
   );
   assert.equal(
+    roiMod.fmtPaybackLine({ paid_back: false, payback_years: 4.0, breakeven_month: '2030-04' }, m),
+    '~4.0 yrs payback (est. Apr 2030)',
+  );
+  assert.equal(
+    roiMod.fmtPaybackLine({ paid_back: true, payback_years: 3.6 }, m),
+    'Paid back in 3.6 yrs',
+  );
+  assert.equal(
+    roiMod.fmtPaybackLine({ paid_back: false, payback_years: null, below_baseline: true }, m),
+    'Grid usage currently exceeds baseline',
+  );
+  assert.equal(
     roiMod.fmtPaybackLine({ paid_back: true, payback_years: 3.6, avg_monthly_php: 12000 }, m),
     'Paid back in 3.6 yrs · avg ₱12,000/mo',
   );
@@ -105,17 +118,44 @@ test('controller renders dual ROI cards, clamps bars, enforces role visibility, 
     return { ok: true, status: 200, json: async () => ({ status: 'success' }) };
   });
 
-  // Member view: cards visible, Edit ROI button hidden
-  solarRoi.render(SAMPLE_ROI, false, () => { reloaded += 1; });
+  // Member view: redacted summary (% and payback years only, zero peso amounts anywhere)
+  const memberPayload = {
+    amounts_hidden: true,
+    config: { baseline_kwh_month: 634, summer_boost_pct: 15 },
+    eff_months: 8.34,
+    actual_usage: { pct: 17.6, paid_back: false, payback_years: 4.0, breakeven_month: '2030-04' },
+    vs_old_bill: { pct: 11.6, paid_back: false, payback_years: 6.0, breakeven_month: '2032-05' },
+    lifestyle_bonus_monthly_php: null,
+  };
+  solarRoi.render(memberPayload, false, () => { reloaded += 1; });
   assert.equal(nodes['sl-roi'].hidden, false);
+  assert.equal(nodes['sl-roi'].dataset.mode, 'summary');
   assert.equal(nodes['sl-roi-open'].hidden, true);
-  assert.equal(nodes['sl-roi-capex'].textContent, 'Investment ₱519,000 (₱395,000 + ₱124,000)');
+  assert.equal(nodes['sl-roi-capex'].hidden, true);
   assert.equal(nodes['sl-roi-act-pct'].textContent, '17.6%');
   assert.equal(nodes['sl-roi-act-bar'].style.width, '17.6%');
-  assert.equal(nodes['sl-roi-act-val'].textContent, '₱91,200 of ₱519,000');
+  assert.equal(nodes['sl-roi-act-val'].hidden, true);
+  assert.equal(nodes['sl-roi-act-payback'].textContent, '~4.0 yrs payback (est. Apr 2030)');
+  assert.equal(nodes['sl-roi-act-note'].textContent, 'Based on current solar usage');
   assert.equal(nodes['sl-roi-old-title'].textContent, 'ROI vs old bill (634 kWh/mo · +15% summer)');
   assert.equal(nodes['sl-roi-old-pct'].textContent, '11.6%');
-  assert.equal(nodes['sl-roi-old-bar'].style.width, '11.6%');
+  assert.equal(nodes['sl-roi-old-val'].hidden, true);
+  assert.equal(nodes['sl-roi-old-payback'].textContent, '~6.0 yrs payback (est. May 2032)');
+  assert.equal(nodes['sl-roi-old-note'].textContent, 'Compared against pre-solar monthly usage');
+  assert.equal(nodes['sl-roi-bonus'].hidden, true);
+  for (const id of ['sl-roi-capex', 'sl-roi-act-val', 'sl-roi-act-payback', 'sl-roi-act-note', 'sl-roi-old-val', 'sl-roi-old-payback', 'sl-roi-old-note', 'sl-roi-bonus']) {
+    assert.doesNotMatch(nodes[id].textContent, /₱/);
+  }
+
+  // Admin view: full amounts, capex split, and comfort bonus
+  solarRoi.render(SAMPLE_ROI, true, () => { reloaded += 1; });
+  assert.equal(nodes['sl-roi'].dataset.mode, 'full');
+  assert.equal(nodes['sl-roi-open'].hidden, false);
+  assert.equal(nodes['sl-roi-capex'].hidden, false);
+  assert.equal(nodes['sl-roi-capex'].textContent, 'Investment ₱519,000 (₱395,000 + ₱124,000)');
+  assert.equal(nodes['sl-roi-act-val'].hidden, false);
+  assert.equal(nodes['sl-roi-act-val'].textContent, '₱91,200 of ₱519,000');
+  assert.equal(nodes['sl-roi-old-val'].hidden, false);
   assert.equal(
     nodes['sl-roi-old-note'].textContent,
     'Est. ₱63,922 old bills (5,620.4 kWh at monthly rates) − ₱3,522 grid paid',
