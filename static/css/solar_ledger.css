@@ -32,7 +32,7 @@
 .sl__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .8125rem; color: var(--ink-2); background: var(--ground); border: 1px solid var(--rule); border-left: 3px solid var(--warn); border-radius: var(--r-sm); padding: 8px 12px; margin-bottom: 12px; }
 .sl__hint[hidden] { display: none; }
 .sl__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 12px; }
-.sl__actions[hidden] { display: none; }
+.sl__actions[hidden], .sl__actions .btn[hidden] { display: none; }
 .sl__sync-msg { font-size: .75rem; color: var(--ink-2); }
 .sl__sync-msg[data-level="warn"] { color: var(--warn); }
 .sl__sync-msg:empty { display: none; }
