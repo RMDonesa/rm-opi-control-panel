@@ -146,8 +146,8 @@ def build_savings(daily, rates, today, today_samples=None):
             "unrated_first_month": min(unrated) if unrated else None,
         },
         "months": months,
-        "rates": [{"month": r["month"], "php_per_kwh": round(float(r["php_per_kwh"]), 4), "note": r.get("note") or ""}
-                  for r in sorted_rates],
+        "rates": [{"month": r["month"], "php_per_kwh": round(float(r["php_per_kwh"]), 4),
+                   "note": r.get("note") or "", "source": r.get("source") or "manual"} for r in sorted_rates],
     }
 
 
@@ -240,7 +240,9 @@ def build_ledger(store, recorder=None, now=None):
         datetime.combine(now.date(), datetime.min.time()),
         datetime.combine(now.date() + timedelta(days=1), datetime.min.time()),
     )
+    savings = build_savings(store.daily(), store.rates(), now.date(), today_samples=today_merged)
+    savings["rates_synced_at"] = store.meta("socoteco_rates_synced")
     return {
-        "savings": build_savings(store.daily(), store.rates(), now.date(), today_samples=today_merged),
+        "savings": savings,
         "brownouts": build_brownouts(store.alarms_by_codes(GRID_LEDGER_CODES), store.samples_between, now, pending_samples=pending),
     }

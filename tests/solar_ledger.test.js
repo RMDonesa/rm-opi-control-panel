@@ -29,9 +29,9 @@ function makeNode(tag) {
 function mountLedger(fetchImpl, confirmImpl = () => true) {
   const ids = [
     'solar-tab', 'solar-ledger', 'sl-state', 'sl-month-label', 'sl-month-php', 'sl-month-sub',
-    'sl-life-php', 'sl-life-sub', 'sl-bo-count', 'sl-bo-sub', 'sl-rate-hint', 'sl-rate-open',
-    'sl-rate-form', 'sl-rate-month', 'sl-rate-val', 'sl-rate-note', 'sl-rate-err', 'sl-rate-save',
-    'sl-rate-cancel', 'sl-months', 'sl-rates-wrap', 'sl-rates-title', 'sl-rates',
+    'sl-life-php', 'sl-life-sub', 'sl-bo-count', 'sl-bo-sub', 'sl-rate-hint', 'sl-admin-bar', 'sl-rate-open',
+    'sl-rate-sync', 'sl-sync-msg', 'sl-rate-form', 'sl-rate-month', 'sl-rate-val', 'sl-rate-note', 'sl-rate-err',
+    'sl-rate-save', 'sl-rate-cancel', 'sl-months', 'sl-rates-wrap', 'sl-rates-title', 'sl-rates',
     'sl-glitch-head', 'sl-glitch-detail', 'sl-bo-list', 'sl-bo-older', 'sl-bo-older-title', 'sl-bo-older-list',
   ];
   const nodes = Object.fromEntries(ids.map((id) => [id, makeNode('div')]));
@@ -143,13 +143,29 @@ test('controller renders admin vs member views, brownout overflow, glitches, and
   assert.equal(calls[1][0], '/api/solar/rates');
   assert.deepEqual(JSON.parse(calls[1][1].body), { month: '2026-12', php_per_kwh: 12.25, note: 'Dec bill' });
 
-  // Member sees read-only ledger (edit controls hidden)
+  // Member sees read-only ledger (edit & sync controls hidden)
   const { nodes: memberNodes } = mountLedger(async () => ({
     ok: true, status: 200, json: async () => ({ ...SAMPLE_PAYLOAD, can_edit: false }),
   }));
   await new Promise((r) => setImmediate(r));
+  assert.equal(memberNodes['sl-admin-bar'].hidden, true);
   assert.equal(memberNodes['sl-rate-open'].hidden, true);
+  assert.equal(memberNodes['sl-rate-sync'].hidden, true);
   assert.equal(memberNodes['sl-month-php'].textContent, '₱6,420');
+
+  // Admin clicks Sync SOCOTECO II
+  const syncCalls = [];
+  const { nodes: syncNodes } = mountLedger(async (url, opts) => {
+    syncCalls.push([url, opts]);
+    if (url === '/api/solar/rates/sync') {
+      return { ok: true, status: 200, json: async () => ({ status: 'success', fetched: 36, saved: 35, skipped_manual: 1, latest: { month: '2026-12', php_per_kwh: 11.6799 } }) };
+    }
+    return { ok: true, status: 200, json: async () => SAMPLE_PAYLOAD };
+  });
+  await new Promise((r) => setImmediate(r));
+  await syncNodes['sl-rate-sync'].onclick();
+  assert.equal(syncCalls[1][0], '/api/solar/rates/sync');
+  assert.equal(syncNodes['sl-sync-msg'].textContent, 'Synced 35 of 36 months · latest Dec 2026 (₱11.6799/kWh) · kept 1 manual');
 });
 
 test('controller shows error on initial failure and stale when a later refresh fails', async () => {

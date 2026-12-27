@@ -100,9 +100,16 @@
     };
   }
 
+  function fmtSyncResult(res) {
+    if (!res) return '';
+    const latest = res.latest ? ` · latest ${fmtMonth(res.latest.month)} (${fmtRate(res.latest.php_per_kwh)})` : '';
+    const kept = res.skipped_manual ? ` · kept ${res.skipped_manual} manual` : '';
+    return `Synced ${res.saved} of ${res.fetched} months${latest}${kept}`;
+  }
+
   const api = {
     comma, fmtPhp, fmtRate, fmtKwh, fmtWatts, fmtMonth,
-    fmtDuration, fmtStamp, fmtWindow, fmtSocRange, fmtGlitchSummary,
+    fmtDuration, fmtStamp, fmtWindow, fmtSocRange, fmtGlitchSummary, fmtSyncResult,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.solarLedgerModel = api;

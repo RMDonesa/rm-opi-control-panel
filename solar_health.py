@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, jsonify, request, session
 
 import goodwe_local
+import socoteco_rates
 import solar_alarms
 import solar_ledger
 import solar_weather
@@ -33,6 +34,15 @@ def _ensure_backfilled(store):
         if not store.meta("flows_backfilled"):
             n = solar_ledger.backfill_flows(store)
             logger.info("[SOLAR METRICS] Backfilled self-consumption flows for %d days", n)
+
+
+def _try_sync_rates(store):
+    try:
+        res = socoteco_rates.sync_rates(store)
+        logger.info("[SOLAR RATES] Synced %d SOCOTECO II rates (%d saved, %d manual kept)",
+                    res["fetched"], res["saved"], res["skipped_manual"])
+    except Exception as exc:
+        logger.warning("[SOLAR RATES] Auto-sync skipped: %s", exc)
 
 
 def setup(app, solar_dir, cloud, active=lambda: True, channels=lambda *_: {}):
@@ -96,6 +106,7 @@ def _upkeep_loop(store, recorder, cloud, solar_dir):
             if today != last_day:
                 recorder.fill_gaps(cloud, 5)
                 store.prune(datetime.now())
+                _try_sync_rates(store)
                 store.backup()
                 last_day = today
             recorder.rollup([(today - timedelta(days=1)).isoformat(), today.isoformat()])
@@ -272,3 +283,14 @@ def delete_solar_rate(month):
     if not _state["store"].delete_rate(clean):
         return jsonify({"status": "error", "message": "Not found"}), 404
     return jsonify({"status": "success"})
+
+
+@bp.route("/api/solar/rates/sync", methods=["POST"])
+def sync_solar_rates():
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    try:
+        res = socoteco_rates.sync_rates(_state["store"])
+    except socoteco_rates.SocotecoFetchError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 502
+    return jsonify({"status": "success", **res})
