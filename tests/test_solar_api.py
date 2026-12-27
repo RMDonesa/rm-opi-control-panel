@@ -36,7 +36,7 @@ class TestApi(unittest.TestCase):
             s["user_role"] = role
 
     def test_needs_sign_in(self):
-        for url in ("/api/solar/health", "/api/solar/trend", "/api/solar/cleanings"):
+        for url in ("/api/solar/health", "/api/solar/trend", "/api/solar/cleanings", "/api/solar/ledger", "/api/solar/rates"):
             self.assertEqual(self.client.get(url).status_code, 401)
 
     def test_empty_database_still_answers(self):
@@ -62,6 +62,28 @@ class TestApi(unittest.TestCase):
         days = self.client.get("/api/solar/trend").json["days"]
         self.assertEqual([d["kwh"] for d in days], [30, None, None, 30])
         self.assertEqual(self.client.get("/api/solar/trend?range=5d").status_code, 400)
+
+    def test_ledger_and_rates_access_and_validation(self):
+        self.sign_in("member")
+        led = self.client.get("/api/solar/ledger")
+        self.assertEqual(led.status_code, 200)
+        self.assertFalse(led.json["can_edit"])
+        self.assertEqual(self.client.get("/api/solar/rates").status_code, 200)
+        self.assertEqual(self.client.post("/api/solar/rates", json={"month": "2026-12", "php_per_kwh": 11.5}).status_code, 403)
+        self.assertEqual(self.client.delete("/api/solar/rates/2026-12").status_code, 403)
+
+        self.sign_in("admin")
+        self.assertTrue(self.client.get("/api/solar/ledger").json["can_edit"])
+        for payload in ({"month": "bad", "php_per_kwh": 11}, {"month": "2026-12", "php_per_kwh": 0},
+                        {"month": "2026-12", "php_per_kwh": 999}):
+            self.assertEqual(self.client.post("/api/solar/rates", json=payload).status_code, 400)
+        ok = self.client.post("/api/solar/rates", json={"month": "2026-12", "php_per_kwh": 11.456, "note": "n" * 200})
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(len(ok.json["rate"]["note"]), 120)
+        self.assertEqual(self.client.get("/api/solar/rates").json["rates"][0]["php_per_kwh"], 11.456)
+        self.assertEqual(self.client.delete("/api/solar/rates/2026-12").status_code, 200)
+        self.assertEqual(self.client.delete("/api/solar/rates/2026-12").status_code, 404)
+        self.assertEqual(self.client.delete("/api/solar/rates/not-a-month").status_code, 400)
 
 
 if __name__ == "__main__":

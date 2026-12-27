@@ -11,7 +11,7 @@ SAMPLE_COLS = ("pv_w", "soc", "batt_w", "grid_w", "load_w", "m1_v", "m1_a", "m1_
                "s1_a", "s2_a", "vac", "freq", "inv_temp", "bms_temp", "soh", "errors", "e_day")
 DAILY_COLS = ("kwh", "peak_w", "peak_at", "expected_kwh", "clear_index", "clear_samples", "m1_share", "s1_share",
               "throttled_min", "rain_mm", "cloud_pct", "inv_temp_max", "bms_temp_max", "vac_min", "vac_max",
-              "grid_bad_min", "errors", "soh", "samples")
+              "grid_bad_min", "errors", "soh", "samples", "self_kwh", "grid_import_kwh")
 KEEP_SAMPLE_DAYS = 400
 
 
@@ -26,7 +26,12 @@ class SolarStore:
             db.execute("CREATE TABLE IF NOT EXISTS cleaning_events (id INTEGER PRIMARY KEY, date TEXT, notes TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS status_log (t TEXT, badge TEXT, advice TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY, code TEXT, title TEXT, started TEXT, ended TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS electricity_rates (month TEXT PRIMARY KEY, php_per_kwh REAL NOT NULL, note TEXT) WITHOUT ROWID")
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+            have = {r[1] for r in db.execute("PRAGMA table_info(daily)")}
+            for col in DAILY_COLS:
+                if col not in have:
+                    db.execute(f"ALTER TABLE daily ADD COLUMN {col}")
 
     def _open(self):
         """Locked connection that commits on success and always closes."""
@@ -53,6 +58,24 @@ class SolarStore:
             ).fetchall()
         return [{**dict(r), "t": datetime.strptime(r["t"], STAMP)} for r in rows]
 
+    def flow_samples(self, start_date="", end_date="~"):
+        """(t, load_w, grid_w) rows for self-consumption integration and backfill."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT t, load_w, grid_w FROM samples WHERE t >= ? AND t < ? AND load_w IS NOT NULL AND grid_w IS NOT NULL ORDER BY t",
+                (start_date, end_date),
+            ).fetchall()
+        return [{"t": datetime.strptime(r["t"], STAMP), "load_w": r["load_w"], "grid_w": r["grid_w"]} for r in rows]
+
+    def samples_between(self, start_stamp, end_stamp):
+        """(t, soc, load_w, grid_w, pv_w, batt_w) rows with start_stamp <= t < end_stamp."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT t, soc, load_w, grid_w, pv_w, batt_w FROM samples WHERE t >= ? AND t < ? ORDER BY t",
+                (start_stamp, end_stamp),
+            ).fetchall()
+        return [{**dict(r), "t": datetime.strptime(r["t"], STAMP)} for r in rows]
+
     def sample_days(self):
         """{date: number of samples}"""
         with self._open() as db:
@@ -63,9 +86,15 @@ class SolarStore:
             db.execute("DELETE FROM samples WHERE t < ?", ((now - timedelta(days=KEEP_SAMPLE_DAYS)).strftime(STAMP),))
 
     def save_daily(self, row):
+        cols = ("date",) + DAILY_COLS
         with self._open() as db:
-            db.execute(f"INSERT OR REPLACE INTO daily VALUES ({','.join('?' * (len(DAILY_COLS) + 1))})",
+            db.execute(f"INSERT OR REPLACE INTO daily ({', '.join(cols)}) VALUES ({','.join('?' * len(cols))})",
                        [row["date"]] + [row.get(c) for c in DAILY_COLS])
+
+    def update_daily_flows(self, rows):
+        """Batch-update (self_kwh, grid_import_kwh, date) on existing daily rows."""
+        with self._open() as db:
+            db.executemany("UPDATE daily SET self_kwh = ?, grid_import_kwh = ? WHERE date = ?", rows)
 
     def daily(self, since=""):
         with self._open() as db:
@@ -106,6 +135,31 @@ class SolarStore:
         where = "WHERE ended IS NULL" if open_only else ""
         with self._open() as db:
             return [dict(r) for r in db.execute(f"SELECT * FROM alarms {where} ORDER BY started DESC, id DESC LIMIT ?", (limit,))]
+
+    def alarms_by_codes(self, codes, limit=None):
+        codes = tuple(codes)
+        if not codes:
+            return []
+        marks = ",".join("?" * len(codes))
+        sql = f"SELECT * FROM alarms WHERE code IN ({marks}) ORDER BY started DESC, id DESC"
+        params = codes if limit is None else (*codes, limit)
+        if limit is not None:
+            sql += " LIMIT ?"
+        with self._open() as db:
+            return [dict(r) for r in db.execute(sql, params)]
+
+    def rates(self):
+        with self._open() as db:
+            return [dict(r) for r in db.execute("SELECT month, php_per_kwh, note FROM electricity_rates ORDER BY month")]
+
+    def save_rate(self, month, php_per_kwh, note=""):
+        with self._open() as db:
+            db.execute("INSERT OR REPLACE INTO electricity_rates (month, php_per_kwh, note) VALUES (?, ?, ?)",
+                       (month, php_per_kwh, note))
+
+    def delete_rate(self, month):
+        with self._open() as db:
+            return db.execute("DELETE FROM electricity_rates WHERE month = ?", (month,)).rowcount > 0
 
     def open_alarm(self, code, title, now):
         row = {"code": code, "title": title, "started": now.strftime(STAMP), "ended": None}

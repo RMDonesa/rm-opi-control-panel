@@ -78,6 +78,14 @@ class Recorder:
             self._rows.append({"t": self._bucket, **average(self._readings)})
             self._readings = []
 
+    def pending_samples(self):
+        """Snapshot of unflushed 5-minute rows (including the in-progress bucket), without disk writes."""
+        with self._lock:
+            rows = [dict(r) for r in self._rows]
+            if self._bucket is not None and self._readings:
+                rows.append({"t": self._bucket, **average(self._readings)})
+        return rows
+
     def flush(self, closing=False):
         with self._lock:
             if closing:

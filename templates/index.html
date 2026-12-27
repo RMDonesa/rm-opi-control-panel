@@ -37,6 +37,7 @@
   <link rel="stylesheet" href="/static/css/printers.css?v=4" />
   <link rel="stylesheet" href="/static/css/printer_videos.css?v=1" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
+  <link rel="stylesheet" href="/static/css/solar_ledger.css?v=1" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
   <link rel="stylesheet" href="/static/css/alert_routes.css?v=1" />
   <link rel="stylesheet" href="/static/css/tts_speak.css?v=3" />
@@ -92,6 +93,8 @@
   <script src="/static/js/mikrotik_tab.js?v=1" defer></script>
   <script src="/static/js/solar_health.js?v=2" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
+  <script src="/static/js/solar_ledger_model.js?v=1" defer></script>
+  <script src="/static/js/solar_ledger.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
   <script src="/static/js/alert_routes.js?v=1" defer></script>
   <script src="/static/js/tts_speak.js?v=3" defer></script>
@@ -551,6 +554,74 @@
         </details>
         <button type="button" id="sa-test" class="btn btn--ghost" hidden>Send test alert</button>
         <p id="sa-test-result" class="sh__note" role="status"></p>
+    </section>
+
+    <!-- Solar Savings & SOCOTECO II Brownout Ledger (solar_ledger.js) -->
+    <section id="solar-ledger" class="sl" data-state="loading" aria-labelledby="sl-title">
+        <div class="sh__head">
+            <h3 id="sl-title" class="sh__title">Savings &amp; SOCOTECO II ledger</h3>
+            <span id="sl-state" class="sh__source" role="status">Loading…</span>
+        </div>
+        <div class="sl__body">
+            <div class="sl__kpis">
+                <div class="sl__kpi sl__kpi--saved">
+                    <p id="sl-month-label" class="sl__kpi-label">This month saved</p>
+                    <p id="sl-month-php" class="sl__kpi-val">–</p>
+                    <p id="sl-month-sub" class="sl__kpi-sub"></p>
+                </div>
+                <div class="sl__kpi sl__kpi--saved">
+                    <p class="sl__kpi-label">Lifetime total saved</p>
+                    <p id="sl-life-php" class="sl__kpi-val">–</p>
+                    <p id="sl-life-sub" class="sl__kpi-sub"></p>
+                </div>
+                <div class="sl__kpi sl__kpi--bo">
+                    <p class="sl__kpi-label">SOCOTECO II brownouts</p>
+                    <p id="sl-bo-count" class="sl__kpi-val">–</p>
+                    <p id="sl-bo-sub" class="sl__kpi-sub"></p>
+                </div>
+            </div>
+
+            <div id="sl-rate-hint" class="sl__hint" hidden></div>
+
+            <button type="button" id="sl-rate-open" class="btn sl__rate-btn" aria-expanded="false" aria-controls="sl-rate-form" hidden>Edit SOCOTECO II rate</button>
+
+            <form id="sl-rate-form" class="sl__form" hidden>
+                <div class="sl__form-row">
+                    <label>Effective month <input type="month" id="sl-rate-month" placeholder="YYYY-MM" pattern="\d{4}-(0[1-9]|1[0-2])" required></label>
+                    <label>Rate (PHP / kWh) <input type="number" id="sl-rate-val" step="0.0001" min="0.01" max="200" placeholder="e.g. 11.45" required></label>
+                </div>
+                <label>Note (optional) <input type="text" id="sl-rate-note" maxlength="120" placeholder="e.g. SOCOTECO II bill" autocomplete="off"></label>
+                <p class="sl__form-note">The latest rate carries forward to later months automatically until a newer month is entered.</p>
+                <p id="sl-rate-err" class="sh__error" role="alert"></p>
+                <div class="sl__form-btns">
+                    <button type="submit" id="sl-rate-save" class="btn btn--line">Save rate</button>
+                    <button type="button" id="sl-rate-cancel" class="btn btn--ghost">Cancel</button>
+                </div>
+            </form>
+
+            <div class="sl__subhead">
+                <h4>Monthly history</h4>
+            </div>
+            <ul id="sl-months" class="sl__list"></ul>
+
+            <details id="sl-rates-wrap" class="sl__details" hidden>
+                <summary id="sl-rates-title"></summary>
+                <ul id="sl-rates" class="sl__list"></ul>
+            </details>
+
+            <div class="sl__subhead">
+                <h4>SOCOTECO II brownout log</h4>
+            </div>
+            <div id="sl-glitches" class="sl__glitch">
+                <strong id="sl-glitch-head">Glitches: 0</strong>
+                <span id="sl-glitch-detail"></span>
+            </div>
+            <ul id="sl-bo-list" class="sl__list"></ul>
+            <details id="sl-bo-older" class="sl__details" hidden>
+                <summary id="sl-bo-older-title"></summary>
+                <ul id="sl-bo-older-list" class="sl__list"></ul>
+            </details>
+        </div>
     </section>
 
     <!-- Expanded 8-Card Detailed Telemetry -->

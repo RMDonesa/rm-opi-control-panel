@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, request, session
 
 import goodwe_local
 import solar_alarms
+import solar_ledger
 import solar_weather
 from solar_advisor import build_health, cleaning_effects
 from solar_model import expected_w
@@ -22,6 +23,16 @@ RANGES = {"30d": 30, "90d": 90, "1y": 365}
 POLL_SECS, REDISCOVER_AFTER, NOTES_MAX = 60, 10, 300
 MIN_DAY_SAMPLES = 200        # of 288
 _state = {"store": None, "recorder": None, "source": None, "importing": False}
+_backfill_lock = threading.Lock()
+
+
+def _ensure_backfilled(store):
+    if store.meta("flows_backfilled"):
+        return
+    with _backfill_lock:
+        if not store.meta("flows_backfilled"):
+            n = solar_ledger.backfill_flows(store)
+            logger.info("[SOLAR METRICS] Backfilled self-consumption flows for %d days", n)
 
 
 def setup(app, solar_dir, cloud, active=lambda: True, channels=lambda *_: {}):
@@ -79,6 +90,7 @@ def _upkeep_loop(store, recorder, cloud, solar_dir):
                 filled = recorder.fill_gaps(cloud, 50)
                 store.meta("history_imported", datetime.now().isoformat(timespec="minutes"))
                 logger.info("[SOLAR METRICS] Imported %d days, filled %d from GoodWe", count, len(filled))
+            _ensure_backfilled(store)
             store.save_weather(solar_weather.fetch_recent())
             recorder.flush()
             if today != last_day:
@@ -212,5 +224,51 @@ def delete_solar_cleaning(event_id):
     if session.get("user_role") != "admin":
         return jsonify({"status": "error", "message": "Admin only"}), 403
     if not _state["store"].delete_cleaning(event_id):
+        return jsonify({"status": "error", "message": "Not found"}), 404
+    return jsonify({"status": "success"})
+
+
+@bp.route("/api/solar/ledger")
+def solar_ledger_view():
+    if not _signed_in():
+        return jsonify({"status": "error", "message": "Sign in first"}), 401
+    store = _state["store"]
+    if not _state["importing"]:
+        _ensure_backfilled(store)
+    data = solar_ledger.build_ledger(store, _state["recorder"])
+    data["can_edit"] = session.get("user_role") == "admin"
+    data["importing"] = _state["importing"]
+    return jsonify(data)
+
+
+@bp.route("/api/solar/rates", methods=["GET", "POST"])
+def solar_rates():
+    store = _state["store"]
+    if request.method == "GET":
+        if not _signed_in():
+            return jsonify({"status": "error", "message": "Sign in first"}), 401
+        return jsonify({"rates": store.rates()})
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    body = request.get_json(silent=True) or {}
+    month = solar_ledger.validate_month(body.get("month"))
+    if not month:
+        return jsonify({"status": "error", "message": "Enter a valid month (YYYY-MM)"}), 400
+    rate = solar_ledger.validate_rate(body.get("php_per_kwh"))
+    if rate is None:
+        return jsonify({"status": "error", "message": "Enter a rate between 0.01 and 200 PHP/kWh"}), 400
+    note = str(body.get("note") or "").strip()[:solar_ledger.RATE_NOTE_MAX]
+    store.save_rate(month, rate, note)
+    return jsonify({"status": "success", "rate": {"month": month, "php_per_kwh": rate, "note": note}})
+
+
+@bp.route("/api/solar/rates/<month>", methods=["DELETE"])
+def delete_solar_rate(month):
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    clean = solar_ledger.validate_month(month)
+    if not clean:
+        return jsonify({"status": "error", "message": "Invalid month"}), 400
+    if not _state["store"].delete_rate(clean):
         return jsonify({"status": "error", "message": "Not found"}), 404
     return jsonify({"status": "success"})
