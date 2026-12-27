@@ -70,15 +70,71 @@ def door():
     return x * shape(n, [(0, 0), (.3, .6), (1.7, .7), (2.7, 1), (3.8, .7), (4.2, 0)])
 
 
+def heartbeat():
+    """Lub-dub that gets faster."""
+    x, at = np.zeros(int(7.5 * SR)), .1
+    t = np.arange(int(.3 * SR)) / SR
+    while at < 7:
+        gap = np.interp(at, [0, 7], [1.0, .55])
+        for delay, level, hz in ((0, 1, 95), (.24 * gap + .06, .7, 120)):
+            beat = np.tanh(4 * np.sin(2 * np.pi * hz * t * np.exp(-t * 2)) * np.exp(-t * 20)) * level
+            start = int((at + delay) * SR)
+            end = min(start + len(beat), len(x))
+            x[start:end] += beat[:end - start]
+        at += gap
+    return x
+
+
+def knocking():
+    """Three slow knocks on a wooden door, then three harder ones."""
+    x = np.zeros(int(4.6 * SR))
+    t = np.arange(int(.25 * SR)) / SR
+    for at, level in ((.1, .6), (.6, .6), (1.1, .65), (2.6, 1), (2.9, 1), (3.2, 1)):
+        knock = sum(g * np.sin(2 * np.pi * f * t) * np.exp(-t * d)
+                    for f, g, d in ((165, 1, 24), (390, .9, 38), (820, .6, 60), (1500, .3, 90)))
+        knock += .5 * band(rng.normal(size=len(t)), 300, 3000) * np.exp(-t * 140)
+        start = int(at * SR)
+        x[start:start + len(t)] += level * knock
+    return x
+
+
+def voice_like(secs, curve, vibrato, breath):
+    """Smooth howling tone that follows a pitch curve."""
+    n = int(secs * SR)
+    f0 = shape(n, curve) * (1 + vibrato * np.sin(2 * np.pi * 5.2 * np.arange(n) / SR) + .008 * wander(n, 6))
+    phase = 2 * np.pi * np.cumsum(f0) / SR
+    tone = sum(g * np.sin(k * phase) for k, g in ((1, 1), (2, .55), (3, .25), (4, .1)))
+    return tone + breath * band(rng.normal(size=n), 400, 2500)
+
+
+def ghost_wail():
+    x = voice_like(5, [(0, 380), (1.2, 720), (2.2, 560), (3.2, 860), (5, 330)], .03, .8)
+    return x * shape(len(x), [(0, 0), (.9, .8), (2.2, .6), (3.2, 1), (5, 0)])
+
+
+def wolf_howl():
+    x = voice_like(4.6, [(0, 290), (.7, 560), (2.6, 610), (3.4, 540), (4.6, 330)], .008, .25)
+    return x * shape(len(x), [(0, 0), (.5, .8), (1.5, 1), (3, .9), (4.6, 0)])
+
+
+def thunder():
+    n = int(6 * SR)
+    t = np.arange(n) / SR
+    crack = band(rng.normal(size=n), 300, 5000) * np.exp(-t * 7) * (1 + .8 * wander(n, 45))
+    rumble = band(rng.normal(size=n), 70, 600) * shape(n, [(0, .2), (.4, 1), (2, .6), (6, 0)]) * (1 + .7 * wander(n, 6))
+    return crack / np.abs(crack).max() + .9 * rumble / np.abs(rumble).max()
+
+
 def footsteps():
     """Six heavy steps coming closer."""
     x, step = np.zeros(int(5.8 * SR)), int(.7 * SR)
     t = np.arange(step) / SR
     for i in range(6):
         thud = np.sin(2 * np.pi * (52 * t + 2.2 * (1 - np.exp(-t * 28)))) * np.exp(-t * 9)
-        scuff = band(rng.normal(size=step), 120, 900) * np.exp(-t * 26)
+        scuff = band(rng.normal(size=step), 250, 2600) * np.exp(-t * 22)
+        scuff += .8 * np.sin(2 * np.pi * 380 * t) * np.exp(-t * 32)  # wooden floor, heard on small speakers
         start = int((.1 + i * .88 + rng.uniform(-.03, .03)) * SR)
-        x[start:start + step] += (.35 + .13 * i) * (np.tanh(2.2 * thud) + 1.4 * scuff)
+        x[start:start + step] += (.35 + .13 * i) * (np.tanh(2.2 * thud) + 2.2 * scuff)
     return x
 
 
@@ -91,8 +147,25 @@ def room(x):
     return np.pad(x, (0, n)) / np.abs(x).max() + .4 * wet / np.abs(wet).max()
 
 
+def master(x, target_db=-13):
+    """Drive the sound until its loud parts carry on a small speaker, which plays little below 350 Hz."""
+    freq = np.fft.rfftfreq(len(x), 1 / SR)
+    gain = np.interp(freq, [0, 90, 170, 500, 1800, 3000, 6000, 12000], [0, .15, .6, 1.2, 2, 2.2, 1.4, 1])
+    x = np.fft.irfft(np.fft.rfft(x) * gain, len(x))
+    x /= np.abs(x).max()
+    size = int(.3 * SR)
+    for drive in np.geomspace(1, 16, 30):
+        y = np.tanh(drive * x)
+        parts = band(y, 350, 9000)[:len(y) // size * size].reshape(-1, size)
+        loud = 10 * np.log10(np.percentile((parts ** 2).mean(1), 85) + 1e-12)
+        if loud >= target_db:
+            break
+    return y
+
+
 def save(name, x, folder):
-    pcm = (x / np.abs(x).max() * .85 * 32767).astype("<i2").tobytes()
+    x = master(x)
+    pcm = (x / np.abs(x).max() * .92 * 32767).astype("<i2").tobytes()
     path = os.path.join(folder, f"monster_{name}.mp3")
     subprocess.run([monster_voice._ffmpeg(), "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1",
                     "-i", "pipe:0", "-b:a", "96k", path], input=pcm, check=True)
@@ -101,12 +174,14 @@ def save(name, x, folder):
 
 def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "audio", "sounds")
-    for name, make in {"growl": growl, "roar": roar, "creaky_door": door, "footsteps": footsteps}.items():
+    makers = {"growl": growl, "roar": roar, "creaky_door": door, "footsteps": footsteps, "heartbeat": heartbeat,
+              "knocking": knocking, "ghost_wail": ghost_wail, "wolf_howl": wolf_howl, "thunder": thunder}
+    for name, make in makers.items():
         save(name, room(make()), folder)
     laugh = tts_engine.synthesize_mp3_bytes("Mwah! Ha! Ha! Ha! Ha! Haaa!", voice="en-US-GuyNeural", rate="-10%")
     path = os.path.join(folder, "monster_evil_laugh.mp3")
     with open(path, "wb") as fh:
-        fh.write(monster_voice.convert(laugh))
+        fh.write(monster_voice.convert(laugh, "monster"))
     print(path)
 
 

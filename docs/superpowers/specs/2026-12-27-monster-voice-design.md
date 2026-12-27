@@ -18,3 +18,9 @@ ffmpeg already in the container: picked. (3) a paid monster voice service: new k
 
 **Parts:** `monster_voice.py` (ffmpeg filter), `static/js/tts_monster.js` (switch),
 `scripts/make_monster_sounds.py` (one-time generator, runs on the Mac).
+
+## Update, same day: louder, more effects
+- The Pi speaker plays little below about 350 Hz, so deep effects were 4-15 dB too quiet there with the
+  volume already at 100%. `LOUD` in `monster_voice.py` and `master()` in the generator move the energy up.
+- The switch became a picker: Normal, Monster, Demon, Ghost, Whisper, Robot, Chipmunk.
+- New sounds: heartbeat, knocking, ghost wail, wolf howl, thunder. The group is now called "Scary".

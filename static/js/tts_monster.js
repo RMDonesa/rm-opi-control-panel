@@ -1,21 +1,22 @@
-/* Speak tab: "Monster voice" switch and the Monster group in Sounds.
-   The switch only changes what is typed or said in the message box, never saved phrases or alerts. */
+/* Speak tab: voice effect picker and the Scary group in Sounds.
+   An effect only changes what is typed or said in the message box, never saved phrases or alerts. */
 (function (root) {
   const PREFIX = 'monster_';
 
-  function monsterOn(doc = root.document) {
-    return !!doc.getElementById('tts-monster')?.checked;
+  // The picked effect ('monster', 'ghost'...), or '' for the normal voice.
+  function voiceEffect(doc = root.document) {
+    return doc.querySelector('input[name="tts-effect"]:checked')?.value || '';
   }
 
-  // Request body for /api/speak and /api/phone_speak, with the effect added when the switch is on.
-  function withMonster(body, on = monsterOn()) {
-    return on ? { ...body, effect: 'monster' } : body;
+  // Request body for /api/speak and /api/phone_speak, with the effect added when one is picked.
+  function withEffect(body, effect = voiceEffect()) {
+    return effect ? { ...body, effect } : body;
   }
 
   // Sound files named monster_* get their own group; the rest stay as they were.
   function splitSounds(names) {
     return {
-      monster: names.filter(n => n.startsWith(PREFIX)),
+      scary: names.filter(n => n.startsWith(PREFIX)),
       other: names.filter(n => !n.startsWith(PREFIX)),
     };
   }
@@ -24,7 +25,7 @@
     return (name.startsWith(PREFIX) ? name.slice(PREFIX.length) : name).replace(/[_-]/g, ' ').toLowerCase();
   }
 
-  const api = { monsterOn, withMonster, splitSounds, soundLabel };
+  const api = { voiceEffect, withEffect, splitSounds, soundLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);
