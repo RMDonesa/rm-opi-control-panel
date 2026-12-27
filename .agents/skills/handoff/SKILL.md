@@ -18,6 +18,8 @@ description: End-of-session handoff. Use when the user types /handoff, says "wra
    - **Exact next step** (one concrete action)
    - **Suggested model for next step** (routine UI/CSS: Sonnet 5.5 or a fast Gemini; planning/hard bugs: Opus 5.5 or the strongest Gemini available)
 4. Never write secret values. Refer to secrets only by their `.env` variable names.
+   - **Live `.env` check:** if `~/projects/projects-hub/scripts/env-sync.sh` exists, run `bash ~/projects/projects-hub/scripts/env-sync.sh rm-opi-control-panel`. It prints names only. If the `.env` was edited on the device, it copies that file into the synced folder by itself.
+   - If it says "Nothing changed" or "not checked", tell the user in one line and continue the handoff. Use `--take-live` only after the user says the live file is right. Never copy a `.env` to the device without a yes.
 5. Stage with `git add -A`, then check `git diff --cached --name-only`. If `.env`, `tuya/`, `mikrotik/`, `logs/` or key files appear, unstage them and warn the user.
 6. If on `main` and code changed, ask before committing. Otherwise commit as `handoff: <AI> to next session`. Do not push unless asked.
 7. Reply in at most 3 lines: what's done, the next step, the suggested model.
