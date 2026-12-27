@@ -90,6 +90,12 @@ class SolarStore:
         with self._open() as db:
             return dict(tuple(r) for r in db.execute("SELECT substr(t, 1, 10), COUNT(*) FROM samples GROUP BY 1"))
 
+    def sample_date_bounds(self):
+        """(oldest_date, newest_date) in samples as 'YYYY-MM-DD', or (None, None)."""
+        with self._open() as db:
+            row = db.execute("SELECT substr(MIN(t), 1, 10), substr(MAX(t), 1, 10) FROM samples").fetchone()
+        return (row[0], row[1]) if row else (None, None)
+
     def prune(self, now):
         with self._open() as db:
             db.execute("DELETE FROM samples WHERE t < ?", ((now - timedelta(days=KEEP_SAMPLE_DAYS)).strftime(STAMP),))

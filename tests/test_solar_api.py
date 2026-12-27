@@ -57,10 +57,10 @@ class TestApi(unittest.TestCase):
 
     def test_missing_and_partial_days_are_gaps(self):
         self.sign_in("member")
-        for back, samples in ((4, 288), (2, 10), (1, 288)):
+        for back, samples in ((5, 0), (4, 288), (2, 10), (1, 288)):
             self.store.save_daily({"date": (date.today() - timedelta(days=back)).isoformat(), "kwh": 30, "samples": samples})
         days = self.client.get("/api/solar/trend").json["days"]
-        self.assertEqual([d["kwh"] for d in days], [30, None, None, 30])
+        self.assertEqual([d["kwh"] for d in days], [30, 30, None, None, 30])
         self.assertEqual(self.client.get("/api/solar/trend?range=5d").status_code, 400)
 
     def test_ledger_and_rates_access_and_validation(self):

@@ -36,7 +36,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 160 thread `_run_all`
 
 
-## app.py (6660 lines)
+## app.py (6677 lines)
 
 **Sections**
 
@@ -48,22 +48,22 @@ Feature-level map: `docs/CODEMAP.md`.
 | 722-1309 | 4. FLASK ROUTINGS MODULE & WEB HANDLERS (All Dashboard Endpoints Restored) |
 | 1311-1473 | 5. UNRAID CORE NODES & SYSTEM BACKUP MANAGEMENT (NAS Endpoints Restored) |
 | 1475-1994 | 6. MIKROTIK CORE CONTROLLERS & DHCP BRIDGES (Networking Paths Restored) |
-| 1996-2983 | 7. INDEPENDENT SOLIS/GOODWE SOLAR ENGINE & JAMES WATT (All Graphs Restored) |
-| 2985-3270 | 8. LIVE TELEMETRY SWITCH OVERLAYS (CCTV Map Actions) |
-| 3272-3487 | 9. POWER MONITORING GLOBALS |
-| 3489-3573 | 10. OTHERS |
-| 3575-3608 | BUNDLED TELEMETRY GLANCE ENDPOINT (Consolidates Member & Live Telemetry) |
-| 3610-4978 | 11. DITO TELEMETRY & PERSISTENT ROLLING DATA ENGINE |
-| 4980-5077 | EARTHQUAKE EMERGENCY ALARM INTERFACE & CONTROLS |
-| 5079-5267 | 10.5 TUYA SMOKE ALARM LOCAL DAEMON (DUAL MULTI-ROOM) |
-| 5269-5281 | 12. MIKROTIK HOTSPOT SYNC DATA EXPORT ENDPOINT |
-| 5283-5297 | 12.5 DAILY WI-FI CODE DELIVERY & DASHBOARD ROUTES |
-| 5299-5421 | 12.6 REDTOP BOARDER VOUCHER GENERATOR & CONSUMER API |
-| 5423-5467 | REDTOP MIKROTIK AUDIT RECONCILER (via Paramiko SSH) |
-| 5469-5566 | 14. JELLYFIN/immich login |
-| 5568-5667 | 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE |
-| 5669-6354 | 14. APPLICATION ENTRYPOINT (Thread Initialization Sync) |
-| 6356-6660 | 3D PRINTERS SAFETY RULES API |
+| 1996-3000 | 7. INDEPENDENT SOLIS/GOODWE SOLAR ENGINE & JAMES WATT (All Graphs Restored) |
+| 3002-3287 | 8. LIVE TELEMETRY SWITCH OVERLAYS (CCTV Map Actions) |
+| 3289-3504 | 9. POWER MONITORING GLOBALS |
+| 3506-3590 | 10. OTHERS |
+| 3592-3625 | BUNDLED TELEMETRY GLANCE ENDPOINT (Consolidates Member & Live Telemetry) |
+| 3627-4995 | 11. DITO TELEMETRY & PERSISTENT ROLLING DATA ENGINE |
+| 4997-5094 | EARTHQUAKE EMERGENCY ALARM INTERFACE & CONTROLS |
+| 5096-5284 | 10.5 TUYA SMOKE ALARM LOCAL DAEMON (DUAL MULTI-ROOM) |
+| 5286-5298 | 12. MIKROTIK HOTSPOT SYNC DATA EXPORT ENDPOINT |
+| 5300-5314 | 12.5 DAILY WI-FI CODE DELIVERY & DASHBOARD ROUTES |
+| 5316-5438 | 12.6 REDTOP BOARDER VOUCHER GENERATOR & CONSUMER API |
+| 5440-5484 | REDTOP MIKROTIK AUDIT RECONCILER (via Paramiko SSH) |
+| 5486-5583 | 14. JELLYFIN/immich login |
+| 5585-5684 | 13.5 TAPO C100 3D PRINTER CAMERA & TIMELAPSE ENGINE |
+| 5686-6371 | 14. APPLICATION ENTRYPOINT (Thread Initialization Sync) |
+| 6373-6677 | 3D PRINTERS SAFETY RULES API |
 
 **Routes**
 
@@ -142,74 +142,74 @@ Feature-level map: `docs/CODEMAP.md`.
 | 2914 | `/api/toggle_solar` | POST | `toggle_solar` |
 | 2920 | `/solar/live` | GET | `get_solar_live_data` |
 | 2924 | `/solar/graph_data` | GET | `get_solar_graph_data` |
-| 3026 | `/api/cctv_auth` | GET,HEAD | `api_cctv_auth` |
-| 3035 | `/cctv/<path:subpath>` | GET,HEAD,OPTIONS | `proxy_cctv_mediamtx` |
-| 3075 | `/api/cctv_tuya/config` | GET,POST | `handle_cctv_tuya_config` |
-| 3091 | `/api/cctv_tuya/action` | POST | `handle_cctv_tuya_action` |
-| 3187 | `/api/cctv_frame/<cam_id>` | GET | `api_cctv_frame` |
-| 3209 | `/api/cctv_alarm/status` | GET | `api_cctv_alarm_status` |
-| 3218 | `/api/cctv_alarm/arm` | POST | `api_cctv_alarm_arm` |
-| 3230 | `/api/cctv_alarm/config` | POST | `api_cctv_alarm_config` |
-| 3240 | `/api/cctv_alarm/test` | POST | `api_cctv_alarm_test` |
-| 3260 | `/api/speak` | POST | `manual_speak` |
-| 3467 | `/power/live` | GET | `power_live` |
-| 3472 | `/power/rescan` | POST | `power_rescan` |
-| 3477 | `/power/graph` | GET | `power_graph` |
-| 3498 | `/api/isp_status` | GET,POST | `update_isp` |
-| 3565 | `/api/get_isp_status` | GET | `get_isp` |
-| 3577 | `/api/glance` | GET | `get_dashboard_glance` |
-| 3760 | `/api/dito/settings` | GET,POST | `handle_dito_settings` |
-| 3777 | `/api/dito/telemetry` | GET | `get_dito_telemetry` |
-| 3904 | `/api/pldt_icmp` | GET | `get_pldt_icmp` |
-| 4137 | `/api/hotspot/status` | GET | `hotspot_status` |
-| 4183 | `/api/hotspot/enroll/start` | POST | `hotspot_enroll_start` |
-| 4248 | `/api/hotspot/enroll/stop` | POST | `hotspot_enroll_stop` |
-| 4259 | `/api/hotspot/enroll/candidates` | GET | `hotspot_enroll_candidates` |
-| 4403 | `/api/hotspot/enroll/confirm` | POST | `hotspot_enroll_confirm` |
-| 4449 | `/api/get_guest_codes` | GET | `proxy_wifi_codes` |
-| 4709 | `/api/alerts` | GET,POST | `handle_alerts` |
-| 4732 | `/api/tts/cache` | GET,POST | `tts_cache_endpoint` |
-| 4745 | `/api/tts/phrases` | GET,POST | `tts_phrases_endpoint` |
-| 4767 | `/api/tts/phrases/<phrase_id>/play` | POST | `play_tts_phrase_endpoint` |
-| 4792 | `/api/tts/phrases/<phrase_id>` | DELETE | `delete_tts_phrase_endpoint` |
-| 4801 | `/api/alerts/test` | POST | `test_alert` |
-| 4884 | `/api/phone_speak` | POST | `phone_speak` |
-| 4912 | `/api/list_sfx` | GET | `list_sfx` |
-| 4928 | `/api/play_sfx` | POST | `play_sfx_endpoint` |
-| 4970 | `/api/stop_audio` | POST | `stop_audio_endpoint` |
-| 5002 | `/api/earthquake/settings` | GET,POST | `handle_eq_settings` |
-| 5012 | `/api/stop_earthquake` | POST | `stop_earthquake_alert` |
-| 5024 | `/api/webhook/earthquake` | POST | `earthquake_emergency_fixed_time` |
-| 5229 | `/api/webhook/smoke_alarm` | POST | `smoke_alarm_webhook` |
-| 5263 | `/api/emergency_status` | GET | `get_emergency_status` |
-| 5271 | `/api/sync/local_users` | GET | `get_sync_local_users` |
-| 5287 | `/api/get_daily_wifi_codes` | GET | `get_daily_wifi_codes` |
-| 5321 | `/api/vouchers/generate` | POST | `api_generate_vouchers` |
-| 5382 | `/api/vouchers/consume` | GET,POST | `api_consume_voucher` |
-| 5413 | `/api/guestvoucher` | GET | `get_guest_voucher` |
-| 5425 | `/api/mikrotik/redtop_active_codes` | GET | `get_redtop_mikrotik_active_codes` |
-| 5484 | `/api/jellyfin/quick_connect` | POST | `jellyfin_quick_connect` |
-| 5559 | `/launch/immich` | GET | `launch_immich_seamless` |
-| 5563 | `/launch/jellyfin` | GET | `launch_jellyfin_seamless` |
-| 5601 | `/api/camera/stream` | GET | `camera_stream` |
-| 5607 | `/api/camera/snapshot` | GET | `camera_snapshot` |
-| 5622 | `/api/camera/timelapse` | POST | `manage_timelapse` |
-| 5643 | `/api/camera/timelapse_status` | GET | `timelapse_status` |
-| 5647 | `/api/camera/download/<path:filename>` | GET | `download_3drecord` |
-| 5653 | `/api/camera/delete` | POST | `delete_3drecords` |
-| 6147 | `/api/printer_videos/status` | GET | `api_printer_videos_status` |
-| 6153 | `/api/printer_videos/sync` | POST | `api_printer_videos_sync` |
-| 6158 | `/api/printer_videos/delete` | POST | `api_printer_videos_delete` |
-| 6167 | `/api/printers/obico-mode` | POST | `api_printers_obico_mode` |
-| 6178 | `/api/printers/power-on` | POST | `api_printers_power_on` |
-| 6194 | `/api/printers/power-off` | POST | `api_printers_power_off` |
-| 6227 | `/api/printers/camera/<printer_key>` | GET | `api_printer_camera_frame` |
-| 6281 | `/api/printers/status` | GET | `api_printers_status` |
-| 6321 | `/api/printers/toggle-monitoring` | POST | `api_printers_toggle_monitoring` |
-| 6332 | `/api/printers/settings` | POST | `api_printers_settings` |
-| 6358 | `/api/printers/rules` | GET,POST | `api_printer_rules` |
-| 6396 | `/api/mikrotik/init_globals` | GET,POST | `api_mikrotik_init_globals` |
-| 6627 | `/nas/lifepo4_shutdown` | GET,POST | `nas_lifepo4_shutdown_route` |
+| 3043 | `/api/cctv_auth` | GET,HEAD | `api_cctv_auth` |
+| 3052 | `/cctv/<path:subpath>` | GET,HEAD,OPTIONS | `proxy_cctv_mediamtx` |
+| 3092 | `/api/cctv_tuya/config` | GET,POST | `handle_cctv_tuya_config` |
+| 3108 | `/api/cctv_tuya/action` | POST | `handle_cctv_tuya_action` |
+| 3204 | `/api/cctv_frame/<cam_id>` | GET | `api_cctv_frame` |
+| 3226 | `/api/cctv_alarm/status` | GET | `api_cctv_alarm_status` |
+| 3235 | `/api/cctv_alarm/arm` | POST | `api_cctv_alarm_arm` |
+| 3247 | `/api/cctv_alarm/config` | POST | `api_cctv_alarm_config` |
+| 3257 | `/api/cctv_alarm/test` | POST | `api_cctv_alarm_test` |
+| 3277 | `/api/speak` | POST | `manual_speak` |
+| 3484 | `/power/live` | GET | `power_live` |
+| 3489 | `/power/rescan` | POST | `power_rescan` |
+| 3494 | `/power/graph` | GET | `power_graph` |
+| 3515 | `/api/isp_status` | GET,POST | `update_isp` |
+| 3582 | `/api/get_isp_status` | GET | `get_isp` |
+| 3594 | `/api/glance` | GET | `get_dashboard_glance` |
+| 3777 | `/api/dito/settings` | GET,POST | `handle_dito_settings` |
+| 3794 | `/api/dito/telemetry` | GET | `get_dito_telemetry` |
+| 3921 | `/api/pldt_icmp` | GET | `get_pldt_icmp` |
+| 4154 | `/api/hotspot/status` | GET | `hotspot_status` |
+| 4200 | `/api/hotspot/enroll/start` | POST | `hotspot_enroll_start` |
+| 4265 | `/api/hotspot/enroll/stop` | POST | `hotspot_enroll_stop` |
+| 4276 | `/api/hotspot/enroll/candidates` | GET | `hotspot_enroll_candidates` |
+| 4420 | `/api/hotspot/enroll/confirm` | POST | `hotspot_enroll_confirm` |
+| 4466 | `/api/get_guest_codes` | GET | `proxy_wifi_codes` |
+| 4726 | `/api/alerts` | GET,POST | `handle_alerts` |
+| 4749 | `/api/tts/cache` | GET,POST | `tts_cache_endpoint` |
+| 4762 | `/api/tts/phrases` | GET,POST | `tts_phrases_endpoint` |
+| 4784 | `/api/tts/phrases/<phrase_id>/play` | POST | `play_tts_phrase_endpoint` |
+| 4809 | `/api/tts/phrases/<phrase_id>` | DELETE | `delete_tts_phrase_endpoint` |
+| 4818 | `/api/alerts/test` | POST | `test_alert` |
+| 4901 | `/api/phone_speak` | POST | `phone_speak` |
+| 4929 | `/api/list_sfx` | GET | `list_sfx` |
+| 4945 | `/api/play_sfx` | POST | `play_sfx_endpoint` |
+| 4987 | `/api/stop_audio` | POST | `stop_audio_endpoint` |
+| 5019 | `/api/earthquake/settings` | GET,POST | `handle_eq_settings` |
+| 5029 | `/api/stop_earthquake` | POST | `stop_earthquake_alert` |
+| 5041 | `/api/webhook/earthquake` | POST | `earthquake_emergency_fixed_time` |
+| 5246 | `/api/webhook/smoke_alarm` | POST | `smoke_alarm_webhook` |
+| 5280 | `/api/emergency_status` | GET | `get_emergency_status` |
+| 5288 | `/api/sync/local_users` | GET | `get_sync_local_users` |
+| 5304 | `/api/get_daily_wifi_codes` | GET | `get_daily_wifi_codes` |
+| 5338 | `/api/vouchers/generate` | POST | `api_generate_vouchers` |
+| 5399 | `/api/vouchers/consume` | GET,POST | `api_consume_voucher` |
+| 5430 | `/api/guestvoucher` | GET | `get_guest_voucher` |
+| 5442 | `/api/mikrotik/redtop_active_codes` | GET | `get_redtop_mikrotik_active_codes` |
+| 5501 | `/api/jellyfin/quick_connect` | POST | `jellyfin_quick_connect` |
+| 5576 | `/launch/immich` | GET | `launch_immich_seamless` |
+| 5580 | `/launch/jellyfin` | GET | `launch_jellyfin_seamless` |
+| 5618 | `/api/camera/stream` | GET | `camera_stream` |
+| 5624 | `/api/camera/snapshot` | GET | `camera_snapshot` |
+| 5639 | `/api/camera/timelapse` | POST | `manage_timelapse` |
+| 5660 | `/api/camera/timelapse_status` | GET | `timelapse_status` |
+| 5664 | `/api/camera/download/<path:filename>` | GET | `download_3drecord` |
+| 5670 | `/api/camera/delete` | POST | `delete_3drecords` |
+| 6164 | `/api/printer_videos/status` | GET | `api_printer_videos_status` |
+| 6170 | `/api/printer_videos/sync` | POST | `api_printer_videos_sync` |
+| 6175 | `/api/printer_videos/delete` | POST | `api_printer_videos_delete` |
+| 6184 | `/api/printers/obico-mode` | POST | `api_printers_obico_mode` |
+| 6195 | `/api/printers/power-on` | POST | `api_printers_power_on` |
+| 6211 | `/api/printers/power-off` | POST | `api_printers_power_off` |
+| 6244 | `/api/printers/camera/<printer_key>` | GET | `api_printer_camera_frame` |
+| 6298 | `/api/printers/status` | GET | `api_printers_status` |
+| 6338 | `/api/printers/toggle-monitoring` | POST | `api_printers_toggle_monitoring` |
+| 6349 | `/api/printers/settings` | POST | `api_printers_settings` |
+| 6375 | `/api/printers/rules` | GET,POST | `api_printer_rules` |
+| 6413 | `/api/mikrotik/init_globals` | GET,POST | `api_mikrotik_init_globals` |
+| 6644 | `/nas/lifepo4_shutdown` | GET,POST | `nas_lifepo4_shutdown_route` |
 
 **Other top-level functions**
 
@@ -268,73 +268,73 @@ Feature-level map: `docs/CODEMAP.md`.
 - 2539 `clean_pf_val()`
 - 2549 `should_alert_solar_insufficient()`
 - 2554 `solar_polling_thread()`
-- 2990 `load_cctv_mappings()`
-- 2997 `save_cctv_mappings()`
-- 3003 `execute_trickle_pulse()`
-- 3022 `_cctv_signed_in()`
-- 3115 `_cctv_clip_telegram()`
-- 3127 `_cctv_emergency_telegram()`
-- 3139 `prewarm_cctv_tts_phrases()`
-- 3146 `get_cctv_alarm_manager()`
-- 3163 `_cctv_live_cameras()`
-- 3169 `_sync_emergency_cams()`
-- 3176 `_cctv_cameras_changed()`
-- 3284 `scan_for_power_meters()`
-- 3317 `power_polling_thread()`
-- 3621 `load_dito_settings()`
-- 3634 `save_dito_settings()`
-- 3643 `get_dito_yearly_file()`
-- 3648 `load_dito_history()`
-- 3658 `append_dito_hourly_delta()`
-- 3682 `get_dito_hw_bytes()`
-- 3717 `sync_dito_usage_delta()`
-- 3746 `dito_hourly_sync_daemon()`
-- 3841 `dito_reminder_thread()`
-- 4017 `_normalize_mac()`
-- 4020 `_is_globally_unique_mac()`
-- 4026 `_classify_iot_vendor()`
-- 4037 `_ros_time_to_seconds()`
-- 4049 `_save_enroll_disk_state()`
-- 4065 `_load_enroll_disk_state()`
-- 4082 `_sync_mt_enroll_globals()`
-- 4120 `_read_mt_enroll_globals()`
-- 4477 `_is_env_configured()`
-- 4481 `send_pushover_notification()`
-- 4502 `send_cctv_pushover()`
-- 4505 `get_cctv_telegram_config()`
-- 4510 `get_cctv_channel_status()`
-- 4521 `fetch_cctv_snapshot()`
-- 4567 `_shrink_snapshot_for_telegram()`
-- 4589 `_tg_extract_migrated_id()`
-- 4594 `send_ntfy_cctv()`
-- 4604 `send_telegram_notification()`
-- 4681 `load_alert_settings()`
-- 4807 `say()`
-- 4989 `load_eq_settings()`
-- 4998 `save_eq_settings()`
-- 5097 `_fire_text()`
-- 5107 `run_fire_sequence()`
-- 5171 `smoke_alarm_local_thread()`
-- 5199 `smoke_alert_is_real()`
-- 5303 `load_boarder_vouchers()`
-- 5313 `save_boarder_vouchers()`
-- 5583 `_tapo_not_here()`
-- 5589 `gen_tapo_stream()`
-- 5718 `save_printer_settings()`
-- 5729 `_fmt_duration_hms()`
-- 5738 `_fmt_est_finish()`
-- 5747 `_trigger_tuya_poweroff()`
-- 5760 `_elegoo_mqtt_worker()`
-- 5966 `_printer_monitor_worker()`
-- 6127 `_obico_alert()`
-- 6436 `_flush_ram_on_exit()`
-- 6455 `_flush_jw_ram_on_exit()`
-- 6464 `_sigterm_handler()`
-- 6472 `_sync_jw_breaker_hardware_state()`
-- 6502 `_seed_jw_from_log_and_start_watchdog()`
-- 6560 `load_nas_lifepo4_shutdown()`
-- 6579 `save_nas_lifepo4_shutdown()`
-- 6584 `_evaluate_nas_lifepo4_shutdown()`
+- 3007 `load_cctv_mappings()`
+- 3014 `save_cctv_mappings()`
+- 3020 `execute_trickle_pulse()`
+- 3039 `_cctv_signed_in()`
+- 3132 `_cctv_clip_telegram()`
+- 3144 `_cctv_emergency_telegram()`
+- 3156 `prewarm_cctv_tts_phrases()`
+- 3163 `get_cctv_alarm_manager()`
+- 3180 `_cctv_live_cameras()`
+- 3186 `_sync_emergency_cams()`
+- 3193 `_cctv_cameras_changed()`
+- 3301 `scan_for_power_meters()`
+- 3334 `power_polling_thread()`
+- 3638 `load_dito_settings()`
+- 3651 `save_dito_settings()`
+- 3660 `get_dito_yearly_file()`
+- 3665 `load_dito_history()`
+- 3675 `append_dito_hourly_delta()`
+- 3699 `get_dito_hw_bytes()`
+- 3734 `sync_dito_usage_delta()`
+- 3763 `dito_hourly_sync_daemon()`
+- 3858 `dito_reminder_thread()`
+- 4034 `_normalize_mac()`
+- 4037 `_is_globally_unique_mac()`
+- 4043 `_classify_iot_vendor()`
+- 4054 `_ros_time_to_seconds()`
+- 4066 `_save_enroll_disk_state()`
+- 4082 `_load_enroll_disk_state()`
+- 4099 `_sync_mt_enroll_globals()`
+- 4137 `_read_mt_enroll_globals()`
+- 4494 `_is_env_configured()`
+- 4498 `send_pushover_notification()`
+- 4519 `send_cctv_pushover()`
+- 4522 `get_cctv_telegram_config()`
+- 4527 `get_cctv_channel_status()`
+- 4538 `fetch_cctv_snapshot()`
+- 4584 `_shrink_snapshot_for_telegram()`
+- 4606 `_tg_extract_migrated_id()`
+- 4611 `send_ntfy_cctv()`
+- 4621 `send_telegram_notification()`
+- 4698 `load_alert_settings()`
+- 4824 `say()`
+- 5006 `load_eq_settings()`
+- 5015 `save_eq_settings()`
+- 5114 `_fire_text()`
+- 5124 `run_fire_sequence()`
+- 5188 `smoke_alarm_local_thread()`
+- 5216 `smoke_alert_is_real()`
+- 5320 `load_boarder_vouchers()`
+- 5330 `save_boarder_vouchers()`
+- 5600 `_tapo_not_here()`
+- 5606 `gen_tapo_stream()`
+- 5735 `save_printer_settings()`
+- 5746 `_fmt_duration_hms()`
+- 5755 `_fmt_est_finish()`
+- 5764 `_trigger_tuya_poweroff()`
+- 5777 `_elegoo_mqtt_worker()`
+- 5983 `_printer_monitor_worker()`
+- 6144 `_obico_alert()`
+- 6453 `_flush_ram_on_exit()`
+- 6472 `_flush_jw_ram_on_exit()`
+- 6481 `_sigterm_handler()`
+- 6489 `_sync_jw_breaker_hardware_state()`
+- 6519 `_seed_jw_from_log_and_start_watchdog()`
+- 6577 `load_nas_lifepo4_shutdown()`
+- 6596 `save_nas_lifepo4_shutdown()`
+- 6601 `_evaluate_nas_lifepo4_shutdown()`
 
 **Background threads started**
 
@@ -348,21 +348,21 @@ Feature-level map: `docs/CODEMAP.md`.
 - 2336 thread `jw_timer_thread`
 - 2475 thread `solar_watchdog_thread`
 - 2912 thread `solar_polling_thread`
-- 3105 thread `execute_trickle_pulse`
-- 3464 thread `power_polling_thread`
-- 3758 thread `dito_hourly_sync_daemon`
-- 4118 thread `_bg_ssh_sync`
-- 4881 thread `run_tts`
-- 4959 thread `run_sfx_player`
-- 5072 thread `run_siren_sequence`
-- 5193 thread `run_fire_sequence`
-- 5237 thread `lambda`
-- 5260 thread `hybrid_verify_and_trigger`
-- 6123 thread `_printer_monitor_worker`
-- 6124 thread `_elegoo_mqtt_worker`
-- 6552 thread `_jw_stale_watchdog`
-- 6643 thread `monitor_fan`
-- 6656 thread `monitor_fan`
+- 3122 thread `execute_trickle_pulse`
+- 3481 thread `power_polling_thread`
+- 3775 thread `dito_hourly_sync_daemon`
+- 4135 thread `_bg_ssh_sync`
+- 4898 thread `run_tts`
+- 4976 thread `run_sfx_player`
+- 5089 thread `run_siren_sequence`
+- 5210 thread `run_fire_sequence`
+- 5254 thread `lambda`
+- 5277 thread `hybrid_verify_and_trigger`
+- 6140 thread `_printer_monitor_worker`
+- 6141 thread `_elegoo_mqtt_worker`
+- 6569 thread `_jw_stale_watchdog`
+- 6660 thread `monitor_fan`
+- 6673 thread `monitor_fan`
 
 
 ## asset_bundle.py (114 lines)
@@ -933,50 +933,52 @@ Feature-level map: `docs/CODEMAP.md`.
 - 189 thread `lambda`
 
 
-## solar_daily.py (108 lines)
+## solar_daily.py (146 lines)
 
 **Other top-level functions**
 
 - 15 `_present()`
 - 19 `energy_kwh()`
 - 28 `energy_flows()`
-- 45 `clear_index()`
-- 64 `_shares()`
-- 71 `_outside()`
-- 75 `summarise_day()`
+- 45 `day_graph_rows()`
+- 83 `clear_index()`
+- 102 `_shares()`
+- 109 `_outside()`
+- 113 `summarise_day()`
 
 
-## solar_health.py (319 lines)
+## solar_health.py (337 lines)
 
 **Other top-level functions**
 
-- 31 `_ensure_backfilled()`
-- 40 `_try_sync_rates()`
-- 49 `_try_sync_cloud_history()`
-- 58 `setup()`
-- 75 `flush()`
-- 81 `get_store()`
-- 86 `_poll_loop()`
-- 100 `_upkeep_loop()`
-- 133 `_signed_in()`
-- 137 `_forecast_kwh()`
-- 145 `solar_health()`
-- 165 `solar_alarm_list()`
-- 177 `solar_alarm_test()`
-- 194 `solar_trend()`
-- 212 `_trend_row()`
-- 225 `solar_cleanings()`
-- 245 `delete_solar_cleaning()`
-- 254 `solar_ledger_view()`
-- 267 `solar_rates()`
-- 288 `delete_solar_rate()`
-- 300 `sync_solar_rates()`
-- 311 `sync_solar_cloud()`
+- 32 `_ensure_backfilled()`
+- 41 `_try_sync_rates()`
+- 50 `_try_sync_cloud_history()`
+- 59 `setup()`
+- 76 `flush()`
+- 82 `get_store()`
+- 87 `day_graph()`
+- 102 `_poll_loop()`
+- 116 `_upkeep_loop()`
+- 149 `_signed_in()`
+- 153 `_forecast_kwh()`
+- 161 `solar_health()`
+- 181 `solar_alarm_list()`
+- 193 `solar_alarm_test()`
+- 210 `solar_trend()`
+- 228 `_trend_row()`
+- 243 `solar_cleanings()`
+- 263 `delete_solar_cleaning()`
+- 272 `solar_ledger_view()`
+- 285 `solar_rates()`
+- 306 `delete_solar_rate()`
+- 318 `sync_solar_rates()`
+- 329 `sync_solar_cloud()`
 
 **Background threads started**
 
-- 70 thread `_poll_loop`
-- 71 thread `_upkeep_loop`
+- 71 thread `_poll_loop`
+- 72 thread `_upkeep_loop`
 
 
 ## solar_ledger.py (250 lines)
@@ -1048,7 +1050,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 18 `from_station()`
 
 
-## solar_store.py (317 lines)
+## solar_store.py (323 lines)
 
 
 ## solar_weather.py (117 lines)
@@ -1572,7 +1574,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 25 `rows()`
 
 
-## tests/test_solar_ledger.py (253 lines)
+## tests/test_solar_ledger.py (269 lines)
 
 **Other top-level functions**
 
@@ -1706,7 +1708,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | --- | --- | --- |
 | `access_control.py` | 281 |  |
 | `alert_routes.py` | 221 |  |
-| `app.py` | 6660 |  |
+| `app.py` | 6677 |  |
 | `asset_bundle.py` | 114 |  |
 | `auth_sessions.py` | 103 |  |
 | `backup_config.py` | 22 |  |
@@ -1754,14 +1756,14 @@ Feature-level map: `docs/CODEMAP.md`.
 | `socoteco_rates.py` | 149 |  |
 | `solar_advisor.py` | 161 |  |
 | `solar_alarms.py` | 191 |  |
-| `solar_daily.py` | 108 |  |
-| `solar_health.py` | 319 |  |
+| `solar_daily.py` | 146 |  |
+| `solar_health.py` | 337 |  |
 | `solar_ledger.py` | 250 |  |
 | `solar_load_advisor.py` | 332 |  |
 | `solar_model.py` | 48 |  |
 | `solar_recorder.py` | 134 |  |
 | `solar_source.py` | 100 |  |
-| `solar_store.py` | 317 |  |
+| `solar_store.py` | 323 |  |
 | `solar_weather.py` | 117 |  |
 | `spotify_controls.py` | 93 |  |
 | `spotify_desktop.py` | 152 |  |
@@ -1827,7 +1829,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/printers.css` | 259 |  |
 | `static/css/settings_subtabs.css` | 29 |  |
 | `static/css/solar_health.css` | 55 |  |
-| `static/css/solar_ledger.css` | 62 |  |
+| `static/css/solar_ledger.css` | 71 |  |
 | `static/css/theme.css` | 292 |  |
 | `static/css/theme_light.css` | 103 |  |
 | `static/css/tts_speak.css` | 122 |  |
@@ -1866,11 +1868,12 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/printer_videos_model.js` | 87 |  |
 | `static/js/quick_controls.js` | 137 |  |
 | `static/js/reveal.js` | 9 |  |
-| `static/js/scripts.js` | 5984 |  |
+| `static/js/scripts.js` | 6006 |  |
 | `static/js/settings_subtabs.js` | 61 |  |
 | `static/js/solar_alarms.js` | 96 |  |
+| `static/js/solar_graph_nav.js` | 123 |  |
 | `static/js/solar_health.js` | 246 |  |
-| `static/js/solar_ledger.js` | 247 |  |
+| `static/js/solar_ledger.js` | 248 |  |
 | `static/js/solar_ledger_model.js` | 131 |  |
 | `static/js/spotify_hub.js` | 270 |  |
 | `static/js/spotify_player.js` | 154 |  |
@@ -1885,7 +1888,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/view_as.js` | 41 |  |
 | `templates/billing_devices.html` | 67 | Billing devices · RM |
 | `templates/billing_signin.html` | 51 | Sign in · Redtop Billing |
-| `templates/index.html` | 2593 | RM OPi Control Panel |
+| `templates/index.html` | 2605 | RM OPi Control Panel |
 | `templates/movies_denied.html` | 72 | Not allowed · RM Movies |
 | `templates/tv.html` | 93 | RM OPi · TV |
 | `tests/app_harness.py` | 63 |  |
@@ -1905,6 +1908,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/printer_videos_model.test.js` | 54 |  |
 | `tests/printers_tab.test.js` | 43 |  |
 | `tests/quick_controls.test.js` | 19 |  |
+| `tests/solar_graph_nav.test.js` | 65 |  |
 | `tests/solar_ledger.test.js` | 208 |  |
 | `tests/sw.test.js` | 71 |  |
 | `tests/tab_groups.test.js` | 24 |  |
@@ -1954,7 +1958,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_solar_api.py` | 105 |  |
 | `tests/test_solar_forecast.py` | 89 |  |
 | `tests/test_solar_health.py` | 114 |  |
-| `tests/test_solar_ledger.py` | 253 |  |
+| `tests/test_solar_ledger.py` | 269 |  |
 | `tests/test_solar_load_advisor.py` | 264 |  |
 | `tests/test_solar_recorder.py` | 65 |  |
 | `tests/test_solar_source.py` | 96 |  |
@@ -1987,107 +1991,108 @@ Feature-level map: `docs/CODEMAP.md`.
 ## templates/billing_signin.html (51 lines)
 
 
-## templates/index.html (2593 lines)
+## templates/index.html (2605 lines)
 
 **Tabs** (start line of each `<div id="...-tab">`; it ends just before the next one)
 
 | Line | Tab id |
 | --- | --- |
-| 226 | `member-panel-tab` |
-| 428 | `relay-control-tab` |
-| 462 | `solar-tab` |
-| 733 | `tts-tab` |
-| 873 | `nas-tab` |
-| 1005 | `cctv-tab` |
-| 1054 | `printers-tab` |
-| 1418 | `mikrotik-tab` |
-| 1478 | `backup-tab` |
-| 1488 | `unraid-tab` |
-| 1514 | `settings-tab` |
-| 1711 | `alerts-tab` |
-| 2060 | `james-watt-tab` |
-| 2202 | `info-tab` |
-| 2233 | `enroll-devices-tab` |
-| 2308 | `wifi-codes-tab` |
-| 2327 | `hotlines-tab` |
+| 227 | `member-panel-tab` |
+| 429 | `relay-control-tab` |
+| 463 | `solar-tab` |
+| 745 | `tts-tab` |
+| 885 | `nas-tab` |
+| 1017 | `cctv-tab` |
+| 1066 | `printers-tab` |
+| 1430 | `mikrotik-tab` |
+| 1490 | `backup-tab` |
+| 1500 | `unraid-tab` |
+| 1526 | `settings-tab` |
+| 1723 | `alerts-tab` |
+| 2072 | `james-watt-tab` |
+| 2214 | `info-tab` |
+| 2245 | `enroll-devices-tab` |
+| 2320 | `wifi-codes-tab` |
+| 2339 | `hotlines-tab` |
 
 **Landmark comments**
 
-- 126 <!-- PWA Settings -->
-- 224 <!-- 1. MEMBER TAB -->
-- 423 <!-- 2. SYSTEM RESOURCES TAB -->
-- 427 <!-- 5. MANUAL RELAY TAB -->
-- 434 <!-- Empty container for JavaScript to populate safely -->
-- 438 <!-- 3. TUYA DEVICES TAB -->
-- 460 <!-- 7. SOLAR TAB (Full Hardware & Telemetry Details) -->
-- 499 <!-- Solar health: cleaning, strings, inverter, grid, battery (solar_health -->
-- 544 <!-- Inverter and battery alarms (solar_alarms.js) -->
-- 559 <!-- Solar Savings & SOCOTECO II Brownout Ledger (solar_ledger.js) -->
-- 633 <!-- Expanded 8-Card Detailed Telemetry -->
-- 681 <!-- Chart Toggle Chips -->
-- 715 <!-- INVERTER & BMS HEALTH METRICS GRAPH -->
-- 727 <!-- 9.  EMERGENCY SETTINGS TAB -->
-- 731 <!-- 10. SPEAKER TAB -->
-- 737 <!-- Message box: type, or talk with the mic (tts_mic.js; mic stays hidden  -->
-- 754 <!-- Output (also used by saved phrases and sounds). The checkbox is what s -->
-- 778 <!-- Voice settings (collapsed by default; tts_speak.js) -->
-- 834 <!-- ADD SAVED PHRASE MODAL -->
-- 871 <!-- 11. NAS TAB -->
-- 887 <!-- Resources, services, containers (static/js/nas_overview.js, /nas/overv -->
-- 912 <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/ -->
-- 958 <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py wh -->
-- 1003 <!-- 12. CCTV TAB -->
-- 1007 <!-- One line: alarm status + gear menu, cameras per page, HD, clips, close -->
-- 1053 <!-- 12.5 3D PRINTER CAM TAB -->
-- 1064 <!-- Snapmaker U1 Card -->
-- 1189 <!-- Elegoo Centauri Carbon 2 Card -->
-- 1299 <!-- Tapo C100 Stream & Timelapse -->
-- 1319 <!-- Recording Indicator Badge -->
-- 1330 <!-- Live Stream Screen -->
-- 1341 <!-- Action Controls with Auto-Stop Timer -->
-- 1383 <!-- Saved Recordings & Timelapses Explorer -->
-- 1416 <!-- 13. MIKROTIK TAB (static/js/mikrotik_tab.js) -->
-- 1475 <!-- 14. BACKUP TAB (legacy rclone bisync; shown only when SHOW_LEGACY_CLOU -->
-- 1486 <!-- 15. UNRAID TAB -->
-- 1512 <!-- 16. SETTINGS TAB -->
-- 1560 <!-- Spotify on the Nest Hub -->
-- 1617 <!-- DITO Mobile Data Budget Config -->
-- 1708 <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
-- 1709 <!-- 8. ALERTS (Settings → Alerts sub-tab; group in tab_groups.js) -->
-- 1713 <!-- Where each alert goes (alert_routes.js) -->
-- 1765 <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
-- 1784 <!-- Added Column Header -->
-- 1789 <!-- Dynamic schedule rows load here -->
-- 1800 <!-- Phone notifications (ntfy_alerts.js) -->
-- 1812 <!-- NEW LED STATUS INDICATOR -->
-- 1859 <!-- CCTV alarm settings (Settings → Camera alarm sub-tab; cctv_alarm.js).  -->
-- 1862 <!-- Joystick return-home time (cctv_ptz_settings.js). Outside the alarm fo -->
-- 1942 <!-- 4. FAN SETTINGS TAB -->
-- 1945 <!-- 1. CPU FAN BOX -->
-- 1979 <!-- 2. INVERTER SMART TUYA FAN BOX -->
-- 2058 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
-- 2094 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
-- 2200 <!-- 17. ENERGY MONITOR TAB -->
-- 2231 <!-- 18. ENROLL DEVICE TAB -->
-- 2258 <!-- Primary Detected New IoT Devices Table -->
-- 2278 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
-- 2307 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
-- 2326 <!-- 20. EMERGENCY HOTLINES TAB -->
-- 2377 <!-- VIEW 2: In-Page Detail View -->
-- 2413 <!-- QR Code & Link Modal -->
-- 2421 <!-- QR Code Container -->
-- 2424 <!-- Action Buttons Row -->
-- 2445 <!-- App setup window (app_setup.js sets the download links for the device) -->
-- 2494 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
-- 2505 <!-- Translucent Floating Edge Navigation Buttons -->
+- 127 <!-- PWA Settings -->
+- 225 <!-- 1. MEMBER TAB -->
+- 424 <!-- 2. SYSTEM RESOURCES TAB -->
+- 428 <!-- 5. MANUAL RELAY TAB -->
+- 435 <!-- Empty container for JavaScript to populate safely -->
+- 439 <!-- 3. TUYA DEVICES TAB -->
+- 461 <!-- 7. SOLAR TAB (Full Hardware & Telemetry Details) -->
+- 500 <!-- Solar health: cleaning, strings, inverter, grid, battery (solar_health -->
+- 545 <!-- Inverter and battery alarms (solar_alarms.js) -->
+- 560 <!-- Solar Savings & SOCOTECO II Brownout Ledger (solar_ledger.js) -->
+- 634 <!-- Expanded 8-Card Detailed Telemetry -->
+- 682 <!-- Solar graph day navigator (solar_graph_nav.js) -->
+- 693 <!-- Chart Toggle Chips -->
+- 727 <!-- INVERTER & BMS HEALTH METRICS GRAPH -->
+- 739 <!-- 9.  EMERGENCY SETTINGS TAB -->
+- 743 <!-- 10. SPEAKER TAB -->
+- 749 <!-- Message box: type, or talk with the mic (tts_mic.js; mic stays hidden  -->
+- 766 <!-- Output (also used by saved phrases and sounds). The checkbox is what s -->
+- 790 <!-- Voice settings (collapsed by default; tts_speak.js) -->
+- 846 <!-- ADD SAVED PHRASE MODAL -->
+- 883 <!-- 11. NAS TAB -->
+- 899 <!-- Resources, services, containers (static/js/nas_overview.js, /nas/overv -->
+- 924 <!-- OneDrive Backup Upload (static/js/nas_backup.js, /nas/onedrive_backup/ -->
+- 970 <!-- Disk 2 removed (failed drive). Set DISK2_INSTALLED = True in app.py wh -->
+- 1015 <!-- 12. CCTV TAB -->
+- 1019 <!-- One line: alarm status + gear menu, cameras per page, HD, clips, close -->
+- 1065 <!-- 12.5 3D PRINTER CAM TAB -->
+- 1076 <!-- Snapmaker U1 Card -->
+- 1201 <!-- Elegoo Centauri Carbon 2 Card -->
+- 1311 <!-- Tapo C100 Stream & Timelapse -->
+- 1331 <!-- Recording Indicator Badge -->
+- 1342 <!-- Live Stream Screen -->
+- 1353 <!-- Action Controls with Auto-Stop Timer -->
+- 1395 <!-- Saved Recordings & Timelapses Explorer -->
+- 1428 <!-- 13. MIKROTIK TAB (static/js/mikrotik_tab.js) -->
+- 1487 <!-- 14. BACKUP TAB (legacy rclone bisync; shown only when SHOW_LEGACY_CLOU -->
+- 1498 <!-- 15. UNRAID TAB -->
+- 1524 <!-- 16. SETTINGS TAB -->
+- 1572 <!-- Spotify on the Nest Hub -->
+- 1629 <!-- DITO Mobile Data Budget Config -->
+- 1720 <!-- Restart: one button, then a dialog asks what to restart (admin only) -->
+- 1721 <!-- 8. ALERTS (Settings → Alerts sub-tab; group in tab_groups.js) -->
+- 1725 <!-- Where each alert goes (alert_routes.js) -->
+- 1777 <!-- NEW: MULTI-TIME DAYTIME MUTE SCHEDULER MATRIX -->
+- 1796 <!-- Added Column Header -->
+- 1801 <!-- Dynamic schedule rows load here -->
+- 1812 <!-- Phone notifications (ntfy_alerts.js) -->
+- 1824 <!-- NEW LED STATUS INDICATOR -->
+- 1871 <!-- CCTV alarm settings (Settings → Camera alarm sub-tab; cctv_alarm.js).  -->
+- 1874 <!-- Joystick return-home time (cctv_ptz_settings.js). Outside the alarm fo -->
+- 1954 <!-- 4. FAN SETTINGS TAB -->
+- 1957 <!-- 1. CPU FAN BOX -->
+- 1991 <!-- 2. INVERTER SMART TUYA FAN BOX -->
+- 2070 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
+- 2106 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
+- 2212 <!-- 17. ENERGY MONITOR TAB -->
+- 2243 <!-- 18. ENROLL DEVICE TAB -->
+- 2270 <!-- Primary Detected New IoT Devices Table -->
+- 2290 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
+- 2319 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
+- 2338 <!-- 20. EMERGENCY HOTLINES TAB -->
+- 2389 <!-- VIEW 2: In-Page Detail View -->
+- 2425 <!-- QR Code & Link Modal -->
+- 2433 <!-- QR Code Container -->
+- 2436 <!-- Action Buttons Row -->
+- 2457 <!-- App setup window (app_setup.js sets the download links for the device) -->
+- 2506 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
+- 2517 <!-- Translucent Floating Edge Navigation Buttons -->
 
 **Modals**
 
-- 835 modal `tts-phrase-modal`
-- 2394 modal `safety-modal`
-- 2398 modal `modal-filename`
-- 2414 modal `qr-modal`
-- 2439 modal `modal-toast-msg`
+- 847 modal `tts-phrase-modal`
+- 2406 modal `safety-modal`
+- 2410 modal `modal-filename`
+- 2426 modal `qr-modal`
+- 2451 modal `modal-toast-msg`
 
 
 ## templates/movies_denied.html (72 lines)
@@ -2626,7 +2631,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 3 `toggleReveal()`
 
 
-## static/js/scripts.js (5984 lines)
+## static/js/scripts.js (6006 lines)
 
 **Sections**
 
@@ -2653,14 +2658,14 @@ Feature-level map: `docs/CODEMAP.md`.
 - 2526 section: CCTV TUYA MAPPING AUTOMATION ENGINE (NICKNAMES)
 - 3227 section: UNIFIED GLANCE TELEMETRY WORKER
 - 3739 section: 20. GOODWE SOLAR GRAPH
-- 4361 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
-- 4620 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
-- 5186 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
-- 5397 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
-- 5492 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
-- 5778 section: URL Hash Tab Router & Refresh Persistence
-- 5799 section: James Watt Ideal Diode Discharge Control
-- 5920 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
+- 4383 section: CCTV LIVE LIFECYCLE & TIMEOUT CONTROLLER
+- 4642 section: 21. EMERGENCY HOTLINE DIRECTORY ENGINE (COMPLETE DIRECTORY)
+- 5208 section: 3D PRINTER CAMERA & TIMELAPSE CONTROLLER
+- 5419 section: 3D PRINTER TELEMETRY & AUTO-SHUTDOWN CLIENT
+- 5514 section: 3D PRINTERS TUYA SWITCH ENGINE (CCTV COMPLIANT)
+- 5800 section: URL Hash Tab Router & Refresh Persistence
+- 5821 section: James Watt Ideal Diode Discharge Control
+- 5942 section: 3D PRINTER LOW-OVERHEAD CAMERA FEED CONTROLLER
 
 **Functions**
 
@@ -2799,75 +2804,75 @@ Feature-level map: `docs/CODEMAP.md`.
 - 3587 `renderEnrollRow()`
 - 3627 `pollHotspotEnrollCandidates()`
 - 3675 `confirmHotspotEnroll()`
-- 3745 `solarTimeTick()`
-- 3750 `loadSolarGraph()`
-- 3879 `toggleSolarDataset()`
-- 3887 `applySolarPayloadToUI()`
-- 3890 `setTxt()`
-- 3966 `setSolarStatusBadges()`
-- 4001 `updateSolarDashboard()`
-- 4007 `setTxt()`
-- 4089 `updateSolarLiveCards()`
-- 4093 `loadAlertSettings()`
-- 4132 `saveAlertSettings()`
-- 4167 `testAlertAudio()`
-- 4174 `addMuteScheduleRow()`
-- 4212 `initRelayGrid()`
-- 4216 `renderRow()`
-- 4246 `loadAutomatedCctvGrid()`
-- 4257 `renderCctvFrames()`
-- 4343 `toggleCctvStreamQuality()`
-- 4365 `destroyAllCctvStreams()`
-- 4393 `parkCctvStreams()`
-- 4399 `closeCctvModal()`
-- 4412 `openCctvConsoleWithTimeout()`
-- 4458 `setLoginState()`
-- 4470 `handleGoogleAuthResponse()`
-- 4531 `loadEarthquakeSettings()`
-- 4557 `saveEarthquakeSettings()`
-- 4574 `stopEarthquakeAlarm()`
-- 4581 `testEarthquakeTrigger()`
-- 4587 `testFireTrigger()`
-- 4599 `pollEmergencyStatus()`
-- 4858 `showHotlineDetails()`
-- 4934 `backToHotlineCategories()`
-- 4942 `confirmDial()`
-- 4948 `triggerMenuNudge()`
-- 4956 `setupMenuNudgeCancellation()`
-- 4962 `killAnimation()`
-- 4977 `setupSwipeTabNavigation()`
-- 4987 `navigateTabs()`
-- 5035 `isZoomed()`
-- 5036 `swipeBlocked()`
-- 5106 `submitTvQuickConnect()`
-- 5145 `initSwipeHint()`
-- 5167 `dismissSwipeHint()`
-- 5192 `applyTapoUse()`
-- 5213 `initCam3dTab()`
-- 5237 `teardownCam3dTab()`
-- 5250 `checkCam3dStatus()`
-- 5306 `triggerCam3dTimelapse()`
-- 5337 `renderVideoList()`
-- 5367 `toggleSelectAllVideos()`
-- 5371 `deleteSelectedVideos()`
-- 5401 `initPrinterTelemetry()`
-- 5408 `togglePrinterMonitoring()`
-- 5422 `powerOffPrinter()`
-- 5451 `powerOnPrinter()`
-- 5494 `populatePrinterDropdownsFromCctvCache()`
-- 5528 `fetchPrinterStatus()`
-- 5704 `savePrinterRule()`
-- 5780 `initHashTabRouter()`
-- 5801 `updateJwDischargeBadge()`
-- 5813 `initJwDischargeUI()`
-- 5835 `saveJwDischargeConfig()`
-- 5845 `jwDischargeAction()`
-- 5881 `changeCctvStreamMode()`
-- 5891 `forceAutoplayCctvIframe()`
-- 5895 `kickVideo()`
-- 5924 `togglePrinterCamera()`
-- 5947 `pullFrame()`
-- 5976 `switchElegooCamSource()`
+- 3746 `solarTimeTick()`
+- 3751 `loadSolarGraph()`
+- 3901 `toggleSolarDataset()`
+- 3909 `applySolarPayloadToUI()`
+- 3912 `setTxt()`
+- 3988 `setSolarStatusBadges()`
+- 4023 `updateSolarDashboard()`
+- 4029 `setTxt()`
+- 4111 `updateSolarLiveCards()`
+- 4115 `loadAlertSettings()`
+- 4154 `saveAlertSettings()`
+- 4189 `testAlertAudio()`
+- 4196 `addMuteScheduleRow()`
+- 4234 `initRelayGrid()`
+- 4238 `renderRow()`
+- 4268 `loadAutomatedCctvGrid()`
+- 4279 `renderCctvFrames()`
+- 4365 `toggleCctvStreamQuality()`
+- 4387 `destroyAllCctvStreams()`
+- 4415 `parkCctvStreams()`
+- 4421 `closeCctvModal()`
+- 4434 `openCctvConsoleWithTimeout()`
+- 4480 `setLoginState()`
+- 4492 `handleGoogleAuthResponse()`
+- 4553 `loadEarthquakeSettings()`
+- 4579 `saveEarthquakeSettings()`
+- 4596 `stopEarthquakeAlarm()`
+- 4603 `testEarthquakeTrigger()`
+- 4609 `testFireTrigger()`
+- 4621 `pollEmergencyStatus()`
+- 4880 `showHotlineDetails()`
+- 4956 `backToHotlineCategories()`
+- 4964 `confirmDial()`
+- 4970 `triggerMenuNudge()`
+- 4978 `setupMenuNudgeCancellation()`
+- 4984 `killAnimation()`
+- 4999 `setupSwipeTabNavigation()`
+- 5009 `navigateTabs()`
+- 5057 `isZoomed()`
+- 5058 `swipeBlocked()`
+- 5128 `submitTvQuickConnect()`
+- 5167 `initSwipeHint()`
+- 5189 `dismissSwipeHint()`
+- 5214 `applyTapoUse()`
+- 5235 `initCam3dTab()`
+- 5259 `teardownCam3dTab()`
+- 5272 `checkCam3dStatus()`
+- 5328 `triggerCam3dTimelapse()`
+- 5359 `renderVideoList()`
+- 5389 `toggleSelectAllVideos()`
+- 5393 `deleteSelectedVideos()`
+- 5423 `initPrinterTelemetry()`
+- 5430 `togglePrinterMonitoring()`
+- 5444 `powerOffPrinter()`
+- 5473 `powerOnPrinter()`
+- 5516 `populatePrinterDropdownsFromCctvCache()`
+- 5550 `fetchPrinterStatus()`
+- 5726 `savePrinterRule()`
+- 5802 `initHashTabRouter()`
+- 5823 `updateJwDischargeBadge()`
+- 5835 `initJwDischargeUI()`
+- 5857 `saveJwDischargeConfig()`
+- 5867 `jwDischargeAction()`
+- 5903 `changeCctvStreamMode()`
+- 5913 `forceAutoplayCctvIframe()`
+- 5917 `kickVideo()`
+- 5946 `togglePrinterCamera()`
+- 5969 `pullFrame()`
+- 5998 `switchElegooCamSource()`
 
 **Warning, defined more than once (the last one wins):** `setTxt`, `done`
 
@@ -2897,6 +2902,18 @@ Feature-level map: `docs/CODEMAP.md`.
 - 72 `test()`
 
 
+## static/js/solar_graph_nav.js (123 lines)
+
+**Functions**
+
+- 8 `localToday()`
+- 13 `shiftDay()`
+- 20 `formatDay()`
+- 31 `syncControls()`
+- 47 `setStatus()`
+- 54 `selectDate()`
+
+
 ## static/js/solar_health.js (246 lines)
 
 **Functions**
@@ -2921,7 +2938,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 220 `toggleForm()`
 
 
-## static/js/solar_ledger.js (247 lines)
+## static/js/solar_ledger.js (248 lines)
 
 **Functions**
 
@@ -2935,12 +2952,12 @@ Feature-level map: `docs/CODEMAP.md`.
 - 52 `closeRateForm()`
 - 58 `renderSavings()`
 - 122 `brownoutItem()`
-- 134 `renderBrownouts()`
-- 163 `render()`
-- 182 `load()`
-- 195 `saveRate()`
-- 211 `runSync()`
-- 223 `deleteRate()`
+- 135 `renderBrownouts()`
+- 164 `render()`
+- 183 `load()`
+- 196 `saveRate()`
+- 212 `runSync()`
+- 224 `deleteRate()`
 
 
 ## static/js/solar_ledger_model.js (131 lines)
@@ -3213,6 +3230,13 @@ Feature-level map: `docs/CODEMAP.md`.
 - 5 `button()`
 - 6 `row()`
 - 13 `lit()`
+
+
+## tests/solar_graph_nav.test.js (65 lines)
+
+**Functions**
+
+- 19 `mk()`
 
 
 ## tests/solar_ledger.test.js (208 lines)

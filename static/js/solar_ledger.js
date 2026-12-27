@@ -127,6 +127,7 @@
     top.append(el('strong', m.fmtWindow(ev)), el('span', ev.ongoing ? `Active · ${m.fmtDuration(ev.duration_min)}` : m.fmtDuration(ev.duration_min), 'sl__bdur'));
     const stats = el('div', undefined, 'sl__bstats');
     stats.append(el('span', `Battery ${m.fmtSocRange(ev.start_soc, ev.min_soc)}`), el('span', `Peak ${m.fmtWatts(ev.peak_load_w)}`), el('span', `Carried ${m.fmtKwh(ev.backup_kwh)}`));
+    if (ev.started) stats.append(linkBtn('View graph', () => window.solarGraphNav && window.solarGraphNav.openDate(ev.started.slice(0, 10))));
     li.append(top, stats);
     return li;
   }

@@ -8,7 +8,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from solar_daily import energy_flows, summarise_day  # noqa: E402
+from solar_daily import day_graph_rows, energy_flows, summarise_day  # noqa: E402
 from solar_ledger import (  # noqa: E402
     backfill_flows,
     build_brownouts,
@@ -63,6 +63,22 @@ class TestEnergyFlows(unittest.TestCase):
     def test_summarise_day_populates_self_and_grid_import(self):
         row = summarise_day("2026-12-10", make_samples(datetime(2026, 12, 10, 6, 0), 25, load_w=1000.0, grid_w=200.0))
         self.assertEqual((row["self_kwh"], row["grid_import_kwh"]), (1.6, 0.4))
+
+    def test_day_graph_rows_integrates_cumulative_kwh_and_skips_midnight_e_day_linger(self):
+        t0 = datetime(2026, 6, 8, 0, 0)
+        samples = [
+            {"t": t0, "pv_w": 0.0, "soc": 80.0, "batt_w": -600.0, "grid_w": 0.0, "load_w": 600.0,
+             "e_day": 35.0, "inv_temp": 42.0, "bms_temp": 31.0},  # lingering yesterday e_day at 00:00
+            {"t": t0 + timedelta(minutes=5), "pv_w": 0.0, "soc": 79.5, "batt_w": -600.0, "grid_w": 240.0, "load_w": 720.0,
+             "e_day": 0.0, "inv_temp": 41.5, "bms_temp": 0.0},
+            {"t": datetime(2026, 6, 8, 12, 0), "pv_w": 3000.0, "soc": 90.0, "batt_w": 1800.0, "grid_w": -50.0, "load_w": 1200.0,
+             "e_day": 14.2, "inv_temp": 52.3, "bms_temp": 34.1},
+        ]
+        pts = day_graph_rows(samples)
+        self.assertEqual(len(pts), 3)
+        self.assertEqual((pts[0]["Daily Gen (kWh)"], pts[0]["Inv Temp (C)"], pts[0]["BMS Temp (C)"]), (0.0, 42.0, 31.0))
+        self.assertEqual((pts[1]["Daily Import (kWh)"], pts[1]["Daily Consumed (kWh)"], pts[1]["BMS Temp (C)"]), (0.01, 0.06, None))
+        self.assertEqual((pts[2]["Daily Gen (kWh)"], pts[2]["Grid Power (W)"]), (14.2, -50.0))
 
 
 class TestMigrationAndBackfill(unittest.TestCase):

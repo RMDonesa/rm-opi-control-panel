@@ -3740,6 +3740,7 @@ function confirmHotspotEnroll(mac, fallbackName) {
 // ==========================================
 let goodweChartObj;
 let solarHealthChartObj;
+let solarGraphReqId = 0;
 
 // Axis shows HH:MM only; the tooltip keeps the full date.
 function solarTimeTick(value) {
@@ -3747,17 +3748,35 @@ function solarTimeTick(value) {
     return lbl.length > 11 ? lbl.slice(11) : lbl;
 }
 
-function loadSolarGraph() {
+function loadSolarGraph(force) {
     if (!isTabVisible('solar-tab')) return;
     if (!window.Chart) {
-        ensureChartJs().then(() => loadSolarGraph()).catch(() => {});
+        ensureChartJs().then(() => loadSolarGraph(force)).catch(() => {});
         return;
     }
+    const nav = window.solarGraphNav;
+    if (!force && nav && nav.shouldSkipAuto()) return;
+    const reqId = ++solarGraphReqId;
+    const url = nav ? nav.getUrl() : '/solar/graph_data';
 
-    fetch('/solar/graph_data')
-    .then(r => r.json())
-    .then(data => {
-        if (!data || !Array.isArray(data) || data.length === 0) return;
+    fetch(url)
+    .then(async r => {
+        const minDate = r.headers.get('X-Solar-Min-Date');
+        const data = await r.json().catch(() => null);
+        if (!r.ok) throw new Error((data && data.message) || `Server error ${r.status}`);
+        return { data, minDate };
+    })
+    .then(({ data, minDate }) => {
+        if (reqId !== solarGraphReqId) return;
+        if (!data || !Array.isArray(data) || data.length === 0) {
+            if (nav && nav.getDate()) {
+                if (goodweChartObj) { goodweChartObj.destroy(); goodweChartObj = null; }
+                if (solarHealthChartObj) { solarHealthChartObj.destroy(); solarHealthChartObj = null; }
+            }
+            if (nav) nav.onEmpty(minDate);
+            return;
+        }
+        if (nav) nav.onLoaded(data.length, minDate);
 
         const labels = data.map(d => d['Time'] || '');
         const pv = data.map(d => parseFloat(d['PV Power (W)']) || 0);
@@ -3873,7 +3892,10 @@ function loadSolarGraph() {
             });
         }
     })
-    .catch(err => console.error("Solar graph failure:", err));
+    .catch(err => {
+        if (reqId === solarGraphReqId && nav) nav.onError(err.message);
+        console.error("Solar graph failure:", err);
+    });
 }
 
 function toggleSolarDataset(index) {

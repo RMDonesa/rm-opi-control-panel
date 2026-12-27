@@ -42,6 +42,44 @@ def energy_flows(samples):
     return round(self_kwh, 2), round(grid_kwh, 2)
 
 
+def day_graph_rows(samples):
+    """Convert 5-min samples for one day into /solar/graph_data chart points (power + thermal)."""
+    out, prev = [], None
+    cum_pv, cum_imp, cum_load = 0.0, 0.0, 0.0
+    for s in samples:
+        t = s["t"]
+        pv = max(0.0, float(s["pv_w"])) if s.get("pv_w") is not None else 0.0
+        soc = float(s["soc"]) if s.get("soc") is not None else 0.0
+        batt = float(s["batt_w"]) if s.get("batt_w") is not None else 0.0
+        grid = float(s["grid_w"]) if s.get("grid_w") is not None else 0.0
+        load = max(0.0, float(s["load_w"])) if s.get("load_w") is not None else 0.0
+        if prev is not None:
+            secs = (t - prev[0]).total_seconds()
+            if 0 < secs <= 900:
+                cum_pv += (prev[1] + pv) / 2 * secs / 3.6e6
+                cum_imp += (max(0.0, prev[2]) + max(0.0, grid)) / 2 * secs / 3.6e6
+                cum_load += (prev[3] + load) / 2 * secs / 3.6e6
+        prev = (t, pv, grid, load)
+        e_day = s.get("e_day")
+        use_counter = e_day is not None and float(e_day) > 0 and not (t.hour == 0 and float(e_day) > cum_pv + 1.0)
+        gen_kwh = float(e_day) if use_counter else cum_pv
+        inv_t, bms_t = s.get("inv_temp"), s.get("bms_temp")
+        out.append({
+            "Time": t.strftime("%Y-%m-%d %H:%M"),
+            "PV Power (W)": round(pv, 1),
+            "Battery SOC (%)": round(soc, 1),
+            "Battery Power (W)": round(batt, 1),
+            "Grid Power (W)": round(grid, 1),
+            "Load Power (W)": round(load, 1),
+            "Daily Gen (kWh)": round(gen_kwh, 2),
+            "Daily Import (kWh)": round(cum_imp, 2),
+            "Daily Consumed (kWh)": round(cum_load, 2),
+            "Inv Temp (C)": round(float(inv_t), 1) if inv_t is not None and float(inv_t) > 0 else None,
+            "BMS Temp (C)": round(float(bms_t), 1) if bms_t is not None and float(bms_t) > 0 else None,
+        })
+    return out
+
+
 def clear_index(samples, air):
     """(index, sample count) for steady, unthrottled sun; index is None on a cloudy day."""
     scores = []

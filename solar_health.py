@@ -14,6 +14,7 @@ import solar_alarms
 import solar_ledger
 import solar_weather
 from solar_advisor import build_health, cleaning_effects
+from solar_daily import day_graph_rows
 from solar_model import expected_w
 from solar_recorder import Recorder
 from solar_source import SolarSource
@@ -81,6 +82,21 @@ def flush():
 def get_store():
     """Return the shared SolarStore once setup() has run, else None."""
     return _state["store"]
+
+
+def day_graph(day):
+    """Return (/solar/graph_data rows for 'YYYY-MM-DD', oldest sample date or None)."""
+    store = _state["store"]
+    if store is None:
+        return [], None
+    rows = store.day_samples(day)
+    if day == date.today().isoformat() and _state["recorder"]:
+        by_t = {r["t"]: r for r in rows}
+        for r in _state["recorder"].pending_samples():
+            if r["t"].strftime("%Y-%m-%d") == day and r["t"] not in by_t:
+                by_t[r["t"]] = r
+        rows = [by_t[t] for t in sorted(by_t)]
+    return day_graph_rows(rows), store.sample_date_bounds()[0]
 
 
 def _poll_loop(source, active):
@@ -210,8 +226,10 @@ def solar_trend():
 
 
 def _trend_row(day, r, base):
-    """One chart day; a day with too little data is a gap, not low output."""
-    r = r if r and r["samples"] >= MIN_DAY_SAMPLES else {}
+    """One chart day; partial local days stay gaps, while full cloud-archived days (samples==0) keep kwh."""
+    full_local = r and (r["samples"] or 0) >= MIN_DAY_SAMPLES
+    cloud_full = r and r["samples"] == 0 and r.get("kwh") is not None
+    r = r if (full_local or cloud_full) else {}
     return {
         "date": day, "kwh": r.get("kwh"),
         "expected_kwh": round(r["expected_kwh"] * (base or 1), 1) if r.get("expected_kwh") else None,
