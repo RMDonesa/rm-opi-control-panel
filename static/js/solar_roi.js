@@ -18,6 +18,14 @@
     return `Investment ${m.fmtPhp(cfg.total_capex_php)}`;
   }
 
+  function fmtOldTitle(cfg, m) {
+    if (!cfg || !hasVal(cfg.baseline_kwh_month)) return 'ROI vs old bill';
+    const kwh = m.comma(Math.round(Number(cfg.baseline_kwh_month)), 0);
+    const boost = Number(cfg.summer_boost_pct || 0);
+    const season = boost > 0 ? ` · +${Math.round(boost)}% summer` : ' flat';
+    return `ROI vs old bill (${kwh} kWh/mo${season})`;
+  }
+
   function fmtPaybackLine(block, m) {
     if (!block) return '–';
     if (block.paid_back) {
@@ -34,8 +42,9 @@
 
   function fmtBonusText(roi, m) {
     if (!roi || !hasVal(roi.lifestyle_bonus_monthly_php) || Number(roi.lifestyle_bonus_monthly_php) <= 0) return '';
-    const base = roi.config ? m.fmtPhp(roi.config.baseline_monthly_php) : '';
-    return `Extra comfort from solar: +${m.fmtPhp(roi.lifestyle_bonus_monthly_php)}/mo of added AC & house usage beyond your old ${base}/mo bill.`;
+    const avgBase = roi.vs_old_bill && hasVal(roi.vs_old_bill.avg_baseline_monthly_php)
+      ? ` (avg ${m.fmtPhp(roi.vs_old_bill.avg_baseline_monthly_php)}/mo est. old bill)` : '';
+    return `Extra comfort from solar: +${m.fmtPhp(roi.lifestyle_bonus_monthly_php)}/mo of added AC & house usage beyond your pre-solar baseline${avgBase}.`;
   }
 
   let lastRoi = null;
@@ -59,7 +68,8 @@
     $('sl-roi-open').setAttribute('aria-expanded', 'true');
     $('sl-roi-init').value = hasVal(cfg.initial_capex_php) ? String(cfg.initial_capex_php) : '';
     $('sl-roi-extra').value = hasVal(cfg.extra_capex_php) ? String(cfg.extra_capex_php) : '0';
-    $('sl-roi-base').value = hasVal(cfg.baseline_monthly_php) ? String(cfg.baseline_monthly_php) : '';
+    $('sl-roi-kwh').value = hasVal(cfg.baseline_kwh_month) ? String(cfg.baseline_kwh_month) : '';
+    $('sl-roi-boost').value = hasVal(cfg.summer_boost_pct) ? String(cfg.summer_boost_pct) : '0';
     $('sl-roi-err').textContent = '';
     $('sl-roi-init').focus();
   }
@@ -70,10 +80,12 @@
     btn.disabled = true;
     $('sl-roi-err').textContent = '';
     const rawExtra = String($('sl-roi-extra').value || '').trim();
+    const rawBoost = String($('sl-roi-boost').value || '').trim();
     const payload = {
       initial_capex_php: parseFloat($('sl-roi-init').value),
       extra_capex_php: rawExtra === '' ? 0 : parseFloat(rawExtra),
-      baseline_monthly_php: parseFloat($('sl-roi-base').value),
+      baseline_kwh_month: parseFloat($('sl-roi-kwh').value),
+      summer_boost_pct: rawBoost === '' ? 0 : parseFloat(rawBoost),
     };
     try {
       const r = await fetch('/api/solar/roi', {
@@ -129,13 +141,13 @@
       ? 'Full solar value powering today\'s expanded load'
       : `${m.fmtPhp(act.remaining_php)} left · full solar value on current usage`;
 
-    $('sl-roi-old-title').textContent = `ROI vs old bill (${m.fmtPhp(cfg.baseline_monthly_php)}/mo)`;
+    $('sl-roi-old-title').textContent = fmtOldTitle(cfg, m);
     $('sl-roi-old-pct').textContent = `${Number(old.pct || 0).toFixed(1)}%`;
     setBar('sl-roi-old-bar', old.pct);
     $('sl-roi-old-val').textContent = `${m.fmtPhp(old.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}`;
     $('sl-roi-old-payback').textContent = fmtPaybackLine(old, m);
     $('sl-roi-old-note').textContent = hasVal(old.baseline_total_php) && Number(old.baseline_total_php) > 0
-      ? `Old ${m.fmtPhp(old.baseline_total_php)} baseline minus ${m.fmtPhp(old.grid_paid_php)} SOCOTECO II grid paid`
+      ? `Est. ${m.fmtPhp(old.baseline_total_php)} old bills (${m.fmtKwh(old.baseline_total_kwh)} at monthly rates) − ${m.fmtPhp(old.grid_paid_php)} grid paid`
       : 'Waiting for rated solar history';
 
     const bonus = fmtBonusText(roi, m);
@@ -143,7 +155,7 @@
     $('sl-roi-bonus').hidden = !bonus;
   }
 
-  const api = { clampPct, fmtCapexSummary, fmtPaybackLine, fmtBonusText, render };
+  const api = { clampPct, fmtCapexSummary, fmtOldTitle, fmtPaybackLine, fmtBonusText, render };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.solarRoi = api;
 })(typeof window !== 'undefined' ? window : globalThis);

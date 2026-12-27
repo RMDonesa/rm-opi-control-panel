@@ -104,23 +104,25 @@ class TestApi(unittest.TestCase):
         got = self.client.get("/api/solar/roi")
         self.assertEqual(got.status_code, 200)
         self.assertEqual(got.json["config"]["total_capex_php"], 519000.0)
-        self.assertEqual(got.json["config"]["baseline_monthly_php"], 6500.0)
+        self.assertEqual(got.json["config"]["baseline_kwh_month"], 634.0)
+        self.assertEqual(got.json["config"]["summer_boost_pct"], 15.0)
         self.assertEqual(self.client.post("/api/solar/roi", json={
-            "initial_capex_php": 395000, "extra_capex_php": 124000, "baseline_monthly_php": 6000,
+            "initial_capex_php": 395000, "extra_capex_php": 124000, "baseline_kwh_month": 600, "summer_boost_pct": 15,
         }).status_code, 403)
 
         self.sign_in("admin")
-        for bad in ({"initial_capex_php": 0, "baseline_monthly_php": 6500},
-                    {"initial_capex_php": 395000, "extra_capex_php": -10, "baseline_monthly_php": 6500},
-                    {"initial_capex_php": 395000, "extra_capex_php": 0, "baseline_monthly_php": 0}):
+        for bad in ({"initial_capex_php": 0, "baseline_kwh_month": 634},
+                    {"initial_capex_php": 395000, "extra_capex_php": -10, "baseline_kwh_month": 634},
+                    {"initial_capex_php": 395000, "extra_capex_php": 0, "baseline_kwh_month": 0},
+                    {"initial_capex_php": 395000, "extra_capex_php": 0, "baseline_kwh_month": 634, "summer_boost_pct": 120}):
             self.assertEqual(self.client.post("/api/solar/roi", json=bad).status_code, 400)
 
         saved = self.client.post("/api/solar/roi", json={
-            "initial_capex_php": 395000, "extra_capex_php": 0, "baseline_monthly_php": 5900,
+            "initial_capex_php": 395000, "extra_capex_php": 0, "baseline_kwh_month": 600, "summer_boost_pct": 10,
         })
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json["config"]["total_capex_php"], 395000.0)
-        self.assertEqual(self.client.get("/api/solar/ledger").json["roi"]["config"]["baseline_monthly_php"], 5900.0)
+        self.assertEqual(self.client.get("/api/solar/ledger").json["roi"]["config"]["baseline_kwh_month"], 600.0)
 
 
 if __name__ == "__main__":
