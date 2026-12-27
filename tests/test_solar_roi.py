@@ -193,6 +193,31 @@ class TestSolarRoiMath(unittest.TestCase):
             self.assertAlmostEqual(led["roi"]["vs_old_bill"]["baseline_total_php"], 4374.6, places=1)
             self.assertEqual(led["roi"]["vs_old_bill"]["grid_paid_php"], 360.0)
 
+    def test_redact_for_member_strips_all_amounts(self):
+        cfg = {
+            "initial_capex_php": 395000.0, "extra_capex_php": 124000.0,
+            "baseline_kwh_month": 634.0, "summer_boost_pct": 15.0,
+        }
+        full = solar_roi.build_roi({"months": [
+            {"month": "2026-12", "days": 31, "rate": 11.5, "saved_php": 9500.0, "grid_cost_php": 400.0},
+        ]}, cfg, date(2026, 12, 31))
+        red = solar_roi.redact_for_member(full)
+        self.assertTrue(red["amounts_hidden"])
+        self.assertEqual(set(red["config"].keys()), {"baseline_kwh_month", "summer_boost_pct"})
+        for key in ("actual_usage", "vs_old_bill"):
+            self.assertEqual(red[key]["pct"], full[key]["pct"])
+            self.assertEqual(red[key]["payback_years"], full[key]["payback_years"])
+            self.assertEqual(red[key]["breakeven_month"], full[key]["breakeven_month"])
+            self.assertFalse(any(k.endswith("_php") for k in red[key]))
+        self.assertIsNone(red["lifestyle_bonus_monthly_php"])
+
+        neg = solar_roi.build_roi({"months": [
+            {"month": "2026-12", "days": 31, "rate": 10.0, "saved_php": 500.0, "grid_cost_php": 8000.0},
+        ]}, cfg, date(2026, 12, 31))
+        red_neg = solar_roi.redact_for_member(neg)
+        self.assertTrue(red_neg["vs_old_bill"]["below_baseline"])
+        self.assertIsNone(red_neg["vs_old_bill"]["payback_years"])
+
 
 if __name__ == "__main__":
     unittest.main()

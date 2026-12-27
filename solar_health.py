@@ -276,8 +276,11 @@ def solar_ledger_view():
     store = _state["store"]
     if not _state["importing"]:
         _ensure_backfilled(store)
+    is_admin = session.get("user_role") == "admin"
     data = solar_ledger.build_ledger(store, _state["recorder"])
-    data["can_edit"] = session.get("user_role") == "admin"
+    if not is_admin and data.get("roi"):
+        data["roi"] = solar_roi.redact_for_member(data["roi"])
+    data["can_edit"] = is_admin
     data["importing"] = _state["importing"]
     return jsonify(data)
 
@@ -339,13 +342,13 @@ def sync_solar_cloud():
 
 @bp.route("/api/solar/roi", methods=["GET", "POST"])
 def solar_roi_settings():
-    store = _state["store"]
-    if request.method == "GET":
-        if not _signed_in():
-            return jsonify({"status": "error", "message": "Sign in first"}), 401
-        return jsonify({"config": solar_roi.load_roi_config(store)})
+    if not _signed_in():
+        return jsonify({"status": "error", "message": "Sign in first"}), 401
     if session.get("user_role") != "admin":
         return jsonify({"status": "error", "message": "Admin only"}), 403
+    store = _state["store"]
+    if request.method == "GET":
+        return jsonify({"config": solar_roi.load_roi_config(store)})
     clean, err = solar_roi.validate_roi_config(request.get_json(silent=True) or {})
     if err:
         return jsonify({"status": "error", "message": err}), 400
