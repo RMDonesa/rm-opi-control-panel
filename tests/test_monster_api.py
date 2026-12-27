@@ -1,6 +1,7 @@
 """Monster voice on the Speak routes: only when asked, and never a plain voice instead."""
 import inspect
 import os
+import re
 import sys
 import unittest
 from unittest import mock
@@ -27,10 +28,10 @@ class MonsterApi(unittest.TestCase):
             return self.client.post("/api/speak", json=body), say
 
     def test_speak_passes_the_effect_only_when_asked(self):
-        for body, want in (({"text": "hi"}, False), ({"text": "hi", "effect": "monster"}, True)):
+        for body, want in (({"text": "hi"}, None), ({"text": "hi", "effect": "ghost"}, "ghost")):
             res, say = self.speak(body)
             self.assertEqual(res.status_code, 200, res.data[:200])
-            self.assertIs(say.call_args.kwargs["monster"], want)
+            self.assertEqual(say.call_args.kwargs["effect"], want)
 
     def test_speak_says_so_when_the_effect_is_unavailable(self):
         res, say = self.speak({"text": "hi", "effect": "monster"}, ready=False)
@@ -38,7 +39,7 @@ class MonsterApi(unittest.TestCase):
         say.assert_not_called()
 
     def test_alerts_default_to_the_normal_voice(self):
-        self.assertIs(inspect.signature(MOD.say).parameters["monster"].default, False)
+        self.assertIsNone(inspect.signature(MOD.say).parameters["effect"].default)
 
     def test_phone_speak_converts_only_when_asked(self):
         with mock.patch.object(MOD.tts_engine, "synthesize_mp3_bytes", return_value=b"plain"), \
@@ -46,6 +47,11 @@ class MonsterApi(unittest.TestCase):
             self.assertEqual(self.client.post("/api/phone_speak", json={"text": "hi"}).data, b"plain")
             res = self.client.post("/api/phone_speak", json={"text": "hi", "effect": "monster"})
             self.assertEqual(res.data, b"monster")
+
+    def test_picker_matches_the_effects(self):
+        with open(os.path.join(app_harness.ROOT, "templates", "index.html"), encoding="utf-8") as f:
+            values = re.findall(r'name="tts-effect" value="(\w*)"', f.read())
+        self.assertEqual(values, ["", *MOD.monster_voice.EFFECTS])
 
 
 if __name__ == "__main__":

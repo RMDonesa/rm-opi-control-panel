@@ -3282,10 +3282,10 @@ def manual_speak():
     voice = payload.get('voice')
     rate = payload.get('rate')
     if text:
-        monster = monster_voice.wanted(payload)
-        if monster and not monster_voice.available():
-            return jsonify({"status": "error", "message": "Monster voice is not available on this server."}), 503
-        say(text, use_tts_volume=True, voice=voice, rate=rate, monster=monster)
+        effect = monster_voice.wanted(payload)
+        if effect and not monster_voice.available():
+            return jsonify({"status": "error", "message": "Voice effects are not available on this server."}), 503
+        say(text, use_tts_volume=True, voice=voice, rate=rate, effect=effect)
         return jsonify({"status": "success", "message": "Speaking..."}), 200
     return jsonify({"status": "error", "message": "No text provided"}), 400
 
@@ -4825,7 +4825,7 @@ def test_alert():
     say(f"This is a test of the solar alerts. Volume is at {vol} percent.")
     return jsonify({"status": "success"})
 
-def say(text, use_tts_volume=False, voice=None, rate=None, monster=False):
+def say(text, use_tts_volume=False, voice=None, rate=None, effect=None):
     """Generates audio with cached edge-tts segments (pipelined playback) + gTTS fallback over hardware speaker"""
     try:
         def run_tts():
@@ -4872,10 +4872,10 @@ def say(text, use_tts_volume=False, voice=None, rate=None, monster=False):
 
             def _prep(seg):
                 path, is_temp = tts_engine.get_or_synthesize_file(seg, voice=selected_voice, rate=selected_rate, cache_dir=TTS_CACHE_DIR)
-                if not monster:
+                if not effect:
                     return path, is_temp
                 try:
-                    return monster_voice.convert_file(path), True
+                    return monster_voice.convert_file(path, effect), True
                 finally:
                     if is_temp:
                         os.unlink(path)
@@ -4924,8 +4924,9 @@ def phone_speak():
         selected_voice = tts_engine.resolve_voice(payload.get('voice') or settings.get("tts_voice"))
         selected_rate = tts_engine.resolve_rate(payload.get('rate') if payload.get('rate') is not None else settings.get("tts_rate"))
         audio_bytes = tts_engine.synthesize_mp3_bytes(text, voice=selected_voice, rate=selected_rate, cache_dir=TTS_CACHE_DIR)
-        if monster_voice.wanted(payload):
-            audio_bytes = monster_voice.convert(audio_bytes)
+        effect = monster_voice.wanted(payload)
+        if effect:
+            audio_bytes = monster_voice.convert(audio_bytes, effect)
         audio_stream = io.BytesIO(audio_bytes)
         audio_stream.seek(0)
         

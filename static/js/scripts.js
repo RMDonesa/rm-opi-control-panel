@@ -1364,7 +1364,7 @@ function sendTTS() {
         fetch('/api/speak', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(withMonster({ text: text, voice: voice, rate: rate }))
+            body: JSON.stringify(withEffect({ text: text, voice: voice, rate: rate }))
         })
         .then(r => r.json())
         .then(data => {
@@ -1754,7 +1754,7 @@ function renderSpeakButton(busyText) {
     const isPi = document.getElementById('sfx-routing-toggle').checked;
     btn.disabled = !!busyText;
     const tapToPlay = !isPi && blockedSpeech && blockedSpeech.key === speechKey();
-    label.textContent = busyText || (tapToPlay ? 'Tap to play' : monsterOn() ? (isPi ? 'Speak as monster' : 'Play as monster') : isPi ? 'Speak on Pi' : 'Play on this device');
+    label.textContent = busyText || (tapToPlay ? 'Tap to play' : voiceEffect() ? `${isPi ? 'Speak' : 'Play'} as ${voiceEffect()}` : isPi ? 'Speak on Pi' : 'Play on this device');
 }
 
 // "Pi speaker / This device" picker; also used by saved phrases and sounds.
@@ -1795,7 +1795,7 @@ function renderSoundboardGrid() {
     const isPiTarget = document.getElementById('sfx-routing-toggle').checked;
     const targetRoute = isPiTarget ? 'pi' : 'device';
 
-    const { monster, other } = splitSounds(window.soundboardFilesCache);
+    const { scary, other } = splitSounds(window.soundboardFilesCache);
     const addButton = name => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1810,9 +1810,9 @@ function renderSoundboardGrid() {
         h.textContent = text;
         container.appendChild(h);
     };
-    if (monster.length) {
-        addHeading('Monster');
-        monster.forEach(addButton);
+    if (scary.length) {
+        addHeading('Scary');
+        scary.forEach(addButton);
         if (other.length) addHeading('Other');
     }
     other.forEach(addButton);
@@ -1822,7 +1822,7 @@ function renderSoundboardGrid() {
 let blockedSpeech = null;
 
 function speechKey() {
-    return JSON.stringify([monsterOn(), ...['tts-input', 'tts-voice', 'tts-rate'].map(id => (document.getElementById(id)?.value || '').trim())]);
+    return JSON.stringify([voiceEffect(), ...['tts-input', 'tts-voice', 'tts-rate'].map(id => (document.getElementById(id)?.value || '').trim())]);
 }
 
 function playSpeechUrl(url) {
@@ -1851,7 +1851,7 @@ function sendPhoneTTS() {
     const audio = ready ? null : fetch('/api/phone_speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withMonster({
+        body: JSON.stringify(withEffect({
             text: text,
             voice: document.getElementById('tts-voice')?.value,
             rate: formatRateParam(document.getElementById('tts-rate')?.value)

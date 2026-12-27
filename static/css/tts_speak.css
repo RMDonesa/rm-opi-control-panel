@@ -48,6 +48,15 @@ html.lite .spk-mic { animation: none !important; }
 .spk-seg input:focus-visible + span { outline: 2px solid var(--line-media); outline-offset: 1px; }
 .spk-seg--small span { min-height: 38px; font-size: .875rem; }
 
+/* Voice effect chips (radio buttons underneath) */
+.spk-fx { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; padding: 0; min-width: 0; border: 0; }
+.spk-fx legend { padding: 0 2px; margin-bottom: 8px; color: var(--ink); font-size: .9375rem; }
+.spk-fx label { position: relative; cursor: pointer; }
+.spk-fx input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.spk-fx span { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--rule-strong); border-radius: 999px; color: var(--ink-2); font-size: .9375rem; font-weight: 600; }
+.spk-fx input:checked + span { border-color: var(--line-media); background: color-mix(in oklab, var(--line-media) 24%, var(--panel)); color: var(--ink); }
+.spk-fx input:focus-visible + span { outline: 2px solid var(--line-media); outline-offset: 2px; }
+
 /* Speak + Stop */
 .speak-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
 #tts-tab .speak-actions .btn { min-height: 54px; border-radius: var(--r-md); font-size: 1rem; }
