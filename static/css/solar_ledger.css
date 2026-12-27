@@ -10,6 +10,23 @@
 .sl__kpi--saved .sl__kpi-val { color: var(--ok); }
 .sl__kpi--bo .sl__kpi-val { color: var(--line-power); }
 .sl__kpi-sub { font-size: .75rem; color: var(--ink-2); margin: 6px 0 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.sl-roi { margin: 4px 0 12px; }
+.sl-roi[hidden] { display: none; }
+.sl-roi__head { margin: 8px 0 8px; }
+.sl-roi__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.sl-roi__card { background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 12px 14px; min-width: 0; font-variant-numeric: tabular-nums; }
+.sl-roi__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.sl-roi__label { font-size: .75rem; font-weight: 600; color: var(--ink-2); }
+.sl-roi__pct { font-size: 1rem; font-weight: 700; color: var(--ok); }
+.sl-roi__card--old .sl-roi__pct { color: var(--line-power); }
+.sl-roi__bar { height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; margin-bottom: 8px; }
+.sl-roi__bar > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--ok); }
+.sl-roi__card--old .sl-roi__bar > i { background: var(--line-power); }
+.sl-roi__val { font-size: .9375rem; font-weight: 700; color: var(--ink); margin: 0 0 4px; }
+.sl-roi__meta { font-size: .75rem; color: var(--ink-2); margin: 0 0 3px; line-height: 1.35; }
+.sl-roi__note { font-size: .75rem; color: var(--ink-3); margin: 0; line-height: 1.35; }
+.sl-roi__bonus { font-size: .75rem; color: var(--ink-2); background: var(--ground); border: 1px solid var(--rule); border-left: 3px solid var(--ok); border-radius: var(--r-sm); padding: 7px 10px; margin: 8px 0 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.sl-roi__bonus[hidden] { display: none; }
 .sl__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .8125rem; color: var(--ink-2); background: var(--ground); border: 1px solid var(--rule); border-left: 3px solid var(--warn); border-radius: var(--r-sm); padding: 8px 12px; margin-bottom: 12px; }
 .sl__hint[hidden] { display: none; }
 .sl__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 12px; }

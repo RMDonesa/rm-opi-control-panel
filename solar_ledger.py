@@ -3,6 +3,7 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
+import solar_roi
 from solar_daily import energy_flows, summarise_day
 from solar_store import STAMP
 
@@ -33,10 +34,8 @@ def validate_rate(value):
 
 
 def _parse_stamp(stamp):
-    if not stamp:
-        return None
     try:
-        return datetime.strptime(stamp, STAMP)
+        return datetime.strptime(stamp, STAMP) if stamp else None
     except (TypeError, ValueError):
         return None
 
@@ -236,14 +235,12 @@ def build_ledger(store, recorder=None, now=None):
     today_iso = now.date().isoformat()
     pending = recorder.pending_samples() if recorder else []
     flow_pending = [r for r in pending if r.get("load_w") is not None and r.get("grid_w") is not None]
-    today_merged = _merge_window(
-        store.flow_samples(today_iso, today_iso + "~"), flow_pending,
-        datetime.combine(now.date(), datetime.min.time()),
-        datetime.combine(now.date() + timedelta(days=1), datetime.min.time()),
-    )
+    day_start = datetime.combine(now.date(), datetime.min.time())
+    today_merged = _merge_window(store.flow_samples(today_iso, today_iso + "~"), flow_pending, day_start, day_start + timedelta(days=1))
     savings = build_savings(store.daily(), store.rates(), now.date(), today_samples=today_merged)
     savings["rates_synced_at"] = store.meta("socoteco_rates_synced")
+    roi = solar_roi.build_roi(savings, solar_roi.load_roi_config(store), now.date())
     brownouts = build_brownouts(store.alarms_by_codes(GRID_LEDGER_CODES), store.samples_between, now, pending_samples=pending)
     brownouts["tracking_since"] = store.meta("station_created") or (brownouts["events"][-1]["started"][:10] if brownouts["events"] else None)
     brownouts["cloud_synced_at"] = store.meta("cloud_history_synced")
-    return {"savings": savings, "brownouts": brownouts}
+    return {"savings": savings, "roi": roi, "brownouts": brownouts}

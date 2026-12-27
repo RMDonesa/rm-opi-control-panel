@@ -12,6 +12,7 @@ import sems_history
 import socoteco_rates
 import solar_alarms
 import solar_ledger
+import solar_roi
 import solar_weather
 from solar_advisor import build_health, cleaning_effects
 from solar_daily import day_graph_rows
@@ -334,3 +335,19 @@ def sync_solar_cloud():
     except sems_history.CloudHistoryError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 502
     return jsonify({"status": "success", **res})
+
+
+@bp.route("/api/solar/roi", methods=["GET", "POST"])
+def solar_roi_settings():
+    store = _state["store"]
+    if request.method == "GET":
+        if not _signed_in():
+            return jsonify({"status": "error", "message": "Sign in first"}), 401
+        return jsonify({"config": solar_roi.load_roi_config(store)})
+    if session.get("user_role") != "admin":
+        return jsonify({"status": "error", "message": "Admin only"}), 403
+    clean, err = solar_roi.validate_roi_config(request.get_json(silent=True) or {})
+    if err:
+        return jsonify({"status": "error", "message": err}), 400
+    saved = solar_roi.save_roi_config(store, clean)
+    return jsonify({"status": "success", "config": saved})

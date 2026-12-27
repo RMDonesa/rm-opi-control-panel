@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="/static/css/printers.css?v=4" />
   <link rel="stylesheet" href="/static/css/printer_videos.css?v=1" />
   <link rel="stylesheet" href="/static/css/solar_health.css?v=2" />
-  <link rel="stylesheet" href="/static/css/solar_ledger.css?v=1" />
+  <link rel="stylesheet" href="/static/css/solar_ledger.css?v=2" />
   <link rel="stylesheet" href="/static/css/ntfy_alerts.css?v=1" />
   <link rel="stylesheet" href="/static/css/alert_routes.css?v=1" />
   <link rel="stylesheet" href="/static/css/tts_speak.css?v=5" />
@@ -94,7 +94,8 @@
   <script src="/static/js/solar_health.js?v=2" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/solar_ledger_model.js?v=1" defer></script>
-  <script src="/static/js/solar_ledger.js?v=1" defer></script>
+  <script src="/static/js/solar_roi.js?v=1" defer></script>
+  <script src="/static/js/solar_ledger.js?v=2" defer></script>
   <script src="/static/js/solar_graph_nav.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
   <script src="/static/js/alert_routes.js?v=1" defer></script>
@@ -583,10 +584,41 @@
                 </div>
             </div>
 
+            <div id="sl-roi" class="sl-roi" hidden>
+                <div class="sl__subhead sl-roi__head">
+                    <h4>Solar ROI &amp; payback</h4>
+                    <span id="sl-roi-capex" class="sl__since"></span>
+                </div>
+                <div class="sl-roi__grid">
+                    <div class="sl-roi__card sl-roi__card--actual">
+                        <div class="sl-roi__top">
+                            <span class="sl-roi__label">ROI vs current usage</span>
+                            <strong id="sl-roi-act-pct" class="sl-roi__pct">0.0%</strong>
+                        </div>
+                        <div class="sl-roi__bar" aria-hidden="true"><i id="sl-roi-act-bar"></i></div>
+                        <p id="sl-roi-act-val" class="sl-roi__val">–</p>
+                        <p id="sl-roi-act-payback" class="sl-roi__meta"></p>
+                        <p id="sl-roi-act-note" class="sl-roi__note"></p>
+                    </div>
+                    <div class="sl-roi__card sl-roi__card--old">
+                        <div class="sl-roi__top">
+                            <span id="sl-roi-old-title" class="sl-roi__label">ROI vs old bill</span>
+                            <strong id="sl-roi-old-pct" class="sl-roi__pct">0.0%</strong>
+                        </div>
+                        <div class="sl-roi__bar" aria-hidden="true"><i id="sl-roi-old-bar"></i></div>
+                        <p id="sl-roi-old-val" class="sl-roi__val">–</p>
+                        <p id="sl-roi-old-payback" class="sl-roi__meta"></p>
+                        <p id="sl-roi-old-note" class="sl-roi__note"></p>
+                    </div>
+                </div>
+                <p id="sl-roi-bonus" class="sl-roi__bonus" hidden></p>
+            </div>
+
             <div id="sl-rate-hint" class="sl__hint" hidden></div>
 
             <div id="sl-admin-bar" class="sl__actions" hidden>
                 <button type="button" id="sl-rate-open" class="btn" aria-expanded="false" aria-controls="sl-rate-form" hidden>Edit rate</button>
+                <button type="button" id="sl-roi-open" class="btn btn--ghost" aria-expanded="false" aria-controls="sl-roi-form" hidden>Edit ROI</button>
                 <button type="button" id="sl-rate-sync" class="btn btn--ghost" hidden>Sync SOCOTECO II</button>
                 <button type="button" id="sl-cloud-sync" class="btn btn--ghost" hidden>Sync GoodWe cloud</button>
                 <span id="sl-sync-msg" class="sl__sync-msg" role="status"></span>
@@ -603,6 +635,20 @@
                 <div class="sl__form-btns">
                     <button type="submit" id="sl-rate-save" class="btn btn--line">Save rate</button>
                     <button type="button" id="sl-rate-cancel" class="btn btn--ghost">Cancel</button>
+                </div>
+            </form>
+
+            <form id="sl-roi-form" class="sl__form" hidden>
+                <div class="sl__form-row">
+                    <label>Initial solar cost (PHP) <input type="number" id="sl-roi-init" step="1" min="1" max="50000000" placeholder="395000" required></label>
+                    <label>Extra battery / upgrades (PHP) <input type="number" id="sl-roi-extra" step="1" min="0" max="50000000" placeholder="124000"></label>
+                </div>
+                <label>Pre-solar monthly bill (PHP / mo) <input type="number" id="sl-roi-base" step="1" min="1" max="1000000" placeholder="6500" required></label>
+                <p class="sl__form-note">Defaults: ₱395,000 initial solar + ₱124,000 extra CFE battery (₱519,000 total) and ₱6,500/mo pre-solar SOCOTECO II bill.</p>
+                <p id="sl-roi-err" class="sh__error" role="alert"></p>
+                <div class="sl__form-btns">
+                    <button type="submit" id="sl-roi-save" class="btn btn--line">Save ROI</button>
+                    <button type="button" id="sl-roi-cancel" class="btn btn--ghost">Cancel</button>
                 </div>
             </form>
 

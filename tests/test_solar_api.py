@@ -36,7 +36,7 @@ class TestApi(unittest.TestCase):
             s["user_role"] = role
 
     def test_needs_sign_in(self):
-        for url in ("/api/solar/health", "/api/solar/trend", "/api/solar/cleanings", "/api/solar/ledger", "/api/solar/rates"):
+        for url in ("/api/solar/health", "/api/solar/trend", "/api/solar/cleanings", "/api/solar/ledger", "/api/solar/rates", "/api/solar/roi"):
             self.assertEqual(self.client.get(url).status_code, 401)
 
     def test_empty_database_still_answers(self):
@@ -98,6 +98,29 @@ class TestApi(unittest.TestCase):
             self.sign_in("admin")
             cs = self.client.post("/api/solar/cloud/sync")
             self.assertEqual((cs.status_code, cs.json["alarms_added"]), (200, 10))
+
+    def test_roi_access_and_validation(self):
+        self.sign_in("member")
+        got = self.client.get("/api/solar/roi")
+        self.assertEqual(got.status_code, 200)
+        self.assertEqual(got.json["config"]["total_capex_php"], 519000.0)
+        self.assertEqual(got.json["config"]["baseline_monthly_php"], 6500.0)
+        self.assertEqual(self.client.post("/api/solar/roi", json={
+            "initial_capex_php": 395000, "extra_capex_php": 124000, "baseline_monthly_php": 6000,
+        }).status_code, 403)
+
+        self.sign_in("admin")
+        for bad in ({"initial_capex_php": 0, "baseline_monthly_php": 6500},
+                    {"initial_capex_php": 395000, "extra_capex_php": -10, "baseline_monthly_php": 6500},
+                    {"initial_capex_php": 395000, "extra_capex_php": 0, "baseline_monthly_php": 0}):
+            self.assertEqual(self.client.post("/api/solar/roi", json=bad).status_code, 400)
+
+        saved = self.client.post("/api/solar/roi", json={
+            "initial_capex_php": 395000, "extra_capex_php": 0, "baseline_monthly_php": 5900,
+        })
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json["config"]["total_capex_php"], 395000.0)
+        self.assertEqual(self.client.get("/api/solar/ledger").json["roi"]["config"]["baseline_monthly_php"], 5900.0)
 
 
 if __name__ == "__main__":

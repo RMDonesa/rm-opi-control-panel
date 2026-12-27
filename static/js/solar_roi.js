@@ -1,0 +1,149 @@
+/* Dual Solar ROI & payback UI inside #solar-ledger. Backend: /api/solar/roi in solar_health.py. */
+(function (root) {
+  'use strict';
+  const $ = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+  const hasVal = (v) => v !== null && v !== undefined && !Number.isNaN(Number(v));
+  const M = () => (root && root.solarLedgerModel) || (typeof window !== 'undefined' && window.solarLedgerModel);
+
+  function clampPct(pct) {
+    const n = Number(pct);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(100, Math.round(n * 10) / 10);
+  }
+
+  function fmtCapexSummary(cfg, m) {
+    if (!cfg) return '';
+    const extra = Number(cfg.extra_capex_php || 0);
+    if (extra > 0) return `Investment ${m.fmtPhp(cfg.total_capex_php)} (${m.fmtPhp(cfg.initial_capex_php)} + ${m.fmtPhp(extra)})`;
+    return `Investment ${m.fmtPhp(cfg.total_capex_php)}`;
+  }
+
+  function fmtPaybackLine(block, m) {
+    if (!block) return '–';
+    if (block.paid_back) {
+      const yrs = hasVal(block.payback_years) ? ` in ${Number(block.payback_years).toFixed(1)} yrs` : '';
+      const avg = hasVal(block.avg_monthly_php) ? ` · avg ${m.fmtPhp(block.avg_monthly_php)}/mo` : '';
+      return `Paid back${yrs}${avg}`;
+    }
+    if (!hasVal(block.avg_monthly_php)) return 'Need 3+ rated days for payback estimate';
+    if (Number(block.avg_monthly_php) <= 0) return `Avg ${m.fmtPhp(block.avg_monthly_php)}/mo · grid bill exceeds baseline`;
+    const est = block.breakeven_month ? ` (est. ${m.fmtMonth(block.breakeven_month)})` : '';
+    const yrs = hasVal(block.payback_years) ? `~${Number(block.payback_years).toFixed(1)} yrs payback${est}` : 'Long payback';
+    return `${yrs} · avg ${m.fmtPhp(block.avg_monthly_php)}/mo`;
+  }
+
+  function fmtBonusText(roi, m) {
+    if (!roi || !hasVal(roi.lifestyle_bonus_monthly_php) || Number(roi.lifestyle_bonus_monthly_php) <= 0) return '';
+    const base = roi.config ? m.fmtPhp(roi.config.baseline_monthly_php) : '';
+    return `Extra comfort from solar: +${m.fmtPhp(roi.lifestyle_bonus_monthly_php)}/mo of added AC & house usage beyond your old ${base}/mo bill.`;
+  }
+
+  let lastRoi = null;
+  let reloadLedger = null;
+  let bound = false;
+
+  function setBar(id, pct) {
+    const el = $(id);
+    if (el && el.style) el.style.width = `${clampPct(pct)}%`;
+  }
+
+  function closeForm() {
+    if ($('sl-roi-form')) $('sl-roi-form').hidden = true;
+    if ($('sl-roi-open')) $('sl-roi-open').setAttribute('aria-expanded', 'false');
+    if ($('sl-roi-err')) $('sl-roi-err').textContent = '';
+  }
+
+  function openForm() {
+    const cfg = (lastRoi && lastRoi.config) || {};
+    $('sl-roi-form').hidden = false;
+    $('sl-roi-open').setAttribute('aria-expanded', 'true');
+    $('sl-roi-init').value = hasVal(cfg.initial_capex_php) ? String(cfg.initial_capex_php) : '';
+    $('sl-roi-extra').value = hasVal(cfg.extra_capex_php) ? String(cfg.extra_capex_php) : '0';
+    $('sl-roi-base').value = hasVal(cfg.baseline_monthly_php) ? String(cfg.baseline_monthly_php) : '';
+    $('sl-roi-err').textContent = '';
+    $('sl-roi-init').focus();
+  }
+
+  async function saveForm(ev) {
+    ev.preventDefault();
+    const btn = $('sl-roi-save');
+    btn.disabled = true;
+    $('sl-roi-err').textContent = '';
+    const rawExtra = String($('sl-roi-extra').value || '').trim();
+    const payload = {
+      initial_capex_php: parseFloat($('sl-roi-init').value),
+      extra_capex_php: rawExtra === '' ? 0 : parseFloat(rawExtra),
+      baseline_monthly_php: parseFloat($('sl-roi-base').value),
+    };
+    try {
+      const r = await fetch('/api/solar/roi', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.message || `Server error ${r.status}`);
+      closeForm();
+      if (reloadLedger) await reloadLedger();
+    } catch (e) {
+      $('sl-roi-err').textContent = e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function bindOnce() {
+    if (bound || !$('sl-roi-form')) return;
+    bound = true;
+    if ($('sl-roi-open')) {
+      $('sl-roi-open').onclick = () => ($('sl-roi-form').hidden ? openForm() : closeForm());
+    }
+    if ($('sl-roi-cancel')) $('sl-roi-cancel').onclick = closeForm;
+    $('sl-roi-form').onsubmit = saveForm;
+  }
+
+  function render(roi, canEdit, onSaved) {
+    bindOnce();
+    lastRoi = roi || null;
+    if (onSaved) reloadLedger = onSaved;
+    if ($('sl-roi-open')) $('sl-roi-open').hidden = !canEdit;
+    if (!canEdit) closeForm();
+    const wrap = $('sl-roi');
+    if (!wrap) return;
+    const m = M();
+    if (!roi || !roi.config || !m) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    const cfg = roi.config;
+    const act = roi.actual_usage || {};
+    const old = roi.vs_old_bill || {};
+
+    if ($('sl-roi-capex')) $('sl-roi-capex').textContent = fmtCapexSummary(cfg, m);
+
+    $('sl-roi-act-pct').textContent = `${Number(act.pct || 0).toFixed(1)}%`;
+    setBar('sl-roi-act-bar', act.pct);
+    $('sl-roi-act-val').textContent = `${m.fmtPhp(act.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}`;
+    $('sl-roi-act-payback').textContent = fmtPaybackLine(act, m);
+    $('sl-roi-act-note').textContent = act.paid_back
+      ? 'Full solar value powering today\'s expanded load'
+      : `${m.fmtPhp(act.remaining_php)} left · full solar value on current usage`;
+
+    $('sl-roi-old-title').textContent = `ROI vs old bill (${m.fmtPhp(cfg.baseline_monthly_php)}/mo)`;
+    $('sl-roi-old-pct').textContent = `${Number(old.pct || 0).toFixed(1)}%`;
+    setBar('sl-roi-old-bar', old.pct);
+    $('sl-roi-old-val').textContent = `${m.fmtPhp(old.saved_php)} of ${m.fmtPhp(cfg.total_capex_php)}`;
+    $('sl-roi-old-payback').textContent = fmtPaybackLine(old, m);
+    $('sl-roi-old-note').textContent = hasVal(old.baseline_total_php) && Number(old.baseline_total_php) > 0
+      ? `Old ${m.fmtPhp(old.baseline_total_php)} baseline minus ${m.fmtPhp(old.grid_paid_php)} SOCOTECO II grid paid`
+      : 'Waiting for rated solar history';
+
+    const bonus = fmtBonusText(roi, m);
+    $('sl-roi-bonus').textContent = bonus;
+    $('sl-roi-bonus').hidden = !bonus;
+  }
+
+  const api = { clampPct, fmtCapexSummary, fmtPaybackLine, fmtBonusText, render };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.solarRoi = api;
+})(typeof window !== 'undefined' ? window : globalThis);
