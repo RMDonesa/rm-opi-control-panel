@@ -94,7 +94,7 @@
   <script src="/static/js/solar_health.js?v=2" defer></script>
   <script src="/static/js/solar_alarms.js?v=1" defer></script>
   <script src="/static/js/solar_ledger_model.js?v=1" defer></script>
-  <script src="/static/js/solar_roi.js?v=1" defer></script>
+  <script src="/static/js/solar_roi.js?v=2" defer></script>
   <script src="/static/js/solar_ledger.js?v=2" defer></script>
   <script src="/static/js/solar_graph_nav.js?v=1" defer></script>
   <script src="/static/js/ntfy_alerts.js?v=1" defer></script>
@@ -643,8 +643,11 @@
                     <label>Initial solar cost (PHP) <input type="number" id="sl-roi-init" step="1" min="1" max="50000000" placeholder="395000" required></label>
                     <label>Extra battery / upgrades (PHP) <input type="number" id="sl-roi-extra" step="1" min="0" max="50000000" placeholder="124000"></label>
                 </div>
-                <label>Pre-solar monthly bill (PHP / mo) <input type="number" id="sl-roi-base" step="1" min="1" max="1000000" placeholder="6500" required></label>
-                <p class="sl__form-note">Defaults: ₱395,000 initial solar + ₱124,000 extra CFE battery (₱519,000 total) and ₱6,500/mo pre-solar SOCOTECO II bill.</p>
+                <div class="sl__form-row">
+                    <label>Pre-solar base usage (kWh / mo) <input type="number" id="sl-roi-kwh" step="1" min="1" max="50000" placeholder="634" required></label>
+                    <label>Summer boost % (Mar–May) <input type="number" id="sl-roi-boost" step="1" min="0" max="100" placeholder="15"></label>
+                </div>
+                <p class="sl__form-note">Defaults: ₱395,000 solar + ₱124,000 extra CFE battery (₱519,000) and 634 kWh/mo Jan baseline (352 + 282 kWh). Summer boost applies to Mar–May (⅓ in Jun–Nov, 0% in Dec–Feb) × monthly SOCOTECO II rates.</p>
                 <p id="sl-roi-err" class="sh__error" role="alert"></p>
                 <div class="sl__form-btns">
                     <button type="submit" id="sl-roi-save" class="btn btn--line">Save ROI</button>
