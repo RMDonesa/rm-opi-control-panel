@@ -26,12 +26,15 @@ class SolarStore:
             db.execute("CREATE TABLE IF NOT EXISTS cleaning_events (id INTEGER PRIMARY KEY, date TEXT, notes TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS status_log (t TEXT, badge TEXT, advice TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS alarms (id INTEGER PRIMARY KEY, code TEXT, title TEXT, started TEXT, ended TEXT)")
-            db.execute("CREATE TABLE IF NOT EXISTS electricity_rates (month TEXT PRIMARY KEY, php_per_kwh REAL NOT NULL, note TEXT) WITHOUT ROWID")
+            db.execute("CREATE TABLE IF NOT EXISTS electricity_rates (month TEXT PRIMARY KEY, php_per_kwh REAL NOT NULL, note TEXT, source TEXT DEFAULT 'manual') WITHOUT ROWID")
             db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
             have = {r[1] for r in db.execute("PRAGMA table_info(daily)")}
             for col in DAILY_COLS:
                 if col not in have:
                     db.execute(f"ALTER TABLE daily ADD COLUMN {col}")
+            rate_cols = {r[1] for r in db.execute("PRAGMA table_info(electricity_rates)")}
+            if "source" not in rate_cols:
+                db.execute("ALTER TABLE electricity_rates ADD COLUMN source TEXT DEFAULT 'manual'")
 
     def _open(self):
         """Locked connection that commits on success and always closes."""
@@ -150,12 +153,32 @@ class SolarStore:
 
     def rates(self):
         with self._open() as db:
-            return [dict(r) for r in db.execute("SELECT month, php_per_kwh, note FROM electricity_rates ORDER BY month")]
+            return [dict(r) for r in db.execute(
+                "SELECT month, php_per_kwh, note, COALESCE(source, 'manual') AS source FROM electricity_rates ORDER BY month"
+            )]
 
-    def save_rate(self, month, php_per_kwh, note=""):
+    def save_rate(self, month, php_per_kwh, note="", source="manual"):
         with self._open() as db:
-            db.execute("INSERT OR REPLACE INTO electricity_rates (month, php_per_kwh, note) VALUES (?, ?, ?)",
-                       (month, php_per_kwh, note))
+            db.execute("INSERT OR REPLACE INTO electricity_rates (month, php_per_kwh, note, source) VALUES (?, ?, ?, ?)",
+                       (month, php_per_kwh, note, source))
+
+    def upsert_auto_rates(self, rows):
+        """Insert or update auto-fetched (month, php_per_kwh, note) rows; never overwrite manual entries."""
+        saved, skipped = 0, 0
+        with self._open() as db:
+            existing = {r[0]: (r[1], r[2] or "manual")
+                        for r in db.execute("SELECT month, php_per_kwh, source FROM electricity_rates")}
+            for month, rate, note in rows:
+                prev = existing.get(month)
+                if prev and prev[1] != "auto":
+                    skipped += 1
+                    continue
+                db.execute(
+                    "INSERT OR REPLACE INTO electricity_rates (month, php_per_kwh, note, source) VALUES (?, ?, ?, 'auto')",
+                    (month, rate, note),
+                )
+                saved += 1
+        return saved, skipped
 
     def delete_rate(self, month):
         with self._open() as db:

@@ -583,7 +583,11 @@
 
             <div id="sl-rate-hint" class="sl__hint" hidden></div>
 
-            <button type="button" id="sl-rate-open" class="btn sl__rate-btn" aria-expanded="false" aria-controls="sl-rate-form" hidden>Edit SOCOTECO II rate</button>
+            <div id="sl-admin-bar" class="sl__actions" hidden>
+                <button type="button" id="sl-rate-open" class="btn" aria-expanded="false" aria-controls="sl-rate-form" hidden>Edit rate</button>
+                <button type="button" id="sl-rate-sync" class="btn btn--ghost" hidden>Sync SOCOTECO II</button>
+                <span id="sl-sync-msg" class="sl__sync-msg" role="status"></span>
+            </div>
 
             <form id="sl-rate-form" class="sl__form" hidden>
                 <div class="sl__form-row">
@@ -591,7 +595,7 @@
                     <label>Rate (PHP / kWh) <input type="number" id="sl-rate-val" step="0.0001" min="0.01" max="200" placeholder="e.g. 11.45" required></label>
                 </div>
                 <label>Note (optional) <input type="text" id="sl-rate-note" maxlength="120" placeholder="e.g. SOCOTECO II bill" autocomplete="off"></label>
-                <p class="sl__form-note">The latest rate carries forward to later months automatically until a newer month is entered.</p>
+                <p class="sl__form-note">Latest rate carries forward automatically. SOCOTECO II rates auto-sync daily without overwriting manual edits.</p>
                 <p id="sl-rate-err" class="sh__error" role="alert"></p>
                 <div class="sl__form-btns">
                     <button type="submit" id="sl-rate-save" class="btn btn--line">Save rate</button>

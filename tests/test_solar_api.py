@@ -85,6 +85,13 @@ class TestApi(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/solar/rates/2026-12").status_code, 404)
         self.assertEqual(self.client.delete("/api/solar/rates/not-a-month").status_code, 400)
 
+        with mock.patch("socoteco_rates.sync_rates", return_value={"fetched": 12, "saved": 12, "skipped_manual": 0, "latest": {"month": "2026-12", "php_per_kwh": 11.6799}, "synced_at": "2026-12-27T13:15"}):
+            self.sign_in("member")
+            self.assertEqual(self.client.post("/api/solar/rates/sync").status_code, 403)
+            self.sign_in("admin")
+            syn = self.client.post("/api/solar/rates/sync")
+            self.assertEqual((syn.status_code, syn.json["saved"]), (200, 12))
+
 
 if __name__ == "__main__":
     unittest.main()

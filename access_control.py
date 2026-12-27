@@ -98,7 +98,7 @@ POLICY.update(dict.fromkeys((
     "/battery_settings", "/get_fan_settings", "/save_fan_settings", "/get_inv_fan_settings",
     "/save_inv_fan_settings", "/api/inv_fan_state", "/jw/control", "/jw/discharge", "/jw/flush",
     "/jw/network_settings", "/api/toggle_solar", "/api/solar/alarms/test",
-    "/api/solar/cleanings/<int:event_id>", "/api/solar/rates/<month>", "/power/rescan",
+    "/api/solar/cleanings/<int:event_id>", "/api/solar/rates/<month>", "/api/solar/rates/sync", "/power/rescan",
     "/nas/control", "/nas/overview", "/nas_status", "/nas/disk_status", "/nas/wake_disk",
     "/nas/work_mode", "/nas/work_mode/status", "/nas/lifepo4_shutdown",
     "/nas/onedrive_backup/status", "/nas/onedrive_backup/log", "/nas/onedrive_backup/run",
