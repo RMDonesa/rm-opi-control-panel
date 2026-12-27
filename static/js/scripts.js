@@ -1364,7 +1364,7 @@ function sendTTS() {
         fetch('/api/speak', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: text, voice: voice, rate: rate })
+            body: JSON.stringify(withMonster({ text: text, voice: voice, rate: rate }))
         })
         .then(r => r.json())
         .then(data => {
@@ -1754,7 +1754,7 @@ function renderSpeakButton(busyText) {
     const isPi = document.getElementById('sfx-routing-toggle').checked;
     btn.disabled = !!busyText;
     const tapToPlay = !isPi && blockedSpeech && blockedSpeech.key === speechKey();
-    label.textContent = busyText || (isPi ? 'Speak on Pi' : tapToPlay ? 'Tap to play' : 'Play on this device');
+    label.textContent = busyText || (tapToPlay ? 'Tap to play' : monsterOn() ? (isPi ? 'Speak as monster' : 'Play as monster') : isPi ? 'Speak on Pi' : 'Play on this device');
 }
 
 // "Pi speaker / This device" picker; also used by saved phrases and sounds.
@@ -1795,21 +1795,34 @@ function renderSoundboardGrid() {
     const isPiTarget = document.getElementById('sfx-routing-toggle').checked;
     const targetRoute = isPiTarget ? 'pi' : 'device';
 
-    window.soundboardFilesCache.forEach(name => {
+    const { monster, other } = splitSounds(window.soundboardFilesCache);
+    const addButton = name => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'spk-sound';
-        btn.textContent = name.replace(/[_-]/g, ' ').toLowerCase();
+        btn.textContent = soundLabel(name);
         btn.onclick = () => triggerSoundEffect(name, targetRoute);
         container.appendChild(btn);
-    });
+    };
+    const addHeading = text => {
+        const h = document.createElement('h4');
+        h.className = 'spk-sounds__group';
+        h.textContent = text;
+        container.appendChild(h);
+    };
+    if (monster.length) {
+        addHeading('Monster');
+        monster.forEach(addButton);
+        if (other.length) addHeading('Other');
+    }
+    other.forEach(addButton);
 }
 
 // Audio that is ready but was blocked by the browser: { key, url }. One tap plays it, with no new request.
 let blockedSpeech = null;
 
 function speechKey() {
-    return JSON.stringify(['tts-input', 'tts-voice', 'tts-rate'].map(id => (document.getElementById(id)?.value || '').trim()));
+    return JSON.stringify([monsterOn(), ...['tts-input', 'tts-voice', 'tts-rate'].map(id => (document.getElementById(id)?.value || '').trim())]);
 }
 
 function playSpeechUrl(url) {
@@ -1838,11 +1851,11 @@ function sendPhoneTTS() {
     const audio = ready ? null : fetch('/api/phone_speak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(withMonster({
             text: text,
             voice: document.getElementById('tts-voice')?.value,
             rate: formatRateParam(document.getElementById('tts-rate')?.value)
-        })
+        }))
     }).then(r => {
         if (!r.ok) throw new Error('Speech request failed: ' + r.status);
         return r.blob();

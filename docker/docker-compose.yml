@@ -51,6 +51,7 @@ services:
       - /home/orangepi/flask/spotify_idle.py:/home/orangepi/flask/spotify_idle.py:ro
       - /home/orangepi/flask/tuya_power.py:/home/orangepi/flask/tuya_power.py:ro
       - /home/orangepi/flask/tts_engine.py:/home/orangepi/flask/tts_engine.py:ro
+      - /home/orangepi/flask/monster_voice.py:/home/orangepi/flask/monster_voice.py:ro
       - /home/orangepi/flask/tts_phrases.py:/home/orangepi/flask/tts_phrases.py:ro
       - /home/orangepi/flask/nas_backup_status.py:/home/orangepi/flask/nas_backup_status.py:ro
       - /home/orangepi/flask/nas_overview.py:/home/orangepi/flask/nas_overview.py:ro
