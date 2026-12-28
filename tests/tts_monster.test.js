@@ -12,8 +12,10 @@ test('a missing picker counts as normal', () => {
   assert.equal(voiceEffect({ querySelector: () => ({ value: 'ghost' }) }), 'ghost');
 });
 
-test('monster sounds are grouped and lose their prefix', () => {
-  assert.deepEqual(splitSounds(['meow-meow', 'monster_growl']), { scary: ['monster_growl'], other: ['meow-meow'] });
+test('monster and sounds files are grouped and lose their prefix', () => {
+  assert.deepEqual(splitSounds(['meow-meow', 'monster_growl', 'sounds_door_bell', 'soundcheck']),
+    { scary: ['monster_growl'], effects: ['sounds_door_bell'], other: ['meow-meow', 'soundcheck'] });
+  assert.equal(soundLabel('sounds_door_bell'), 'door bell');
   assert.equal(soundLabel('monster_creaky_door'), 'creaky door');
   assert.equal(soundLabel('No-This_is'), 'no this is');
 });

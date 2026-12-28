@@ -1,7 +1,8 @@
-/* Speak tab: voice effect picker and the Scary group in Sounds.
+/* Speak tab: voice effect picker and the Scary and Sound Effects groups in Sounds.
    An effect only changes what is typed or said in the message box, never saved phrases or alerts. */
 (function (root) {
-  const PREFIX = 'monster_';
+  const SCARY = /^monster_/i;
+  const EFFECTS = /^sounds?_/i; // sounds_ (or sound_)
 
   // The picked effect ('monster', 'ghost'...), or '' for the normal voice.
   function voiceEffect(doc = root.document) {
@@ -13,16 +14,17 @@
     return effect ? { ...body, effect } : body;
   }
 
-  // Sound files named monster_* get their own group; the rest stay as they were.
+  // Sound files named monster_* and sounds_* get their own groups; the rest stay as they were.
   function splitSounds(names) {
     return {
-      scary: names.filter(n => n.startsWith(PREFIX)),
-      other: names.filter(n => !n.startsWith(PREFIX)),
+      scary: names.filter(n => SCARY.test(n)),
+      effects: names.filter(n => EFFECTS.test(n)),
+      other: names.filter(n => !SCARY.test(n) && !EFFECTS.test(n)),
     };
   }
 
   function soundLabel(name) {
-    return (name.startsWith(PREFIX) ? name.slice(PREFIX.length) : name).replace(/[_-]/g, ' ').toLowerCase();
+    return name.replace(SCARY, '').replace(EFFECTS, '').replace(/[_-]/g, ' ').toLowerCase();
   }
 
   const api = { voiceEffect, withEffect, splitSounds, soundLabel };

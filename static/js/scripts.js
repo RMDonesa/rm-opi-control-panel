@@ -1795,7 +1795,7 @@ function renderSoundboardGrid() {
     const isPiTarget = document.getElementById('sfx-routing-toggle').checked;
     const targetRoute = isPiTarget ? 'pi' : 'device';
 
-    const { scary, other } = splitSounds(window.soundboardFilesCache);
+    const { scary, effects, other } = splitSounds(window.soundboardFilesCache);
     const addButton = name => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1810,11 +1810,15 @@ function renderSoundboardGrid() {
         h.textContent = text;
         container.appendChild(h);
     };
+    if (effects.length) {
+        addHeading('Sound Effects');
+        effects.forEach(addButton);
+    }
     if (scary.length) {
         addHeading('Scary');
         scary.forEach(addButton);
-        if (other.length) addHeading('Other');
     }
+    if (other.length && (effects.length || scary.length)) addHeading('Other');
     other.forEach(addButton);
 }
 
