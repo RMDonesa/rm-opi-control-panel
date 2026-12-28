@@ -1197,6 +1197,8 @@ import spotify_hub
 import spotify_desktop
 import spotify_controls
 import spotify_idle
+import youtube_hub
+youtube_hub.start()  # keep watching a YouTube video that was playing before a restart
 spotify_idle.start()  # speaker auto-on when the Hub starts playing, auto-off after idle minutes
 
 @app.route('/api/spotify/play', methods=['POST'])
@@ -1209,7 +1211,12 @@ def spotify_play():
     auto_shuffle = bool(body.get('shuffle'))
     if not query:
         return jsonify({'ok': False, 'error': 'Type a song, artist or playlist first.'}), 400
-    result = spotify_hub.play(query, title=title or None, auto_shuffle=auto_shuffle)
+    if youtube_hub.is_youtube(query):
+        result = youtube_hub.play(query, title=title or None)
+    else:
+        result = spotify_hub.play(query, title=title or None, auto_shuffle=auto_shuffle)
+        if result.get('ok'):
+            youtube_hub.release()
     logger.info(f"Spotify play by {session.get('user_role')}: ok={result.get('ok')}")
     if not result.get('ok'):
         logger.info(f"Spotify play failed: {result.get('error')}")
@@ -1230,7 +1237,8 @@ def spotify_control():
         return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
     body = request.get_json(silent=True) or {}
     action = (body.get('action') or '').strip()
-    result = spotify_controls.control(action, value=body.get('value'))
+    result = (youtube_hub.control(action, value=body.get('value'))
+              or spotify_controls.control(action, value=body.get('value')))
     if not result.get('ok'):
         logger.info(f"Spotify control {action} failed: {result.get('error')}")
     elif result.get('state') != 'stopped':
@@ -1241,7 +1249,7 @@ def spotify_control():
 def spotify_now():
     if session.get('user_role') not in ['admin', 'member']:
         return jsonify({'ok': False, 'error': 'Session expired. Sign in again.'}), 401
-    result = spotify_controls.now_playing()
+    result = youtube_hub.now() or spotify_controls.now_playing()
     if result.get('playing'):
         spotify_idle.arm()  # also catches music started from the Spotify app
     return jsonify(result), 200

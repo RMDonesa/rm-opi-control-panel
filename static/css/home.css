@@ -320,6 +320,7 @@ body:has(#login-form:not([style*="none"])) #btn-logout { display: none; }
   display: flex; align-items: center; gap: 4px; margin-top: 10px; padding: 4px;
   background: var(--panel); border: 1px solid var(--rule); border-radius: 12px;
 }
+.sp__player[data-source="youtube"] :is([data-sp="shuffle"], [data-sp="previous"], [data-sp="next"]) { display: none; }
 .sp__transport, .sp__vol { display: flex; align-items: center; gap: 2px; }
 .sp__vol { flex: 1; min-width: 0; justify-content: flex-end; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--rule); }
 .sp__btn {
