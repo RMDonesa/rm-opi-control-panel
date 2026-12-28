@@ -32,10 +32,18 @@
 ## Token efficiency (user is on Claude Pro)
 - Targeted reads only: CODEMAP first, then grep -n, then read line ranges. Don't re-read files already read this session.
 - One task per session. When the task is done or the context is getting long, run `/handoff` and tell the user to start a New session.
-- At the start of a task, if it is routine (CSS, text, small UI tweak), suggest Sonnet 5.5 once; for planning, architecture or hard bugs, Opus 5.5.
 - Keep replies short; show diffs, not whole files.
 
 ## Relay protocol (Claude <-> Gemini)
 - Session start: read `HANDOFF.md`, then `git log --oneline -n 10`.
 - Session end or near a usage limit: run the `/handoff` skill.
 - Setup history and pending infra work: `docs/SETUP.md` (read only when relevant).
+
+## Model roles (Claude Code only, other AIs skip this)
+- **Opus in the main session plans and checks. The `executor` subagent (Sonnet) makes the edits. The `scout` subagent (Haiku) does long searches, test runs and logs.**
+- Main session on Opus: read what is needed, decide everything, then give `executor` one complete brief: goal, exact files and line ranges, the change in each, what not to touch, checks to run. It can't see this conversation.
+- When it reports back, read `git diff` for the changed files only, and check it against the plan. Small slip: fix it here. Bigger: send the same executor one follow-up. Failed twice: Opus takes over.
+- Do it directly, with no subagent, when the change is small (about 30 lines or less in files already read), or when the main session is not on Opus.
+- Opus writes the code itself for hard bugs and for anything touching money, logins, firewall, relays or alarms.
+- One executor at a time. Never use a fork to save usage: a fork runs on the same model as this session. Don't use `superpowers:subagent-driven-development` unless the owner asks; it adds a reviewer for every task.
+- Commits, pushes, deploys, ssh and questions to the owner stay in the main session.
