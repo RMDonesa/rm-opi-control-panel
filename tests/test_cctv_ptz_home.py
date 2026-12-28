@@ -26,10 +26,14 @@ class Base(unittest.TestCase):
         cctv_ptz._state["get_cameras"] = lambda: CAMS
         self.app.register_blueprint(cctv_ptz.bp)
         home._last.clear()
+        home._homes.clear()
+        home._auto_off.clear()
         home.setup(self.app, lambda: CAMS, self.path, start_loop=False)
         self.addCleanup(self.tmp.cleanup)
         self.addCleanup(cctv_ptz._state.update,
-                        {"on_move": lambda c: None, "homes": lambda: [], "positions": lambda: {}})
+                        {"on_move": lambda c: None, "homes": lambda: [], "positions": lambda: {},
+                         "auto_off": lambda: []})
+        self.addCleanup(home._auto_off.clear)
 
     def client(self, role):
         c = self.app.test_client()
@@ -180,6 +184,93 @@ class TestSettings(Base):
         with mock.patch.object(home, "run_preset"):
             self.assertEqual(home.tick(1_000_000.0 + 599), [])
             self.assertEqual(home.tick(1_000_000.0 + 600), ["cam_49"])
+
+
+class TestAutoOff(Base):
+    URL = "/api/cctv_ptz/settings"
+    TWO = {"cam_49": CAMS["cam_49"], "cam_54": {"ip": "192.0.2.54", "type": "icsee", "name": "Gate"}}
+
+    def setUp(self):
+        super().setUp()
+        home._state["get_cameras"] = lambda: self.TWO
+        home._homes.update({"cam_49": 1.0, "cam_54": 1.0})
+        home._last.update({"cam_49": 0, "cam_54": 0})
+        self.admin = self.client("admin")
+
+    def switch(self, **cams):
+        return self.admin.post(self.URL, json={"auto_home": cams})
+
+    def test_get_lists_cameras_with_a_home_in_camera_order(self):
+        home._homes["cam_gone"] = 1.0
+        self.assertEqual(self.admin.get(self.URL).get_json()["cameras"],
+                         [{"id": "cam_49", "name": "cam_49", "auto_home": True},
+                          {"id": "cam_54", "name": "Gate", "auto_home": True}])
+
+    def test_tick_skips_off_camera_only(self):
+        r = self.switch(cam_54=False)
+        self.assertEqual([c["auto_home"] for c in r.get_json()["cameras"]], [True, False])
+        with mock.patch.object(home, "run_preset"):
+            self.assertEqual(home.tick(1_000_000.0), ["cam_49"])
+            self.assertEqual(home.tick(2_000_000.0), ["cam_49"])
+
+    def test_go_home_still_works_when_off(self):
+        self.switch(cam_49=False)
+        with mock.patch.object(home, "run_preset") as rp:
+            self.assertEqual(self.post("member", "go").status_code, 200)
+            rp.assert_called_once_with("cam_49", CAMS["cam_49"], "GotoPreset", home.HOME_PRESET)
+
+    def test_survives_setup_again(self):
+        self.switch(cam_54=False)
+        home._auto_off.clear()
+        home.setup(Flask(__name__), lambda: self.TWO, self.path, start_loop=False)
+        self.assertEqual(home._auto_off, {"cam_54"})
+
+    def test_old_or_bad_settings_file(self):
+        cases = [({"idle_minutes": 9}, 9, set()),
+                 ({"idle_minutes": 9, "auto_off": "cam_49"}, 9, set()),
+                 ({"idle_minutes": "x", "auto_off": ["cam_49", 3, None]}, 5, {"cam_49"})]
+        for data, minutes, off in cases:
+            home._write_json(home._settings_path(), data)
+            home.setup(Flask(__name__), lambda: self.TWO, self.path, start_loop=False)
+            self.assertEqual((home.idle_minutes(), home._auto_off), (minutes, off), data)
+
+    def test_partial_posts_keep_the_other_value(self):
+        self.switch(cam_54=False)
+        self.admin.post(self.URL, json={"idle_minutes": 12})
+        self.assertEqual(home._auto_off, {"cam_54"})
+        self.switch(cam_49=False)
+        self.assertEqual((home.idle_minutes(), home._auto_off), (12, {"cam_49", "cam_54"}))
+        with open(home._settings_path()) as fh:
+            self.assertEqual(json.load(fh), {"idle_minutes": 12, "auto_off": ["cam_49", "cam_54"]})
+
+    def test_bad_posts_change_nothing(self):
+        bad = [{}, [1], {"auto_home": {"cam_1": False}}, {"auto_home": {"cam_49": 0}},
+               {"auto_home": {"cam_49": "false"}}, {"auto_home": ["cam_49"]}, {"auto_home": None},
+               {"idle_minutes": 9, "auto_home": {"cam_1": False}},
+               {"idle_minutes": 0, "auto_home": {"cam_49": False}}]
+        for body in bad:
+            self.assertEqual(self.admin.post(self.URL, json=body).status_code, 400, body)
+        self.assertEqual((home.idle_minutes(), home._auto_off), (5, set()))
+        self.assertFalse(os.path.exists(home._settings_path()))
+
+    def test_member_refused(self):
+        r = self.client("member").post(self.URL, json={"auto_home": {"cam_49": False}})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(home._auto_off, set())
+
+    def test_switching_on_waits_a_full_period(self):
+        self.switch(cam_49=False, cam_54=False)
+        before = time.time()
+        self.switch(cam_49=True)
+        with mock.patch.object(home, "run_preset"):
+            self.assertEqual(home.tick(before + home.idle_secs() - 1), [])
+            self.assertEqual(home.tick(time.time() + home.idle_secs()), ["cam_49"])
+
+    def test_cams_list_reports_auto_off(self):
+        self.switch(cam_49=False, cam_54=False)
+        with mock.patch.object(cctv_ptz, "has_ptz", return_value=True):
+            data = self.admin.get("/api/cctv_ptz/cams").get_json()
+        self.assertEqual(data["auto_off"], ["cam_49"])
 
 
 class TestTick(Base):

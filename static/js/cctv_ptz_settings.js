@@ -1,4 +1,5 @@
-/* Settings → Camera alarm: minutes without joystick use before a camera returns home.
+/* Settings → Camera alarm: minutes without joystick use before a camera returns home,
+ * and which cameras do that automatically.
  * Loads when the section comes on screen. Server: /api/cctv_ptz/settings (admin only). */
 (function () {
     const URL = '/api/cctv_ptz/settings';
@@ -10,12 +11,29 @@
         const input = document.getElementById('ptz-idle-min');
         const save = document.getElementById('ptz-idle-save');
         const feedback = document.getElementById('ptz-idle-feedback');
+        const list = document.getElementById('ptz-auto-cams');
+        const boxes = () => Array.from(list.querySelectorAll('input[type="checkbox"]'));
 
         const say = (text, isError) => {
             feedback.textContent = text;
             feedback.className = 'ca-feedback' + (isError ? ' ca-feedback--bad' : text ? ' ca-feedback--ok' : '');
         };
-        const lock = (on) => { input.disabled = on; save.disabled = on; };
+        const lock = (on) => { [input, save, ...boxes()].forEach((el) => { el.disabled = on; }); };
+
+        function render(cameras) {
+            list.textContent = cameras.length ? '' : 'No camera has a saved home yet.';
+            cameras.forEach((cam) => {
+                const label = document.createElement('label');
+                label.className = 'ca-check';
+                label.style.minHeight = '44px';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.dataset.camId = cam.id;
+                box.checked = cam.auto_home;
+                label.append(box, document.createTextNode(cam.name));
+                list.append(label);
+            });
+        }
 
         async function request(options) {
             const res = await fetch(URL, options);
@@ -28,7 +46,9 @@
             lock(true);
             say('Loading\u2026');
             try {
-                input.value = (await request()).idle_minutes;
+                const data = await request();
+                input.value = data.idle_minutes;
+                render(data.cameras || []);
                 lock(false);
                 say('');
             } catch (err) {
@@ -50,10 +70,14 @@
                 const data = await request({
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ idle_minutes: minutes }),
+                    body: JSON.stringify({
+                        idle_minutes: minutes,
+                        auto_home: Object.fromEntries(boxes().map((box) => [box.dataset.camId, box.checked])),
+                    }),
                 });
                 input.value = data.idle_minutes;
-                say(`Saved: ${data.idle_minutes} min`);
+                render(data.cameras || []);
+                say('Saved');
                 if (window.cctvPtz) window.cctvPtz.reload();
             } catch (err) {
                 say(`Not saved: ${err.message}`, true);

@@ -551,7 +551,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 105 `sources()`
 
 
-## cctv_ptz.py (226 lines)
+## cctv_ptz.py (227 lines)
 
 **Other top-level functions**
 
@@ -566,38 +566,40 @@ Feature-level map: `docs/CODEMAP.md`.
 - 160 `nudge()`
 - 174 `api_cctv_ptz()`
 - 211 `api_cctv_ptz_cams()`
-- 222 `setup()`
+- 223 `setup()`
 
 
-## cctv_ptz_home.py (267 lines)
+## cctv_ptz_home.py (302 lines)
 
 **Other top-level functions**
 
-- 41 `_load()`
-- 50 `_positions_path()`
-- 55 `_load_positions()`
-- 64 `_write_json()`
-- 72 `_save()`
-- 77 `_settings_path()`
-- 82 `_valid_minutes()`
-- 89 `_load_idle_min()`
-- 97 `idle_minutes()`
-- 101 `idle_secs()`
-- 105 `note_move()`
-- 110 `home_ids()`
-- 114 `positions()`
-- 118 `run_preset()`
-- 131 `tick()`
-- 154 `_loop()`
-- 163 `_remember()`
-- 179 `_saved_reply()`
-- 184 `api_cctv_ptz_home()`
-- 229 `api_cctv_ptz_settings()`
-- 248 `setup()`
+- 44 `_load()`
+- 53 `_positions_path()`
+- 58 `_load_positions()`
+- 67 `_write_json()`
+- 75 `_save()`
+- 80 `_settings_path()`
+- 85 `_valid_minutes()`
+- 92 `_load_idle_min()`
+- 100 `_load_auto_off()`
+- 109 `idle_minutes()`
+- 113 `idle_secs()`
+- 117 `note_move()`
+- 122 `home_ids()`
+- 126 `positions()`
+- 130 `run_preset()`
+- 143 `tick()`
+- 168 `_loop()`
+- 177 `_remember()`
+- 193 `_saved_reply()`
+- 198 `api_cctv_ptz_home()`
+- 242 `_settings_reply()`
+- 250 `api_cctv_ptz_settings()`
+- 280 `setup()`
 
 **Background threads started**
 
-- 266 thread `_loop`
+- 301 thread `_loop`
 
 
 ## cctv_record.py (230 lines)
@@ -1487,7 +1489,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 16 `make_client()`
 
 
-## tests/test_cctv_ptz_home.py (222 lines)
+## tests/test_cctv_ptz_home.py (313 lines)
 
 
 ## tests/test_cctv_record.py (136 lines)
@@ -1829,8 +1831,8 @@ Feature-level map: `docs/CODEMAP.md`.
 | `cctv_clip.py` | 181 |  |
 | `cctv_emergency.py` | 199 |  |
 | `cctv_probe.py` | 110 |  |
-| `cctv_ptz.py` | 226 |  |
-| `cctv_ptz_home.py` | 267 |  |
+| `cctv_ptz.py` | 227 |  |
+| `cctv_ptz_home.py` | 302 |  |
 | `cctv_record.py` | 230 |  |
 | `generate_daily_codes.py` | 102 |  |
 | `goodwe_local.py` | 210 |  |
@@ -1960,8 +1962,8 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/cctv_clips.js` | 197 |  |
 | `static/js/cctv_clips_model.js` | 105 |  |
 | `static/js/cctv_clips_player.js` | 107 |  |
-| `static/js/cctv_ptz.js` | 277 |  |
-| `static/js/cctv_ptz_settings.js` | 77 |  |
+| `static/js/cctv_ptz.js` | 279 |  |
+| `static/js/cctv_ptz_settings.js` | 101 |  |
 | `static/js/cctv_record.js` | 179 |  |
 | `static/js/cctv_views.js` | 129 |  |
 | `static/js/lite_mode.js` | 62 |  |
@@ -2000,7 +2002,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/js/view_as.js` | 41 |  |
 | `templates/billing_devices.html` | 67 | Billing devices · RM |
 | `templates/billing_signin.html` | 51 | Sign in · Redtop Billing |
-| `templates/index.html` | 2668 | RM OPi Control Panel |
+| `templates/index.html` | 2673 | RM OPi Control Panel |
 | `templates/movies_denied.html` | 72 | Not allowed · RM Movies |
 | `templates/tv.html` | 93 | RM OPi · TV |
 | `tests/app_harness.py` | 63 |  |
@@ -2037,7 +2039,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_cctv_emergency.py` | 167 |  |
 | `tests/test_cctv_nas_scripts.py` | 123 |  |
 | `tests/test_cctv_ptz.py` | 155 |  |
-| `tests/test_cctv_ptz_home.py` | 222 |  |
+| `tests/test_cctv_ptz_home.py` | 313 |  |
 | `tests/test_cctv_record.py` | 136 |  |
 | `tests/test_cctv_record_script.py` | 156 |  |
 | `tests/test_elegoo_mqtt.py` | 115 |  |
@@ -2108,7 +2110,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## templates/billing_signin.html (51 lines)
 
 
-## templates/index.html (2668 lines)
+## templates/index.html (2673 lines)
 
 **Tabs** (start line of each `<div id="...-tab">`; it ends just before the next one)
 
@@ -2126,11 +2128,11 @@ Feature-level map: `docs/CODEMAP.md`.
 | 1561 | `unraid-tab` |
 | 1587 | `settings-tab` |
 | 1786 | `alerts-tab` |
-| 2135 | `james-watt-tab` |
-| 2277 | `info-tab` |
-| 2308 | `enroll-devices-tab` |
-| 2383 | `wifi-codes-tab` |
-| 2402 | `hotlines-tab` |
+| 2140 | `james-watt-tab` |
+| 2282 | `info-tab` |
+| 2313 | `enroll-devices-tab` |
+| 2388 | `wifi-codes-tab` |
+| 2407 | `hotlines-tab` |
 
 **Landmark comments**
 
@@ -2184,32 +2186,32 @@ Feature-level map: `docs/CODEMAP.md`.
 - 1887 <!-- NEW LED STATUS INDICATOR -->
 - 1934 <!-- CCTV alarm settings (Settings → Camera alarm sub-tab; cctv_alarm.js).  -->
 - 1937 <!-- Joystick return-home time (cctv_ptz_settings.js). Outside the alarm fo -->
-- 2017 <!-- 4. FAN SETTINGS TAB -->
-- 2020 <!-- 1. CPU FAN BOX -->
-- 2054 <!-- 2. INVERTER SMART TUYA FAN BOX -->
-- 2133 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
-- 2169 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
-- 2275 <!-- 17. ENERGY MONITOR TAB -->
-- 2306 <!-- 18. ENROLL DEVICE TAB -->
-- 2333 <!-- Primary Detected New IoT Devices Table -->
-- 2353 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
-- 2382 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
-- 2401 <!-- 20. EMERGENCY HOTLINES TAB -->
-- 2452 <!-- VIEW 2: In-Page Detail View -->
-- 2488 <!-- QR Code & Link Modal -->
-- 2496 <!-- QR Code Container -->
-- 2499 <!-- Action Buttons Row -->
-- 2520 <!-- App setup window (app_setup.js sets the download links for the device) -->
-- 2569 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
-- 2580 <!-- Translucent Floating Edge Navigation Buttons -->
+- 2022 <!-- 4. FAN SETTINGS TAB -->
+- 2025 <!-- 1. CPU FAN BOX -->
+- 2059 <!-- 2. INVERTER SMART TUYA FAN BOX -->
+- 2138 <!-- 6. JAMES WATT TAB (shown inside the Power group, see tab_groups.js) -->
+- 2174 <!-- Settings: hidden until the ⚙ Settings button is pressed -->
+- 2280 <!-- 17. ENERGY MONITOR TAB -->
+- 2311 <!-- 18. ENROLL DEVICE TAB -->
+- 2338 <!-- Primary Detected New IoT Devices Table -->
+- 2358 <!-- Show More Toggle for Filtered / Pre-Existing / Randomized Devices -->
+- 2387 <!-- 19. REVISED WI-FI CODES TAB (GUEST & HELPER ONLY) -->
+- 2406 <!-- 20. EMERGENCY HOTLINES TAB -->
+- 2457 <!-- VIEW 2: In-Page Detail View -->
+- 2493 <!-- QR Code & Link Modal -->
+- 2501 <!-- QR Code Container -->
+- 2504 <!-- Action Buttons Row -->
+- 2525 <!-- App setup window (app_setup.js sets the download links for the device) -->
+- 2574 <!-- Mobile Swipe Hint Overlay (Solid Yellow) -->
+- 2585 <!-- Translucent Floating Edge Navigation Buttons -->
 
 **Modals**
 
 - 908 modal `tts-phrase-modal`
-- 2469 modal `safety-modal`
-- 2473 modal `modal-filename`
-- 2489 modal `qr-modal`
-- 2514 modal `modal-toast-msg`
+- 2474 modal `safety-modal`
+- 2478 modal `modal-filename`
+- 2494 modal `qr-modal`
+- 2519 modal `modal-toast-msg`
 
 
 ## templates/movies_denied.html (72 lines)
@@ -2440,7 +2442,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 58 `failed()`
 
 
-## static/js/cctv_ptz.js (277 lines)
+## static/js/cctv_ptz.js (279 lines)
 
 **Functions**
 
@@ -2456,28 +2458,30 @@ Feature-level map: `docs/CODEMAP.md`.
 - 95 `label()`
 - 103 `paint()`
 - 122 `run()`
-- 174 `bindButton()`
-- 176 `run()`
-- 184 `start()`
-- 192 `stop()`
-- 200 `buildPad()`
-- 240 `loadPtzCams()`
-- 250 `sync()`
-- 261 `init()`
+- 176 `bindButton()`
+- 178 `run()`
+- 186 `start()`
+- 194 `stop()`
+- 202 `buildPad()`
+- 242 `loadPtzCams()`
+- 252 `sync()`
+- 263 `init()`
 
 **Warning, defined more than once (the last one wins):** `paint`, `run`
 
 
-## static/js/cctv_ptz_settings.js (77 lines)
+## static/js/cctv_ptz_settings.js (101 lines)
 
 **Functions**
 
-- 6 `init()`
-- 14 `say()`
-- 18 `lock()`
-- 20 `request()`
-- 27 `load()`
-- 65 `check()`
+- 7 `init()`
+- 15 `boxes()`
+- 17 `say()`
+- 21 `lock()`
+- 23 `render()`
+- 38 `request()`
+- 45 `load()`
+- 89 `check()`
 
 
 ## static/js/cctv_record.js (179 lines)

@@ -8,6 +8,8 @@ camera itself). A background loop sends every camera with a saved home back to
 it once nobody has moved it from the dashboard for idle_secs() (Settings → Camera
 alarm, default 5 min), and again every idle_secs() after that, so moves from the iCSee app or auto-tracking are undone too.
 Going to a preset the camera is already at does nothing visible.
+An admin can switch auto-return off per camera ("auto_off" in the settings file);
+the saved home and the home button keep working for it.
 iCSee (DVRIP) cameras only; tested on cam_49/54/79.
 """
 
@@ -35,6 +37,7 @@ _state = {"get_cameras": lambda: {}, "path": None, "idle_min": DEFAULT_IDLE_MIN}
 _homes = {}           # cam_id -> saved_at (only these auto-return)
 _positions = {}       # cam_id -> sorted saved buttons, e.g. [1, 3]
 _last = {}            # cam_id -> last dashboard move or home trip
+_auto_off = set()     # cam_ids that keep their saved home but are not sent there automatically
 _guard = threading.Lock()
 
 
@@ -94,6 +97,15 @@ def _load_idle_min():
         return DEFAULT_IDLE_MIN
 
 
+def _load_auto_off():
+    try:
+        with open(_settings_path()) as fh:
+            saved = json.load(fh).get("auto_off")
+    except (OSError, ValueError, AttributeError):
+        return set()
+    return {cam for cam in saved if isinstance(cam, str)} if isinstance(saved, list) else set()
+
+
 def idle_minutes():
     return _state["idle_min"]
 
@@ -134,6 +146,8 @@ def tick(now=None):
     cams = _state["get_cameras"]() or {}
     sent = []
     for cam_id in list(_homes):
+        if cam_id in _auto_off:
+            continue
         cam = cams.get(cam_id)
         if not cam or not cam.get("ip") or now - _last.get(cam_id, 0) < idle_secs():
             continue
@@ -225,24 +239,42 @@ def api_cctv_ptz_home(cam_id):
     return _saved_reply(cam_id)
 
 
+def _settings_reply():
+    cams = _state["get_cameras"]() or {}
+    return jsonify({"status": "success", "idle_minutes": idle_minutes(),
+                    "cameras": [{"id": cam_id, "name": cam.get("name") or cam_id, "auto_home": cam_id not in _auto_off}
+                                for cam_id, cam in cams.items() if cam_id in _homes]})
+
+
 @bp.route("/api/cctv_ptz/settings", methods=["GET", "POST"])
 def api_cctv_ptz_settings():
     if session.get("user_role") != "admin":
         return jsonify({"status": "error", "message": "Admin authorization required"}), 403
     if request.method == "POST":
         payload = request.get_json(silent=True)
-        minutes = _valid_minutes(payload.get("idle_minutes") if isinstance(payload, dict) else None)
-        if minutes is None:
+        payload = payload if isinstance(payload, dict) else {}
+        minutes = _valid_minutes(payload.get("idle_minutes"))
+        if minutes is None and ("idle_minutes" in payload or "auto_home" not in payload):
             return jsonify({"status": "error",
                             "message": f"Enter whole minutes from {MIN_IDLE_MIN} to {MAX_IDLE_MIN}"}), 400
+        switches = payload.get("auto_home", {})
+        if not isinstance(switches, dict) or not all(
+                cam_id in _homes and isinstance(on, bool) for cam_id, on in switches.items()):
+            return jsonify({"status": "error", "message": "Invalid camera list"}), 400
         try:
             with _guard:
-                _write_json(_settings_path(), {"idle_minutes": minutes})
+                minutes = _state["idle_min"] if minutes is None else minutes
+                off = (_auto_off - set(switches)) | {cam_id for cam_id, on in switches.items() if not on}
+                _write_json(_settings_path(), {"idle_minutes": minutes, "auto_off": sorted(off)})
+                for cam_id in _auto_off - off:
+                    _last[cam_id] = time.time()  # switched back on: wait one full idle period first
                 _state["idle_min"] = minutes
+                _auto_off.difference_update(_auto_off - off)
+                _auto_off.update(off)
         except OSError as exc:
             logger.warning("[CCTV-PTZ] settings not saved: %s", type(exc).__name__)
             return jsonify({"status": "error", "message": "Could not save"}), 500
-    return jsonify({"status": "success", "idle_minutes": idle_minutes()})
+    return _settings_reply()
 
 
 def setup(app, get_cameras, path, start_loop=True):
@@ -254,6 +286,8 @@ def setup(app, get_cameras, path, start_loop=True):
     _homes.update(_load())
     _positions.clear()
     _positions.update(_load_positions())
+    _auto_off.clear()
+    _auto_off.update(_load_auto_off())
     now = time.time()
     for cam_id in _homes:
         _last.setdefault(cam_id, now)  # after a restart, wait one idle period first
@@ -261,6 +295,7 @@ def setup(app, get_cameras, path, start_loop=True):
     cctv_ptz._state["homes"] = home_ids
     cctv_ptz._state["positions"] = positions
     cctv_ptz._state["idle_minutes"] = idle_minutes
+    cctv_ptz._state["auto_off"] = lambda: sorted(_auto_off)
     app.register_blueprint(bp)
     if start_loop:
         threading.Thread(target=_loop, name="cctv-ptz-home", daemon=True).start()

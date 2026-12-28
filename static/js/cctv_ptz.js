@@ -131,7 +131,9 @@
                 else info.positions[camId] = [...saved].filter(n => n !== null);
             }
             const done = action !== 'save' ? (slot === null ? 'Back home' : `At position ${slot}`)
-                : slot === null ? `Home saved. Returns here after ${info.idleMinutes} min idle` : `Position ${slot} saved`;
+                : slot !== null ? `Position ${slot} saved`
+                : info.autoOff.has(camId) ? 'Home saved. Auto return is off for this camera'
+                : `Home saved. Returns here after ${info.idleMinutes} min idle`;
             setStatus(pad, r.ok ? done : r.message, r.ok ? '' : 'error');
             paint();
         };
@@ -236,13 +238,13 @@
         return wrap;
     }
 
-    let ptzCams = null; // promise of {cams, homes, positions, idleMinutes} (asked once per page)
+    let ptzCams = null; // promise of {cams, homes, positions, idleMinutes, autoOff} (asked once per page)
     function loadPtzCams() {
         if (!ptzCams) {
             ptzCams = fetch('/api/cctv_ptz/cams')
                 .then(r => (r.ok ? r.json() : { cams: [] }))
-                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []), positions: d.positions || {}, idleMinutes: d.idle_minutes || 5 }))
-                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set(), positions: {}, idleMinutes: 5 }; });
+                .then(d => ({ cams: new Set(d.cams || []), homes: new Set(d.homes || []), positions: d.positions || {}, idleMinutes: d.idle_minutes || 5, autoOff: new Set(d.auto_off || []) }))
+                .catch(() => { ptzCams = null; return { cams: new Set(), homes: new Set(), positions: {}, idleMinutes: 5, autoOff: new Set() }; });
         }
         return ptzCams;
     }

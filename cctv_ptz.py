@@ -35,7 +35,7 @@ DIRECTIONS = {
 }
 
 _state = {"get_cameras": lambda: {}, "on_move": lambda cam_id: None, "homes": lambda: [], "positions": lambda: {},
-          "idle_minutes": lambda: 5}
+          "idle_minutes": lambda: 5, "auto_off": lambda: []}
 _support = {}            # cam_id -> (checked_at, has_ptz)
 SUPPORT_TTL = 600        # re-ask a camera at most every 10 minutes
 _locks = {}
@@ -216,7 +216,8 @@ def api_cctv_ptz_cams():
     ids = [cid for cid, cam in cams.items() if cam.get("ip") and has_ptz(cid, cam)]
     return jsonify({"cams": ids, "homes": [c for c in _state["homes"]() if c in ids],
                     "positions": {c: p for c, p in _state["positions"]().items() if c in ids},
-                    "idle_minutes": _state["idle_minutes"]()})
+                    "idle_minutes": _state["idle_minutes"](),
+                    "auto_off": [c for c in _state["auto_off"]() if c in ids]})
 
 
 def setup(app, get_cameras):
