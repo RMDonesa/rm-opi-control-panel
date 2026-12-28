@@ -69,8 +69,8 @@
   <script src="/static/js/cctv_views.js?v=2" defer></script>
   <script src="/static/js/cctv_cameras.js?v=2" defer></script>
   <script src="/static/js/cctv_alarm.js?v=13" defer></script>
-  <script src="/static/js/cctv_ptz.js?v=6" defer></script>
-  <script src="/static/js/cctv_ptz_settings.js?v=1" defer></script>
+  <script src="/static/js/cctv_ptz.js?v=7" defer></script>
+  <script src="/static/js/cctv_ptz_settings.js?v=2" defer></script>
   <script src="/static/js/view_as.js?v=1" defer></script>
   <script src="/static/js/cctv_audio.js?v=1" defer></script>
   <script src="/static/js/cctv_audio_levels.js?v=1" defer></script>
@@ -1939,10 +1939,15 @@
         <div class="ca-field">
             <label class="ca-label" for="ptz-idle-min">Camera returns home after (minutes)</label>
             <input id="ptz-idle-min" type="number" inputmode="numeric" min="1" max="120" step="1" class="ca-input" style="max-width:8rem;" aria-describedby="ptz-idle-note" disabled />
-            <div id="ptz-idle-note" class="ca-sublabel">Counts from the last joystick move. Applies to every camera with a saved home. 1 to 120.</div>
+            <div id="ptz-idle-note" class="ca-sublabel">Counts from the last joystick move. 1 to 120.</div>
+        </div>
+        <div class="ca-field">
+            <div class="ca-label" id="ptz-auto-label">Return home automatically</div>
+            <div id="ptz-auto-cams" class="ca-checks" role="group" aria-labelledby="ptz-auto-label"></div>
+            <div class="ca-sublabel">Untick a camera to leave it where you point it. The 🏠 button still works.</div>
         </div>
         <div class="ca-actions">
-            <button type="submit" id="ptz-idle-save" class="ca-btn ca-btn--primary" disabled>Save return time</button>
+            <button type="submit" id="ptz-idle-save" class="ca-btn ca-btn--primary" disabled>Save</button>
             <span id="ptz-idle-feedback" class="ca-feedback" role="status"></span>
         </div>
     </form>
