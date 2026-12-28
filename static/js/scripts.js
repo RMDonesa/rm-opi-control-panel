@@ -2013,7 +2013,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'relay-control-tab': updateRelayIndicators,
         'fan-settings': fetchCpuTemp,
         'nas-tab': () => { updateNasStatus(); updateDiskStatus(); if (window.loadNasOverview) loadNasOverview(); if (window.loadOneDriveBackupCard) loadOneDriveBackupCard(); },
-        'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); }
+        'alerts-tab': () => { pollEmergencyStatus(); loadAlertCacheStatus(); loadEarthquakeSettings(); }
     };
 
     // 1. FAST LOCAL RESUME: If device was previously verified, immediately display dashboard
@@ -4567,35 +4567,45 @@ async function handleGoogleAuthResponse(response) {
 }
 
 
+// False until the saved values are in the form; saving before that would overwrite them with blanks.
+let eqSettingsLoaded = false;
+
 function loadEarthquakeSettings() {
-    // Populate sounds dropdown
-    fetch('/api/list_sfx')
-    .then(r => r.json())
-    .then(data => {
-        const select = document.getElementById('eq-sound-select');
-        if (select && data.status === 'success') {
-            select.innerHTML = '';
-            data.sounds.forEach(sound => {
-                select.innerHTML += `<option value="${sound}">${sound.replace(/[_-]/g, ' ').toUpperCase()}</option>`;
-            });
-            // Fetch and set stored settings
-            return fetch('/api/earthquake/settings');
-        }
-    })
-    .then(r => r ? r.json() : null)
-    .then(cfg => {
-        if (!cfg) return;
-        document.getElementById('eq-sound-select').value = cfg.sound || 'earthquake_siren';
+    const getJson = url => fetch(url).then(r => {
+        if (!r.ok) throw new Error(`${url} answered ${r.status}`);
+        return r.json();
+    });
+    const select = document.getElementById('eq-sound-select');
+    // Both are fetched before the form is touched, so it is never half filled.
+    return Promise.all([getJson('/api/list_sfx'), getJson('/api/earthquake/settings')])
+    .then(([data, cfg]) => {
+        if (data.status !== 'success') throw new Error(data.message);
+        select.innerHTML = data.sounds.map(sound =>
+            `<option value="${sound}">${sound.replace(/[_-]/g, ' ').toUpperCase()}</option>`).join('');
+        select.value = cfg.sound || 'earthquake_siren';
         document.getElementById('eq-duration').value = cfg.duration || 30;
         document.getElementById('eq-volume').value = cfg.volume || 100;
         document.getElementById('eq-vol-display').innerText = (cfg.volume || 100) + '%';
+        eqSettingsLoaded = true;
     })
-    .catch(err => console.error("Error loading EQ settings:", err));
+    .catch(err => {
+        console.error("Error loading EQ settings:", err);
+        if (!eqSettingsLoaded) select.innerHTML = '<option value="">Could not load. Open this tab again.</option>';
+    });
 }
 
 function saveEarthquakeSettings() {
+    const sound = document.getElementById('eq-sound-select').value;
+    if (!eqSettingsLoaded) {
+        alert('❌ Not saved: the current settings have not loaded yet. Open this tab again.');
+        return;
+    }
+    if (!sound) {
+        alert('❌ Not saved: choose an earthquake sound first.');
+        return;
+    }
     const payload = {
-        sound: document.getElementById('eq-sound-select').value,
+        sound,
         duration: parseInt(document.getElementById('eq-duration').value) || 30,
         volume: parseInt(document.getElementById('eq-volume').value) || 100
     };

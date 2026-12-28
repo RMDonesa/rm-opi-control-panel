@@ -5038,12 +5038,21 @@ def save_eq_settings(settings):
     with open(EQ_SETTINGS_FILE, 'w') as f:
         json.dump(settings, f, indent=4)
 
+def eq_sound_path(name):
+    """Full path of a sound in audio/sounds, or None when the name is empty, unsafe or has no file."""
+    if not isinstance(name, str) or not name.strip() or name != os.path.basename(name):
+        return None
+    path = os.path.join(BASE_DIR, f"audio/sounds/{name}.mp3")
+    return path if os.path.isfile(path) else None
+
 @app.route('/api/earthquake/settings', methods=['GET', 'POST'])
 def handle_eq_settings():
     if request.method == 'POST':
         if session.get('user_role') != 'admin':
             return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
-        settings = request.get_json(silent=True) or {}
+        settings = request.get_json(silent=True)
+        if not isinstance(settings, dict) or not eq_sound_path(settings.get("sound")):
+            return jsonify({'status': 'error', 'message': 'Choose an earthquake sound from the list.'}), 400
         save_eq_settings(settings)
         return jsonify({'status': 'success', 'message': 'Settings saved'})
     return jsonify(load_eq_settings())
@@ -5087,12 +5096,15 @@ def earthquake_emergency_fixed_time():
         vol = int(cfg.get("volume", 100))
         sound_name = cfg.get("sound", "earthquake_siren")
         scale_factor = int(32768 * (vol / 100.0))
-        siren_path = os.path.join(BASE_DIR, f"audio/sounds/{sound_name}.mp3")
+        siren_path = eq_sound_path(sound_name)
+        if not siren_path:
+            logger.error(f"[EMERGENCY] Earthquake sound {sound_name!r} not found, using earthquake_siren")
+            siren_path = eq_sound_path("earthquake_siren")
 
         end_time = time.time() + duration
         try:
             while time.time() < end_time and IS_EARTHQUAKE_RUNNING:
-                if os.path.exists(siren_path):
+                if siren_path and os.path.exists(siren_path):
                     subprocess.run(
                         ["mpg123", "-f", str(scale_factor), os.path.join(BASE_DIR, "audio/silence.mp3"), siren_path],
                         stdout=subprocess.DEVNULL,
