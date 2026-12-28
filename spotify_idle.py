@@ -7,7 +7,9 @@ hand while music plays is left off.
 Auto-off: when Spotify has not played for N minutes (Settings, idle_off_min),
 pause it and switch the plug off. Only "armed" sessions are switched off: armed when
 the dashboard starts or sees playback, disarmed after switching off, so a plug
-switched on by hand for something else is left alone."""
+switched on by hand for something else is left alone.
+
+A YouTube video on the Hub (youtube_hub.py) counts as playing."""
 import json
 import logging
 import os
@@ -17,6 +19,7 @@ import time
 import requests
 
 import spotify_hub
+import youtube_hub
 from spotify_hub import API, NotConnected, _h
 from tuya_power import tuya_off, tuya_on
 
@@ -60,6 +63,10 @@ def check(now=None, http=requests, switch_off=tuya_off, switch_on=tuya_on):
         state = _read()
         s = spotify_hub.load_settings()
         now = time.time() if now is None else now
+        if youtube_hub.is_playing():
+            # "playing" so Spotify taking over afterwards is not a new start for the plug
+            _write({"armed": True, "last_active": now, "playing": True})
+            return "active"
         token, player = None, None
         try:
             token = spotify_hub.access_token()
@@ -95,6 +102,7 @@ def check(now=None, http=requests, switch_off=tuya_off, switch_on=tuya_on):
                 http.put(f"{API}/me/player/pause", headers=_h(token), timeout=5)
             except requests.RequestException:
                 pass
+        youtube_hub.control("stop")  # a paused video, if any
         plug = "no speaker switch set"
         if s.get("tuya_device_id"):
             ok = switch_off(spotify_hub.DEVICES_FILE, s["tuya_device_id"], s["tuya_dp"])

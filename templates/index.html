@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=1.9" />
   <link rel="stylesheet" href="/static/css/theme.css?v=3" />
-  <link rel="stylesheet" href="/static/css/home.css?v=20" />
+  <link rel="stylesheet" href="/static/css/home.css?v=21" />
   <link rel="stylesheet" href="/static/css/power_advice.css?v=2" />
   <link rel="stylesheet" href="/static/css/app_setup.css?v=1" />
   <link rel="stylesheet" href="/static/css/nav.css?v=4" />
@@ -86,7 +86,7 @@
   <script src="/static/js/nav.js?v=1" defer></script>
   <script src="/static/js/motion.js?v=2" defer></script>
   <script src="/static/js/christmas.js?v=3" defer></script>
-  <script src="/static/js/spotify_hub.js?v=8" defer></script>
+  <script src="/static/js/spotify_hub.js?v=9" defer></script>
   <script src="/static/js/app_setup.js?v=1" defer></script>
   <script src="/static/js/nas_backup.js?v=2" defer></script>
   <script src="/static/js/nas_overview.js?v=1" defer></script>
@@ -102,7 +102,7 @@
   <script src="/static/js/tts_monster.js?v=3" defer></script>
   <script src="/static/js/tts_speak.js?v=3" defer></script>
   <script src="/static/js/tts_mic.js?v=4" defer></script>
-  <script src="/static/js/spotify_player.js?v=5" defer></script>
+  <script src="/static/js/spotify_player.js?v=6" defer></script>
   <script src="/static/js/spotify_voice.js?v=1" defer></script>
   <script>
     // Google's script may arrive before scripts.js and drops a callback that does not exist
@@ -348,7 +348,7 @@
         <label for="sp-query" class="sr-only">Song, artist or playlist</label>
         <div id="sp-field" class="sp__field">
           <input id="sp-query" class="sp__input" type="search" maxlength="200" autocomplete="off"
-                 placeholder="Song, artist or playlist (e.g. christmas medley)" enterkeyhint="go">
+                 placeholder="Song, artist, playlist or YouTube link" enterkeyhint="go">
           <button id="sp-mic" class="sp__mic" type="button" aria-label="Say a song, artist or playlist"
                   aria-pressed="false" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
@@ -366,7 +366,7 @@
           <small id="sp-sub" class="sp__sub"></small>
         </div>
       </div>
-      <div class="sp__deck" role="group" aria-label="Spotify controls">
+      <div class="sp__deck" role="group" aria-label="Music controls">
         <div class="sp__transport">
           <button type="button" id="sp-shuffle" class="sp__btn sp__btn--shuffle" data-sp="shuffle" data-shuffle="off" aria-pressed="false" aria-label="Shuffle off" title="Shuffle: Off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
@@ -1595,7 +1595,7 @@
         <button type="button" role="tab" data-sub-btn="cctv">CCTV</button>
         <button type="button" role="tab" data-sub-btn="alarm">Camera alarm</button>
         <button type="button" role="tab" data-sub-btn="internet">Internet</button>
-        <button type="button" role="tab" data-sub-btn="spotify">Spotify</button>
+        <button type="button" role="tab" data-sub-btn="spotify">Hub music</button>
         <button type="button" role="tab" data-sub-btn="system">System</button>
       </nav>
       
@@ -1634,7 +1634,7 @@
 
 <!-- Spotify on the Nest Hub -->
         <div data-sub="spotify" class="bg-gray-900 p-4 rounded-lg border border-gray-600">
-            <h3 class="text-white font-bold mb-1">Spotify on the Hub</h3>
+            <h3 class="text-white font-bold mb-1">Spotify and YouTube on the Hub</h3>
             <p class="text-xs text-gray-400 mb-3">The switch that powers the main speaker. Play turns it on, waits for Bluetooth, then plays on the Hub.</p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <label class="text-xs text-gray-400 uppercase">Speaker switch
@@ -1652,17 +1652,19 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div>
                         <h4 class="text-white font-bold text-sm">Quick play commands</h4>
-                        <p class="text-xs text-gray-400">One-click buttons shown under the Home music box. Supports a song, artist, playlist search, or Spotify link/URI.</p>
+                        <p class="text-xs text-gray-400">One-click buttons shown under the Home music box. Supports a song, artist, playlist search, Spotify link, or YouTube video link.</p>
                     </div>
                     <button type="button" onclick="addSpotifyCommandRow(null, true)" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold px-3 py-1.5 rounded">+ Add Command</button>
                 </div>
                 <div id="sp-cfg-cmds-head" class="sp-cfg-cmds-head" hidden>
                     <span>Button Title</span>
-                    <span>Command / Query or Spotify Link</span>
+                    <span>Search, Spotify or YouTube Link</span>
                     <span></span>
                 </div>
                 <div id="sp-cfg-cmds" class="space-y-2"></div>
                 <p id="sp-cfg-cmds-empty" class="text-xs text-gray-500 italic">No quick commands yet. Tap + Add Command to create one.</p>
+                <label class="block text-xs text-gray-400 uppercase mt-3">After a YouTube video ends
+                    <select id="sp-cfg-after" class="w-full bg-gray-800 p-2 rounded text-white border border-gray-600 mt-1"></select></label>
             </div>
             <div class="flex flex-wrap items-center gap-3 mt-3">
                 <button type="button" onclick="saveSpotifySettings()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2 rounded">Save</button>

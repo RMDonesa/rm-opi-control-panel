@@ -53,7 +53,7 @@
     btn.disabled = true; input.disabled = true; setCommandsDisabled(true);
     setStatus('Turning on the speaker, then playing… (about 10 s)', 'busy');
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 45000);
+    const timer = setTimeout(() => ctrl.abort(), 60000);
     try {
       const payload = { query };
       if (overrideTitle) payload.title = overrideTitle;
@@ -68,7 +68,7 @@
       const shuf = data.shuffle ? (data.smart_shuffle ? ' · Smart Shuffle' : ' · Shuffle on') : '';
       if (r.ok && data.ok) {
         setStatus(`Now playing: ${data.now_playing}${shuf}${notes}`, 'ok');
-        if (window.spPlayer) window.spPlayer.wake(data.now_playing, { shuffle: !!data.shuffle, smart_shuffle: !!data.smart_shuffle });
+        if (window.spPlayer) window.spPlayer.wake(data.now_playing, { shuffle: !!data.shuffle, smart_shuffle: !!data.smart_shuffle, source: data.source });
       }
       else setStatus((data.error || `Dashboard error (${r.status}).`) + notes, 'error');
     } catch (e) {
@@ -106,7 +106,7 @@
     cmdInput.type = 'text';
     cmdInput.maxLength = 200;
     cmdInput.dataset.field = 'command';
-    cmdInput.placeholder = 'Search query or Spotify link/URI';
+    cmdInput.placeholder = 'Search words, Spotify or YouTube link';
     cmdInput.className = 'w-full bg-gray-800 p-2 rounded text-white border border-gray-600 text-sm';
     cmdInput.value = (item && item.command) || '';
 
@@ -132,6 +132,25 @@
     syncCmdsEmptyState();
   }
 
+  const isYouTube = (t) => /^(https?:\/\/)?([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test((t || '').trim());
+
+  // "After a YouTube video" choices: the fixed two plus every Spotify quick command.
+  function renderAfterYouTube(commands, value) {
+    const sel = $('sp-cfg-after');
+    if (!sel) return;
+    sel.innerHTML = '';
+    [['resume', 'Continue my last Spotify music']]
+      .concat((commands || []).filter((c) => !isYouTube(c.command))
+        .map((c) => [c.command, `Play: ${c.title || c.command}`]))
+      .concat([['off', 'Nothing (speaker turns off when idle)']])
+      .forEach(([v, text]) => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = text; sel.appendChild(o);
+      });
+    sel.value = value || 'resume';
+    if (sel.selectedIndex < 0) sel.value = 'resume';
+  }
+
   function collectSpotifyCommands() {
     const list = $('sp-cfg-cmds');
     if (!list) return { ok: true, commands: [] };
@@ -145,7 +164,7 @@
       if (!title && !command) continue;
       if (!command) {
         cmdEl.focus();
-        return { ok: false, error: `Enter a command or Spotify link for "${title}".` };
+        return { ok: false, error: `Enter a search, Spotify link or YouTube link for "${title}".` };
       }
       commands.push({ title: title || command.slice(0, 40), command });
     }
@@ -175,6 +194,7 @@
       $('sp-cfg-wait').value = s.bt_wait_s;
       $('sp-cfg-idle').value = s.idle_off_min;
       renderSettingsCommands(s.quick_commands || []);
+      renderAfterYouTube(s.quick_commands, s.after_youtube);
       renderSpotifyCommands(s.quick_commands || []);
       $('sp-cfg-conn').textContent = data.connected ? 'Spotify: connected' : 'Spotify: not connected';
       $('sp-cfg-conn').dataset.state = data.connected ? 'ok' : 'error';
@@ -195,7 +215,7 @@
       tuya_device_id: id, tuya_dp: Number(dp || 1), hub_ip: $('sp-cfg-ip').value,
       hub_name: $('sp-cfg-name').value, bt_wait_s: Number($('sp-cfg-wait').value || 8),
       idle_off_min: $('sp-cfg-idle').value === '' ? 30 : Number($('sp-cfg-idle').value),
-      quick_commands: collected.commands,
+      quick_commands: collected.commands, after_youtube: $('sp-cfg-after').value || 'resume',
     };
     msg.textContent = 'Saving…';
     try {
@@ -205,6 +225,7 @@
       const data = await r.json();
       if (r.ok && data.settings) {
         renderSettingsCommands(data.settings.quick_commands || []);
+        renderAfterYouTube(data.settings.quick_commands, data.settings.after_youtube);
         renderSpotifyCommands(data.settings.quick_commands || []);
       }
       msg.textContent = r.ok ? 'Saved.' : (data.message || `Error ${r.status}`);

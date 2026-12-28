@@ -22,7 +22,8 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "config/spotify_hub.json")
 TOKEN_FILE = os.path.join(BASE_DIR, "data/spotify_token.json")
 DEVICES_FILE = os.path.join(BASE_DIR, "tuya/devices.json")
 DEFAULT_SETTINGS = {"tuya_device_id": "", "tuya_dp": 1, "hub_ip": "10.0.100.69",
-                    "hub_name": "", "bt_wait_s": 8, "idle_off_min": 30, "quick_commands": []}
+                    "hub_name": "", "bt_wait_s": 8, "idle_off_min": 30, "quick_commands": [],
+                    "after_youtube": "resume"}  # or "off", or a quick command (youtube_after.py)
 WAKE_MSG = "The Hub is asleep for Spotify. Say 'Hey Google, play Spotify' once, then press play again."
 _SPOTIFY_URL_RE = re.compile(
     r"^https?://open\.spotify\.com/(?:intl-[a-z]{2}/)?(track|album|playlist|artist|episode|show)/([A-Za-z0-9]+)(?:[/?#].*)?$",
@@ -147,6 +148,10 @@ def save_settings(new):
         s["hub_ip"] = str(ipaddress.ip_address(str(new["hub_ip"]).strip()))
     if "quick_commands" in new:
         s["quick_commands"] = _clean_commands(new["quick_commands"], strict=True)
+    if "after_youtube" in new:
+        s["after_youtube"] = str(new["after_youtube"] or "resume").strip()[:200]
+    if s["after_youtube"] not in ("resume", "off", *(c["command"] for c in s["quick_commands"])):
+        s["after_youtube"] = "resume"  # its quick command was removed
     os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
     with open(SETTINGS_FILE, "w") as f:
         json.dump(s, f, indent=2)
@@ -232,6 +237,20 @@ def find_device(token, hub_name, http=requests):
     return None
 
 
+def hub_device(token, s, sleep=time.sleep, http=requests):
+    """The Hub's Spotify device id, waking it when it is not listed."""
+    device = find_device(token, s["hub_name"], http)
+    if device:
+        return device
+    guess = wake_hub(s["hub_ip"])
+    for _ in range(5):
+        device = find_device(token, s["hub_name"], http)
+        if device:
+            break
+        sleep(1)
+    return device or guess
+
+
 def _h(token):
     return {"Authorization": f"Bearer {token}"}
 
@@ -270,13 +289,16 @@ def _ensure_shuffle(token, device, http):
         return False, False
 
 
-def play(query, sleep=time.sleep, http=requests, title=None, auto_shuffle=False):
-    """Speaker on, wait for Bluetooth, play the best match on the Hub."""
+def play(query, sleep=time.sleep, http=requests, title=None, auto_shuffle=False,
+         speaker=True):
+    """Speaker on (unless speaker=False), wait for Bluetooth, play the best match on the Hub."""
     query = (query or "").strip()
     if not query:
         return {"ok": False, "error": "Type a song, artist or playlist first."}
     s, notes = load_settings(), []
-    if s["tuya_device_id"]:
+    if not speaker:
+        pass
+    elif s["tuya_device_id"]:
         if not tuya_on(DEVICES_FILE, s["tuya_device_id"], s["tuya_dp"]):
             notes.append("speaker switch offline")
         sleep(s["bt_wait_s"])
@@ -296,15 +318,7 @@ def play(query, sleep=time.sleep, http=requests, title=None, auto_shuffle=False)
             return {"ok": False, "error": f"No Spotify results for \"{query}\".", "notes": notes}
         if not s["hub_name"]:
             return {"ok": False, "error": "Set the Hub name in Settings first.", "notes": notes}
-        device = find_device(token, s["hub_name"], http)
-        if not device:
-            guess = wake_hub(s["hub_ip"])
-            for _ in range(5):
-                device = find_device(token, s["hub_name"], http)
-                if device:
-                    break
-                sleep(1)
-            device = device or guess
+        device = hub_device(token, s, sleep, http)
         r = http.put(f"{API}/me/player/play?device_id={device}", headers=_h(token),
                      json=_body(match, token, http), timeout=5)
         if r.status_code not in (200, 202, 204):

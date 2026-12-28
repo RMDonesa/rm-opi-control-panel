@@ -58,6 +58,7 @@
                              $('sp-sub').textContent = d.error || ''; art.hidden = true;
                              setOpen(recent()); return; }
     const idle = d.idle || !d.title;
+    $('sp-player').dataset.source = d.source || 'spotify';  // YouTube has no shuffle/previous/next
     setOpen(!idle && (d.playing || recent()));
     $('sp-title').textContent = idle ? 'Nothing playing' : d.title;
     const sub = $('sp-sub');
@@ -127,6 +128,7 @@
     touchedAt = Date.now();
     if (title) { $('sp-title').textContent = title; $('sp-sub').textContent = 'Starting on the Hub…'; $('sp-art').hidden = true; }
     $('sp-now').dataset.state = 'ok';
+    $('sp-player').dataset.source = (opts && opts.source) || 'spotify';
     showPlaying(true);
     if (opts && opts.shuffle) { shuffleSetAt = Date.now(); showShuffle(true, !!opts.smart_shuffle, true); }
     setOpen(true);
