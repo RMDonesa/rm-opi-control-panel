@@ -40,15 +40,17 @@
 
 /* A light pulse runs along the top bar's rail every few seconds */
 .topbar::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; pointer-events: none;
-  background: linear-gradient(90deg, transparent 0, color-mix(in oklab, var(--line) 30%, white) 50%, transparent 100%) no-repeat;
-  background-size: 22% 100%; background-position: -30% 0;
+  content: ""; position: absolute; left: 0; width: 22%; bottom: -2px; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0, color-mix(in oklab, var(--line) 30%, white) 50%, transparent 100%);
   animation: rail-pulse 7s cubic-bezier(.45, 0, .2, 1) infinite;
-  opacity: .9;
+  opacity: 0; /* hidden while parked, and when the animation is off (lite mode) */
 }
+/* Transform and opacity only, so the browser does not repaint the bar every frame.
+   Stays inside the bar (354.5% of its own 22% width = right edge): the bar is not full width on desktop. */
 @keyframes rail-pulse {
-  0%, 55% { background-position: -30% 0; }
-  100% { background-position: 130% 0; }
+  0%, 55% { transform: translateX(0); opacity: 0; }
+  65%, 90% { opacity: .9; }
+  100% { transform: translateX(354.5%); opacity: 0; }
 }
 
 /* Page change: the new tab slides in from the direction of travel */
