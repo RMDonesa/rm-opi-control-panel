@@ -20,6 +20,8 @@ SEPARATE = {"tv_redirect.js"}  # must still run on old TV browsers that cannot r
 ALONE = {"scripts.js"}  # big and often changed: its own file, so an edit re-downloads only this
 # A file with top-level names shares them with the others, so it cannot be fenced in a try block.
 TOP_LEVEL = re.compile(r"^(?:async\s+)?(?:function|const|let|var|class)\b", re.M)
+# A comment, or a quoted text (kept as it is, in case it holds comment marks).
+CSS_COMMENT = re.compile(r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|/\*.*?\*/""", re.S)
 YEAR = "public, max-age=31536000, immutable"
 
 
@@ -48,6 +50,8 @@ def _join(kind, sources):
         if kind == "js" and not TOP_LEVEL.search(text):
             # One failing file must not stop the ones after it (as with separate tags).
             text = f"try{{\n{text}\n}}catch(e){{console.error({name!r},e)}}"
+        if kind == "css":
+            text = CSS_COMMENT.sub(lambda m: m[1] or "", text)
         parts.append(f"/* {name} */\n{text}\n" + (";\n" if kind == "js" else ""))
     return "".join(parts).encode("utf-8")
 

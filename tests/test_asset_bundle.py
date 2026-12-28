@@ -66,6 +66,22 @@ class RealPage(unittest.TestCase):
         self.assertEqual(client.get("/static/bundle/nope.js").status_code, 404)
 
 
+class CssComments(unittest.TestCase):
+    def test_comments_go_but_quoted_text_stays(self):
+        css = "/* note\n */a{b:url(\"data:x,/*keep*/\")}/**/i::before{content:'/* \\' */'}"
+        out = asset_bundle._join("css", [("x.css", css)]).decode()
+        self.assertEqual(out, "/* x.css */\na{b:url(\"data:x,/*keep*/\")}i::before{content:'/* \\' */'}\n")
+
+    def test_real_files_keep_every_rule(self):
+        _app, bundle = real_app()
+        body = bundle.build("app.css")[1].decode()
+        want = 0
+        for f in bundle.groups[0][2]:
+            with open(os.path.join(ROOT, "static/css", f), encoding="utf-8") as fh:
+                want += re.sub(r"/\*.*?\*/", "", fh.read(), flags=re.S).count("{")
+        self.assertEqual(body.count("{"), want)
+
+
 class Changes(unittest.TestCase):
     def test_edit_changes_address_and_missing_file_falls_back(self):
         with tempfile.TemporaryDirectory() as d:

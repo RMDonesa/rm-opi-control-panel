@@ -23,25 +23,6 @@ video::-webkit-media-controls-enclosure {
   scrollbar-width: none;
 }
 
-@keyframes menuNudgeLoop {
-  0%, 15% { transform: translateX(0); }
-  65%     { transform: translateX(-40px); }
-  80%     { transform: translateX(0); }
-  100%    { transform: translateX(0); }
-}
-
-.menu-nudge-cue {
-  display: inline-flex;
-  animation: menuNudgeLoop 3s ease-in-out infinite;
-  will-change: transform;
-}
-
-/* Hard stop applied by JavaScript */
-.menu-nudge-cue.stopped {
-  animation: none !important;
-  transform: none !important;
-}
-
 @keyframes floatSwivel {
   0%, 100% {
     transform: translateY(0px) scale(1) rotate(0deg);

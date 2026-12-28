@@ -99,16 +99,16 @@
 .station::after {
   content: ""; position: absolute; top: 8px; left: 50%; width: 100%; height: 6px; border-radius: 3px; z-index: -1;
   background: repeating-linear-gradient(90deg, var(--line-power) 0 14px, transparent 14px 30px);
-  animation: flow 1.4s linear infinite; opacity: 0; transition: opacity .3s ease-out;
+  opacity: 0; transition: opacity .3s ease-out;
 }
 .station[data-station="grid"]::after { display: none; }
-.station[data-flow="fwd"]::after, .station[data-flow="rev"]::after { opacity: .9; }
+.station[data-flow="fwd"]::after, .station[data-flow="rev"]::after { opacity: .9; animation: flow 1.4s linear infinite; }
 .station[data-flow="rev"]::after { animation-direction: reverse; }
 .station[data-weak="true"]::after { animation-duration: 3.2s; opacity: .55; }
 .station[data-station="load"]::after { background-image: repeating-linear-gradient(90deg, var(--ink-2) 0 14px, transparent 14px 30px); }
 .powerline[data-state="loading"] .station::after, .powerline[data-state="stale"] .station::after, .powerline[data-state="error"] .station::after { animation: none; opacity: 0; }
 @keyframes flow { to { background-position: 30px 0; } }
-@media (prefers-reduced-motion: reduce) { .station::after { animation-duration: 4s; } }
+@media (prefers-reduced-motion: reduce) { .station[data-flow]::after { animation-duration: 4s; } }
 
 .station { display: grid; align-content: start; justify-items: center; text-align: center; gap: 2px; position: relative; z-index: 1; min-width: 0; padding: 0 2px; }
 .station__dot {

@@ -27,32 +27,6 @@ window.fetch = async (...args) => {
     return res;
 };
 
-function getLocalLANIP() {
-    return new Promise((resolve) => {
-        try {
-            const pc = new RTCPeerConnection({ iceServers: [] });
-            pc.createDataChannel('');
-            pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => resolve(null));
-            pc.onicecandidate = (e) => {
-                if (!e || !e.candidate || !e.candidate.candidate) {
-                    pc.close();
-                    return;
-                }
-                const match = /([0-9]{1,3}(\.[0-9]{1,3}){3})/.exec(e.candidate.candidate);
-                if (match) {
-                    const ip = match[1];
-                    if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('172.')) {
-                        pc.close();
-                        resolve(ip);
-                    }
-                }
-            };
-            setTimeout(() => { try { pc.close(); } catch(e){} resolve(null); }, 1500);
-        } catch (e) {
-            resolve(null);
-        }
-    });
-}
 // ==========================================
     // 1. AUTHENTICATION
     // ==========================================
@@ -200,11 +174,6 @@ async function logout() {
     });
 }
     
-
-    function showControlPanel() {
-        document.getElementById('login-form').style.display = 'none';
-        document.getElementById('control-panel').style.display = 'block';
-    }
 
 
     // ==========================================
@@ -807,14 +776,6 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
     // ==========================================
     // 10. BATTERY TIMERS
     // ==========================================
-    function saveTime(id) {
-        const input = document.getElementById(id === 1 ? 'bat1-time' : 'bat2-time');
-        const val = parseInt(input.value);
-        if (isNaN(val) || val < 0) return alert("Enter valid seconds");
-        fetch(`/battery/${id}/set`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cutoff_time: val }) })
-            .then(r => r.json()).then(() => alert("Saved!"));
-    }
-
     function updateBattery(id) {
         fetch(`/battery/${id}/status`).then(r => r.json()).then(data => {
             const prefix = id === 1 ? 'bat1' : 'bat2';
@@ -1299,6 +1260,7 @@ function saveJwConfig() {
         if (document.hidden) return;
 
         fetch('/jw/settings').then(r => r.json()).then(data => {
+            updateJwDischargeBadge(Boolean(data.is_discharging));
             const cd = document.getElementById('jw-cd-display');
             const memCd = document.getElementById('mem-jw-cd-display');
             let txt = "", cls = "";
@@ -1413,15 +1375,6 @@ function syncRateSliders(val) {
     loadAlertCacheStatus();
 }
 
-function changeTtsRate(val) {
-    syncRateSliders(val);
-    fetch('/api/alerts', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ tts_rate: formatRateParam(val) })
-    }).catch(() => {});
-}
-
 function syncVoiceDropdowns(val) {
     const ttsEl = document.getElementById('tts-voice');
     const alertEl = document.getElementById('alert-voice');
@@ -1431,15 +1384,6 @@ function syncVoiceDropdowns(val) {
         window.currentAlertSettingsCache.tts_voice = val;
     }
     loadAlertCacheStatus(val);
-}
-
-function changeTtsVoice(val) {
-    syncVoiceDropdowns(val);
-    fetch('/api/alerts', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ tts_voice: val })
-    }).catch(() => {});
 }
 
 function saveVoiceSetting(selectId) {
@@ -2018,7 +1962,6 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // 1. FAST LOCAL RESUME: If device was previously verified, immediately display dashboard
     initRelayGrid();
-    setupMenuNudgeCancellation();
     setupSwipeTabNavigation();
     const savedLogin = localStorage.getItem('loggedIn') === 'true';
     const savedRole = localStorage.getItem('userRole');
@@ -2266,7 +2209,6 @@ function runDashboardInitialization() {
                 try { allowed = JSON.parse(allowed); } catch(e) { allowed = allowed.split(','); }
             }
 
-            // (The old conditional updateIspStatus loop is safe to leave blank or remove here since it runs above now)
             if (allowed.includes('wifi-codes-tab')) { 
                 setInterval(loadDashWifiCodes, 10000); 
                 loadDashWifiCodes(); 
@@ -3131,75 +3073,6 @@ function loadPowerGraph() {
     });
 }
 
-function updatePldtIcmp() {
-    const tab = document.getElementById('member-panel-tab');
-    if ((tab && tab.classList.contains('hidden')) || document.hidden) return;
-
-    fetch('/api/pldt_icmp')
-    .then(r => {
-        if (!r.ok) throw new Error("ICMP route error");
-        return r.json();
-    })
-    .then(res => {
-        if(res.status === 'success') {
-            const latEl = document.getElementById('pldt-latency');
-            const lossEl = document.getElementById('pldt-loss');
-            const jitEl = document.getElementById('pldt-jitter');
-            const sinceEl = document.getElementById('pldt-since');
-
-            if (latEl) latEl.innerText = res.rtt_avg || "-- ms";
-            if (jitEl) jitEl.innerText = res.rtt_jitter || "-- ms";
-            
-            if (sinceEl && res.since) {
-                sinceEl.innerText = res.since.includes(' ') ? res.since.split(' ')[1] : res.since;
-            }
-
-            if (lossEl) {
-                lossEl.innerText = res.loss_percent || "0%";
-                const lossVal = parseFloat(res.loss_percent) || 0;
-                if (lossVal > 0) {
-                    lossEl.className = "text-xs text-red-400 font-semibold animate-pulse";
-                } else {
-                    lossEl.className = "text-xs text-green-400 font-semibold";
-                }
-            }
-        }
-    })
-    .catch(() => {});
-}
-
-
-function updateDitoTelemetry() {
-    const tab = document.getElementById('member-panel-tab');
-    if ((tab && tab.classList.contains('hidden')) || document.hidden) return;
-
-    fetch('/api/dito/telemetry')
-    .then(r => {
-        if (!r.ok) throw new Error("Telemetry route error");
-        return r.json();
-    })
-    .then(res => {
-        if (res.status === 'success') {
-            const leftEl = document.getElementById('dito-data-left');
-            const todayEl = document.getElementById('dito-today-usage');
-            const totalEl = document.getElementById('dito-total-consumed');
-            const allocEl = document.getElementById('dito-alloc-display');
-
-            if (leftEl) {
-                leftEl.innerText = res.data_left || "--";
-                if (res.data_left_mb !== undefined && res.data_left_mb <= 1024) {
-                    leftEl.className = "text-red-400 font-bold animate-pulse";
-                } else {
-                    leftEl.className = "text-teal-400 font-bold";
-                }
-            }
-            if (todayEl) todayEl.innerText = res.today_usage || "--";
-            if (totalEl) totalEl.innerText = (res.total_consumed_mb !== undefined ? `${res.total_consumed_mb} MB` : "--");
-            if (allocEl) allocEl.innerText = res.allocation_formatted || "--";
-        }
-    })
-    .catch(() => {});
-}
 
 function loadDitoSettings() {
     fetch('/api/dito/settings')
@@ -3214,30 +3087,6 @@ function loadDitoSettings() {
         if (hourInput) hourInput.value = data.start_hour !== undefined ? data.start_hour : 0;
     })
     .catch(err => console.error("Error loading DITO settings:", err));
-}
-
-function updateIspStatus() {
-    const tab = document.getElementById('member-panel-tab');
-    if (tab && tab.classList.contains('hidden')) return;
-
-    fetch('/api/get_isp_status')
-    .then(r => r.json())
-    .then(res => {
-        if(res.status === 'success') {
-            const isps = ['PLDT', 'DITO', 'Converge'];
-            isps.forEach(isp => {
-                const led = document.getElementById(`led-${isp}`);
-                if(led) {
-                    if(res.data[isp] === 'online') {
-                        led.className = "w-4 h-4 rounded-full bg-green-500 shadow-[0_0_12px_#22c55e] animate-pulse transition-all duration-500";
-                    } else {
-                        led.className = "w-4 h-4 rounded-full bg-red-700 shadow-none transition-all duration-500";
-                    }
-                }
-            });
-        }
-    })
-    .catch(err => console.log("ISP Status Check Error:", err));
 }
 
 // ==========================================
@@ -4125,10 +3974,6 @@ function updateSolarDashboard() {
     });
 }
 
-function updateSolarLiveCards() {
-    updateSolarDashboard();
-}
-
 function loadAlertSettings() {
     fetch('/api/alerts').then(r => r.json()).then(data => {
         window.currentAlertSettingsCache = data;
@@ -4984,35 +4829,6 @@ function confirmDial(rawNumber, agencyName) {
   }
 }
 
-function triggerMenuNudge() {
-    const cue = document.querySelector('.menu-nudge-cue');
-    if (!cue) return;
-    cue.style.animation = 'none';
-    cue.offsetHeight; /* Trigger DOM reflow */
-    cue.style.animation = 'menuNudgeHint 1.2s cubic-bezier(0.25, 1, 0.5, 1) 1 normal forwards';
-}
-
-function setupMenuNudgeCancellation() {
-  const scrollContainer = document.querySelector('#control-panel .overflow-x-auto');
-  const animatedElement = document.querySelector('.menu-nudge-cue');
-
-  if (!scrollContainer || !animatedElement) return;
-
-  const killAnimation = () => {
-    animatedElement.classList.add('stopped');
-
-    // Clean up event listeners after it has been stopped once
-    ['touchstart', 'touchmove', 'scroll', 'pointerdown', 'mousedown', 'wheel'].forEach(evt => {
-      scrollContainer.removeEventListener(evt, killAnimation);
-    });
-  };
-
-  // Listen to all touch, drag, and native scroll movements
-  ['touchstart', 'touchmove', 'scroll', 'pointerdown', 'mousedown', 'wheel'].forEach(evt => {
-    scrollContainer.addEventListener(evt, killAnimation, { passive: true });
-  });
-}
-
 function setupSwipeTabNavigation() {
   window.navigateTabs = navigateTabs;
   let touchStartX = 0;
@@ -5441,20 +5257,6 @@ function initPrinterTelemetry() {
   fetchPrinterStatus();
   if (!printerPollInterval) {
     printerPollInterval = setInterval(fetchPrinterStatus, 3500);
-  }
-}
-
-async function togglePrinterMonitoring() {
-  const masterToggle = document.getElementById('master-printer-monitor-toggle');
-  try {
-    const res = await fetch('/api/printers/toggle-monitoring', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enable: masterToggle.checked })
-    });
-    fetchPrinterStatus();
-  } catch (err) {
-    console.error('[PrinterTelemetry] Toggle error:', err);
   }
 }
 
@@ -5908,48 +5710,9 @@ window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
         if (!isTabVisible('cctv-tab')) initJwDischargeUI();
     }, 600);
-    setInterval(() => {
-        const jwTab = document.getElementById('james-watt-tab');
-        if (jwTab && !jwTab.classList.contains('hidden') && !document.hidden) {
-            fetch('/jw/settings').then(r => r.json()).then(d => updateJwDischargeBadge(Boolean(d.is_discharging))).catch(() => {});
-        }
-    }, 5000);
 });
 
 
-function changeCctvStreamMode(mode) {
-    localStorage.setItem('cctvStreamMode_v7', mode);
-    renderCctvFrames();
-    document.querySelectorAll('#dynamic-cctv-grid video').forEach(v => {
-        v.muted = true;
-        v.play().catch(() => {});
-    });
-}
-
-
-function forceAutoplayCctvIframe(iframe) {
-    try {
-        const doc = iframe.contentDocument || iframe.contentWindow.document;
-        if (!doc) return;
-        const kickVideo = (v) => {
-            if (!v) return;
-            v.muted = true;
-            v.defaultMuted = true;
-            v.setAttribute('muted', '');
-            v.setAttribute('playsinline', '');
-            v.setAttribute('webkit-playsinline', '');
-            v.playsInline = true;
-            v.controls = false;
-            v.play().catch(() => {});
-        };
-        doc.querySelectorAll('video').forEach(kickVideo);
-        const obs = new MutationObserver(() => {
-            doc.querySelectorAll('video').forEach(kickVideo);
-        });
-        obs.observe(doc.body, { childList: true, subtree: true });
-        setTimeout(() => obs.disconnect(), 10000);
-    } catch (e) {}
-}
 
 
 // attachCctvHls lives in static/js/cctv-player.js (per-tile watchdog + retries).

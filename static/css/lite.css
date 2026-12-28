@@ -9,10 +9,7 @@ html.lite body::before { display: none; animation: none; will-change: auto; }
 html.lite .topbar::after,
 html.lite .pulse-dot::after,
 html.lite .dial:first-child::before,
-html.lite .menu-nudge-cue,
-html.lite .hint-floating-pill,
-html.lite .xmas-lights::before,
-html.lite .xmas-lights::after { animation: none !important; will-change: auto; }
+html.lite .hint-floating-pill { animation: none !important; will-change: auto; }
 /* .station::after (power flow direction) is kept: it carries live meaning. */
 
 /* Page and content slide-ins */
