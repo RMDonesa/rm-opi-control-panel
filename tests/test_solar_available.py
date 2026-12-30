@@ -55,7 +55,6 @@ class TestSolarAvailable(unittest.TestCase):
         live = {"pv": 1683, "soc": 100, "battery_w": -20, "grid": 15, "load": 1650, "pv1_v": 301.16, "pv1_c": 5.59}
         out = sa.for_live(live, Broken(), NOON)
         self.assertEqual(out["spare"], out["w"] - 1650)
-        self.assertLessEqual(out["spare_low"], out["spare"])
         self.assertIsNone(sa.for_live({}, None, NOON))
 
 

@@ -1,0 +1,8 @@
+/* "Limited: battery full" line under the power lines (solar_available.js). */
+.sol-avail { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-3); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sol-avail strong { color: var(--line-power); font-weight: 700; display: block; }
+.sol-avail[hidden] { display: none; }
+/* "~" not "+": powerline.js puts its stale note between the line and this. */
+.powerline[data-state="stale"] ~ .sol-avail { opacity: .55; }
+.powerline[data-state="stale"] ~ .sol-avail strong { color: var(--ink-3); }
+.powerline[data-state="error"] ~ .sol-avail, .powerline[data-state="loading"] ~ .sol-avail { display: none; }

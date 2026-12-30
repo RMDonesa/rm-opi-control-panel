@@ -102,8 +102,7 @@ def for_live(live, store, now):
     out = estimate(now, live.get("pv"), live.get("soc"), live.get("battery_w"), live.get("grid"),
                    live.get("pv1_v"), live.get("pv1_c"), weather)
     if out:
-        used = live.get("load") or 0
-        out["spare"], out["spare_low"] = (round(max(0, out[k] - used)) for k in ("w", "low"))
+        out["spare"] = round(max(0, out["w"] - (live.get("load") or 0)))
     return out
 
 

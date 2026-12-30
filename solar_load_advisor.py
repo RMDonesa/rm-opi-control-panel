@@ -179,6 +179,12 @@ def _safe_spare_w(slots, load_w, fluctuating):
     margin = 0.80 if fluctuating else 0.95
     return int(max(0.0, (safe_wh / hrs) * margin - load_w) // 100) * 100
 
+def _spare_from_estimate(low_w, slots, load_w, fluctuating):
+    """Same, from the measured estimate's low end (solar_available.py), less the sun's usual drop over the next hour."""
+    hour = slots[:5]
+    drop = min(1.0, sum(ew for _, ew, _ in hour) / len(hour) / max(1.0, hour[0][1])) if hour else 1.0
+    return int(max(0.0, low_w * drop * (0.80 if fluctuating else 1.0) - load_w) // 100) * 100
+
 def _simulate(soc, base_load_w, slots, use_low=False, extra_w=0.0, extra_hours=0.0):
     """Simulate battery SOC across remaining solar slots with an optional extra load."""
     wh = max(0.0, min(BATTERY_CAPACITY_WH, (soc / 100.0) * BATTERY_CAPACITY_WH))
@@ -261,6 +267,8 @@ def build_load_advice(live, store=None, now=None):
     use_low = fluctuating or (daytime and fading and soc < 85)
     base_sim = _simulate(soc, load, slots, use_low=use_low) if daytime else {"sunset_soc": soc, "min_soc": soc}
     safe_spare_w = _safe_spare_w(slots, load, fluctuating) if (daytime and throttled and not off_grid) else None
+    if safe_spare_w is not None and live.get("available"):
+        safe_spare_w = _spare_from_estimate(live["available"]["low"], slots, load, fluctuating)
     hrs_6am = None if daytime else _hours_to_6am(now)
     excess_w = None if daytime else round(max(0.0, (soc - RESERVE_SOC) / 100.0 * BATTERY_CAPACITY_WH) / hrs_6am - load)
     loads = (_rate_day_loads(soc, load, slots, base_sim, use_low, throttled=throttled, safe_spare_w=safe_spare_w)

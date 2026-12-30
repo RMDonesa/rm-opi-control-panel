@@ -3653,6 +3653,11 @@ function loadSolarGraph(force) {
         const genDay = data.map(d => parseFloat(d['Daily Gen (kWh)']) || 0);
         const importDay = data.map(d => parseFloat(d['Daily Import (kWh)']) || 0);
         const consumeDay = data.map(d => parseFloat(d['Daily Consumed (kWh)']) || 0);
+        // null, not 0, when the panels were not being held back: leaves a gap in the line.
+        const available = data.map(d => {
+            const v = parseFloat(d['Available (W)']);
+            return isNaN(v) ? null : v;
+        });
 
         const cbList = document.querySelectorAll('#solar-checkboxes input');
 
@@ -3664,7 +3669,8 @@ function loadSolarGraph(force) {
             { label: 'Load Power', data: load, borderColor: '#60a5fa', fill: false, tension: 0.4, pointRadius: 0, borderDash: [2, 2], yAxisID: 'y', hidden: cbList[4] ? !cbList[4].checked : false },
             { label: 'Daily Gen', data: genDay, borderColor: '#c084fc', fill: false, tension: 0.4, pointRadius: 0, yAxisID: 'y1', hidden: cbList[5] ? !cbList[5].checked : true },
             { label: 'Daily Import', data: importDay, borderColor: '#f472b6', fill: false, tension: 0.4, pointRadius: 0, yAxisID: 'y1', hidden: cbList[6] ? !cbList[6].checked : true },
-            { label: 'Daily Consumed', data: consumeDay, borderColor: '#5eead4', fill: false, tension: 0.4, pointRadius: 0, yAxisID: 'y1', hidden: cbList[7] ? !cbList[7].checked : true }
+            { label: 'Daily Consumed', data: consumeDay, borderColor: '#5eead4', fill: false, tension: 0.4, pointRadius: 0, yAxisID: 'y1', hidden: cbList[7] ? !cbList[7].checked : true },
+            { label: 'Available (est.)', data: available, borderColor: '#fbbf24', borderDash: [6, 4], fill: false, tension: 0.4, pointRadius: 0, spanGaps: false, yAxisID: 'y', hidden: cbList[8] ? !cbList[8].checked : false }
         ];
 
         // --- 1. GOODWE MAIN POWER CHART ---
@@ -3799,6 +3805,7 @@ function applySolarPayloadToUI(data) {
     setTxt('mem-solar-live-battw', wholeW(data.battery_w));
     setTxt('mem-solar-live-gridv', data.grid_v);
     setTxt('mem-solar-live-gen', data.daily_gen);
+    if (window.solarAvailable) window.solarAvailable.render(data.available);
 
     // 3. Detailed Expanded Parameters
     setTxt('solar-pv1-v', data.pv1_v);

@@ -81,6 +81,16 @@ class TestEnergyFlows(unittest.TestCase):
         self.assertEqual((pts[2]["Daily Gen (kWh)"], pts[2]["Grid Power (W)"]), (14.2, -50.0))
 
 
+class TestDayGraphAvailable(unittest.TestCase):
+    def test_available_only_on_throttled_samples(self):
+        sample = {"t": datetime(2026, 12, 25, 12, 20), "pv_w": 1683.0, "soc": 100.0, "batt_w": -20.0,
+                  "grid_w": 15.0, "load_w": 1650.0, "m1_v": 301.16, "m1_a": 5.59, "e_day": None}
+        weather = {"temp": [30.0] * 96, "gti": [900.0] * 96}
+        free = dict(sample, soc=60.0, batt_w=1500.0)
+        self.assertIsNone(day_graph_rows([free], weather)[0]["Available (W)"])
+        self.assertGreater(day_graph_rows([sample], weather)[0]["Available (W)"], 1683)
+
+
 class TestMigrationAndBackfill(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

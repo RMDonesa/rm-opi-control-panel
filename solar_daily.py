@@ -2,6 +2,7 @@
 from datetime import time as clock
 from statistics import median, pstdev
 
+from solar_available import for_sample
 from solar_model import clear_sky_poa, expected_w, is_throttled
 
 WINDOW = (clock(9, 30), clock(13, 30))
@@ -42,7 +43,7 @@ def energy_flows(samples):
     return round(self_kwh, 2), round(grid_kwh, 2)
 
 
-def day_graph_rows(samples):
+def day_graph_rows(samples, weather=None):
     """Convert 5-min samples for one day into /solar/graph_data chart points (power + thermal)."""
     out, prev = [], None
     cum_pv, cum_imp, cum_load = 0.0, 0.0, 0.0
@@ -73,6 +74,7 @@ def day_graph_rows(samples):
             "Load Power (W)": round(load, 1),
             "Daily Gen (kWh)": round(gen_kwh, 2),
             "Daily Import (kWh)": round(cum_imp, 2),
+            "Available (W)": for_sample(s, weather),
             "Daily Consumed (kWh)": round(cum_load, 2),
             "Inv Temp (C)": round(float(inv_t), 1) if inv_t is not None and float(inv_t) > 0 else None,
             "BMS Temp (C)": round(float(bms_t), 1) if bms_t is not None and float(bms_t) > 0 else None,
