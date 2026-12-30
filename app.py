@@ -2496,7 +2496,7 @@ cctv_ptz_home.setup(app, lambda: _cctv_live_cameras(), os.path.join(BASE_DIR, 'd
 cctv_audio.setup(app, lambda: _cctv_live_cameras(),
                  os.path.join(BASE_DIR, 'data/cctv_talk'))
 # Per-camera Listen/Talk volume (Settings → CCTV). See cctv_audio_levels.py.
-cctv_audio_levels.setup(app, lambda: get_cctv_alarm_manager()._config.get('cameras', {}),
+cctv_audio_levels.setup(app, lambda: _cctv_known_cameras(),
                         lambda cams: cctv_audio.caps_for(cams, cctv_audio.stream_names()),
                         os.path.join(BASE_DIR, 'data/cctv_audio_levels.json'))
 # Record button on each camera; the NAS records. See cctv_record.py.
@@ -3195,17 +3195,21 @@ def get_cctv_alarm_manager():
     return _cctv_alarm_mgr
 
 
+def _cctv_known_cameras():
+    """The home cameras (alarm list, with their names there) plus those at another place."""
+    return {**get_cctv_alarm_manager()._config.get('cameras', {}), **cctv_cameras.remote_cameras()}
+
+
 def _cctv_live_cameras():
-    """Alarm cameras without the Tapo while it is at the 3D printer."""
-    cams = get_cctv_alarm_manager()._config.get('cameras', {})
-    return {cid: cam for cid, cam in cams.items() if cctv_cameras.in_use(cid)}
+    """Known cameras without the Tapo while it is at the 3D printer."""
+    return {cid: cam for cid, cam in _cctv_known_cameras().items() if cctv_cameras.in_use(cid)}
 
 
 def _sync_emergency_cams():
     # a list in .env wins
     listed = os.environ.get("CCTV_EMERGENCY_CAMS", "").strip()
     cams = cctv_emergency._env_cams(os.environ) if listed else cctv_cameras.ids()
-    CCTV_EMERGENCY.cams = [c for c in cams if cctv_cameras.in_use(c)]
+    CCTV_EMERGENCY.cams = [c for c in cams if cctv_cameras.in_use(c) and not cctv_cameras.is_remote(c)]
 
 
 def _cctv_cameras_changed():

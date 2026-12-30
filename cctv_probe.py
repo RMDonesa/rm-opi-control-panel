@@ -102,8 +102,11 @@ def _tapo(cam_id: str, ip: str, user: str, password: str) -> list:
             _h264_copy(cam_id), f"audio ffmpeg:{cam_id}_low#audio=aac"]
 
 
-def sources(cam_id: str, cam_type: str, ip: str, user: str, password: str) -> list:
+def sources(cam_id: str, cam_type: str, ip: str, user: str, password: str, remote: bool = False) -> list:
     try:
-        return (_tapo if cam_type == "tapo" else _icsee)(cam_id, ip, user, password)
+        lines = (_tapo if cam_type == "tapo" else _icsee)(cam_id, ip, user, password)
     except OSError:
         raise ProbeError(f"The camera at {ip} stopped answering. Try again.")
+    if remote:  # HD as H.264 for every browser, and smaller: full size took 9 Mbit/s for Redtop Main
+        lines.insert(1, f"high ffmpeg:{cam_id}_high#video=h264#hardware=vaapi#width=1280")
+    return lines

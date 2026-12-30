@@ -140,7 +140,8 @@
     root.fetch('/api/cctv_cameras', { credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        const list = ((data && data.cams) || []).map(c => ({ id: c.id, name: String(c.name || '') }));
+        // Cameras at another place would stream all day here, over a slow link
+        const list = ((data && data.cams) || []).filter(c => !c.remote).map(c => ({ id: c.id, name: String(c.name || '') }));
         if (!list.length) return;
         const now = list.findIndex(c => c.id === CAMS[camIdx].id);
         CAMS = list;

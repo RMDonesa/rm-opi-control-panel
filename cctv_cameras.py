@@ -2,6 +2,8 @@
 
 File: config/cctv_cameras.json (only on the Pi, owner-only, holds the added cameras' logins):
   {"order": ["cam_49", ...], "added": {"cam_60": {"name", "ip", "type", "user", "password"}}, "tapo_use": "cctv"}
+An added camera at another place (Redtop) also has "remote": true. It streams only while watched, and the person
+alarm, the emergency recording and the TV page must not use it: check `is_remote()`.
 The Tapo is moved between the living room and the 3D printer. While `tapo_use` is "printer" it stays in
 `cameras()` and keeps its settings, but `in_use()` is False and nothing on the CCTV side may use it.
 Everything that needs the camera list reads `cameras()`; logins come only from `creds()`.
@@ -108,6 +110,21 @@ def in_use(cam_id: str) -> bool:
     return cam_id != TAPO_CAM or _state["tapo_use"] == "cctv"
 
 
+def is_remote(cam_id: str) -> bool:
+    """True for an added camera at another place, reached over a slow link."""
+    with _lock:
+        return _state["added"].get(cam_id, {}).get("remote") is True
+
+
+def home_cameras() -> dict:
+    """cameras() without the remote ones."""
+    return {cid: cam for cid, cam in cameras().items() if not is_remote(cid)}
+
+
+def remote_cameras() -> dict:
+    return {cid: cam for cid, cam in cameras().items() if is_remote(cid)}
+
+
 def is_added(cam_id: str) -> bool:
     with _lock:
         return cam_id in _state["added"]
@@ -128,8 +145,10 @@ def set_order(new_order) -> list:
         return ids()
 
 
-def add(cam_id: str, name: str, ip: str, cam_type: str, user: str, password: str):
+def add(cam_id: str, name: str, ip: str, cam_type: str, user: str, password: str, remote: bool = False):
     cam = {"name": name, "ip": ip, "type": cam_type, "user": user, "password": password}
+    if remote:
+        cam["remote"] = True
     with _lock:
         order = ids()
         if cam_id in order or not CAM_ID.fullmatch(cam_id) or not _valid_added(cam):

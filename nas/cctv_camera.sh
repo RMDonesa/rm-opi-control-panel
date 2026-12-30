@@ -3,6 +3,8 @@
 # /mnt/cache_drive/appdata/cctv_clips/cctv_camera.sh; called by the Pi (cctv_cameras_admin.py):
 #   cctv_camera.sh add <cam_id>     stdin: one "<suffix> <source>" per line -> "added <cam_id>"
 #                                   suffix = high | low | audio | talk; "low" may have two lines
+#   cctv_camera.sh add-remote <cam_id>  the same, for a camera at another place: MediaMTX pulls both
+#                                   videos only while someone watches, and waits longer for the first picture
 #   cctv_camera.sh remove <cam_id>  -> "removed <cam_id>"
 # Sources hold camera passwords, so they come on stdin only and are never printed.
 # go2rtc: through its API, which also saves go2rtc.yaml (no restart, ports untouched).
@@ -18,7 +20,7 @@ MTX_RESTART="${MEDIAMTX_RESTART:-docker restart MediaMTX}"
 RTSP_BASE="${GO2RTC_RTSP:-rtsp://10.0.100.5:8556}"
 
 MODE="${1:-}"; CAM="${2:-}"
-[[ "$MODE" == "add" || "$MODE" == "remove" ]] || { echo "usage: $0 add|remove <cam_id>"; exit 2; }
+[[ "$MODE" == "add" || "$MODE" == "add-remote" || "$MODE" == "remove" ]] || { echo "usage: $0 add|add-remote|remove <cam_id>"; exit 2; }
 [[ "$CAM" =~ ^cam_[0-9]{1,3}$ ]] || { echo "bad camera id"; exit 2; }
 
 drop_streams() {
@@ -64,15 +66,20 @@ for s in high low audio talk; do
         drop_streams; echo "go2rtc refused ${CAM}_$s"; exit 4
     fi
 done
+HIGH_Q=""; LOW_MORE=""; WAIT=""
+if [[ "$MODE" == "add-remote" ]]; then
+    HIGH_Q="?video=h264"; WAIT=$'\n    sourceOnDemandStartTimeout: 30s'
+    LOW_MORE=$'\n    sourceOnDemand: yes'"$WAIT"
+fi
 [[ -n "$(tail -c1 "$MTX_YML")" ]] && echo >> "$MTX_YML"
 cat >> "$MTX_YML" <<EOF
   ${CAM}_high:
-    source: $RTSP_BASE/${CAM}_high
+    source: $RTSP_BASE/${CAM}_high$HIGH_Q
     rtspTransport: tcp
-    sourceOnDemand: yes
+    sourceOnDemand: yes$WAIT
   ${CAM}_low:
     source: $RTSP_BASE/${CAM}_low?video=h264
-    rtspTransport: tcp
+    rtspTransport: tcp$LOW_MORE
 EOF
 $MTX_RESTART >/dev/null 2>&1 || { echo "added $CAM, but MediaMTX did not restart"; exit 0; }
 echo "added $CAM"
