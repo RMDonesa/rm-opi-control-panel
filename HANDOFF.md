@@ -1,16 +1,16 @@
 # HANDOFF
 
-- **Date:** 2026-12-29
-- **Current branch:** main (code at `265668b`, pushed and running on the Pi). Open: `fix/earthquake-settings-form` (`b0c64ce`), not pushed, merged or deployed
+- **Date:** 2026-12-30
+- **Current branch:** main (code at `2e240de`, pushed and running on the Pi). Open: `fix/earthquake-settings-form` (`b0c64ce`), not pushed, merged or deployed
 - **Last AI used:** Claude Code (Opus 5.6)
 - **Completed & verified:**
-  - Christmas theme removed and idle repaints stopped (`e6a9876`, deployed 2026-12-29). Headless browser with fake data, Home at 375px: style recalculations 60/s to under 1/s, main thread about 4.3% to 0.3%; CSS+JS 186 to 174 KB gzipped (CSS comments stripped in `asset_bundle.py`); James Watt tab polls `/jw/settings` once, not twice; 14 uncalled functions removed. 24 JS and 31 Python test files pass; 32 Python files blocked here (missing modules). Live: container up, no errors in Docker output, public page and bundles load.
+  - Available solar while throttled (`2e240de`, deployed 2026-12-30): `solar_available.py` mixes panel voltage/current with the weather model; line on Home and Solar tab, dashed graph line, load advisor's safe spare. On 73 real December readings: typical error 10 %, 80 % within 19 %. 135 Python (solar, page, access) and 98 JS tests pass; layout checked with test data at 375px, desktop, light, dark, lite. Owner saw the line on the live Home page.
   - Earthquake form fix (other session's report, not reviewed): form loads saved values, server rejects an empty/unknown sound, siren falls back to `earthquake_siren.mp3`. Its JS tests and 7 Python files pass. It says the Pi's saved sound is fine.
   - Panel cleaning 98% is correct (97.9% recalculated); Dec 25 and 27 about 4% low, likely thin cloud, dust not ruled out. No code changed.
-- **Files modified:** `asset_bundle.py`, `static/` (css, `scripts.js`, christmas files deleted), `templates/index.html`, `tests/`, `docs/CODEMAP*.md`, `HANDOFF.md`
+- **Files modified:** `solar_available.py`, `app.py`, `solar_daily.py`, `solar_health.py`, `solar_load_advisor.py`, `docker/docker-compose.yml`, `static/js/{solar_available,scripts}.js`, `static/css/solar_available.css`, `templates/index.html`, `tests/`, docs
 - **Not verified / risks:**
+  - Available solar jumped between 2.5 and 4.6 kW within 10 minutes on 2026-12-30 (clouds or voltage noise, unknown). If it also jumps in clear sky, smooth over about 15 minutes. Cloudy accuracy unmeasured; constants are from December only, recheck March to May. AC test on the live page not done. James Watt charge timers not checked after the restart.
   - Do not press "Save Setup" on Alerts until the earthquake fix is deployed: it saves an empty sound, so the siren becomes a spoken warning. Form not tried in a real browser.
-  - Signed-in pages not seen since this deploy: solar numbers and moving power stripes on Home, charge timers after the restart.
   - Pi `audio/sounds/` differs from git: 4 tracked sounds deleted, at least 3 new untracked. User decides whether to commit; a `git reset --hard` rollback would restore the deleted ones.
   - Solar ledger + graph history + auto-syncs: live `#solar-tab` visual check after `a1f85c5` (verify historical day picker back to May 6, View graph jump from June 8 / Nov 7 brownouts, 1-year Daily Energy trend incl. Apr 17–May 5, SOCOTECO II auto-rates, dark/light/lite, 375px & desktop). Flask-harness tests (`test_solar_api.py`, `test_access_control.py`, `test_asset_bundle.py`) were not run on this Mac (no flask/numpy/google-auth in default `python3`). Also the "Last clear-sky reading" note (live page, light mode).
   - Quick controls: no button tapped on the live page yet (try a light; Gate Alarm and Likod Alarm are real alarms). Sprinkler is unreachable at its saved address (no power, off Wi-Fi or new IP); if it works in the Tuya app, run the wizard in Power controls.
