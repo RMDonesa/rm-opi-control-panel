@@ -1,9 +1,10 @@
 # HANDOFF
 
 - **Date:** 2026-12-30
-- **Current branch:** main (code at `2e240de`, pushed and running on the Pi). Open: `fix/earthquake-settings-form` (`b0c64ce`), not pushed, merged or deployed
+- **Current branch:** main (code at `ac3cbd3`, pushed and running on the Pi). Open: `fix/earthquake-settings-form` (`b0c64ce`), not pushed, merged or deployed
 - **Last AI used:** Claude Code (Opus 5.6)
 - **Completed & verified:**
+  - Cameras at another place (`ac3cbd3`, deployed 2026-12-30 23:58; NAS `cctv_camera.sh` updated, old one next to it as `.before-remote`): tick in Settings → CCTV → Add a camera. 64 of 65 Python files (printer timelapse skipped) and 98 JS tests pass; the Pi reaches `10.0.10.200`. **Redtop Main itself is not added yet: the owner types its login.** Then check HD start, recording, move, sound, and that the stream stops about 70 s after the last viewer. Before any rollback remove that camera first. `docs/superpowers/specs/2026-12-30-remote-camera-design.md`
   - Available solar while throttled (`2e240de`, deployed 2026-12-30): `solar_available.py` mixes panel voltage/current with the weather model; line on Home and Solar tab, dashed graph line, load advisor's safe spare. On 73 real December readings: typical error 10 %, 80 % within 19 %. 135 Python (solar, page, access) and 98 JS tests pass; layout checked with test data at 375px, desktop, light, dark, lite. Owner saw the line on the live Home page.
   - Earthquake form fix (other session's report, not reviewed): form loads saved values, server rejects an empty/unknown sound, siren falls back to `earthquake_siren.mp3`. Its JS tests and 7 Python files pass. It says the Pi's saved sound is fine.
   - Panel cleaning 98% is correct (97.9% recalculated); Dec 25 and 27 about 4% low, likely thin cloud, dust not ruled out. No code changed.
