@@ -10,6 +10,8 @@ alarm, default 5 min), and again every idle_secs() after that, so moves from the
 Going to a preset the camera is already at does nothing visible.
 An admin can switch auto-return off per camera ("auto_off" in the settings file);
 the saved home and the home button keep working for it.
+A camera at another place (cctv_cameras.is_remote) goes home only once after a move made
+here: its own panel and the iCSee app are used there, and must not be undone all the time.
 iCSee (DVRIP) cameras only; tested on cam_49/54/79.
 """
 
@@ -21,6 +23,7 @@ import time
 
 from flask import Blueprint, jsonify, request, session
 
+import cctv_cameras
 import cctv_clients
 import cctv_ptz
 
@@ -38,6 +41,7 @@ _homes = {}           # cam_id -> saved_at (only these auto-return)
 _positions = {}       # cam_id -> sorted saved buttons, e.g. [1, 3]
 _last = {}            # cam_id -> last dashboard move or home trip
 _auto_off = set()     # cam_ids that keep their saved home but are not sent there automatically
+_moved = set()        # cam_ids moved from here and not sent home since
 _guard = threading.Lock()
 
 
@@ -117,6 +121,7 @@ def idle_secs():
 def note_move(cam_id):
     """Called by cctv_ptz after every joystick nudge: restarts the idle timer."""
     _last[cam_id] = time.time()
+    _moved.add(cam_id)
 
 
 def home_ids():
@@ -146,7 +151,7 @@ def tick(now=None):
     cams = _state["get_cameras"]() or {}
     sent = []
     for cam_id in list(_homes):
-        if cam_id in _auto_off:
+        if cam_id in _auto_off or (cctv_cameras.is_remote(cam_id) and cam_id not in _moved):
             continue
         cam = cams.get(cam_id)
         if not cam or not cam.get("ip") or now - _last.get(cam_id, 0) < idle_secs():
@@ -157,6 +162,7 @@ def tick(now=None):
         try:
             run_preset(cam_id, cam, "GotoPreset")
             sent.append(cam_id)
+            _moved.discard(cam_id)
         except Exception as exc:
             logger.warning("[CCTV-PTZ] auto-home %s failed: %s", cam_id, type(exc).__name__)
         finally:
@@ -234,6 +240,10 @@ def api_cctv_ptz_home(cam_id):
     finally:
         lock.release()
     _last[cam_id] = time.time()
+    if slot is None:
+        _moved.discard(cam_id)  # at home now
+    elif action == "go":
+        _moved.add(cam_id)
     if action == "save":
         _remember(cam_id, slot, True)
     return _saved_reply(cam_id)

@@ -53,6 +53,17 @@ class Script(unittest.TestCase):
         self.assertEqual(self.read("mtx.yml"), MTX)
         self.assertEqual(os.stat(f"{self.d}/mtx.yml").st_ino, inode)
 
+    def test_remote_camera_is_pulled_only_while_watched(self):
+        self.assertEqual(self.run_it("add-remote", "cam_200", stdin=LINES).returncode, 0)
+        added = self.read("mtx.yml")[len(MTX):]
+        wait = "    rtspTransport: tcp\n    sourceOnDemand: yes\n    sourceOnDemandStartTimeout: 30s\n"
+        self.assertEqual(added, "".join(
+            f"  cam_200_{q}:\n    source: rtsp://10.0.100.5:8556/cam_200_{q}?video=h264\n{wait}" for q in ("high", "low")))
+        self.assertEqual(self.run_it("remove", "cam_200").returncode, 0)
+        self.assertEqual(self.read("mtx.yml"), MTX)
+        self.run_it("add", "cam_60", stdin=LINES)
+        self.assertEqual(self.read("mtx.yml").count("sourceOnDemand"), 2)  # cam_49_high and cam_60_high, as before
+
     def test_refused_stream_is_rolled_back(self):
         done = self.run_it("add", "cam_60", stdin=LINES, FAKE_REFUSE="cam_60_low")
         self.assertEqual(done.returncode, 4)

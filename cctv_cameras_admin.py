@@ -20,6 +20,7 @@ bp = Blueprint("cctv_cameras", __name__)
 
 SCRIPT = "/mnt/cache_drive/appdata/cctv_clips/cctv_camera.sh"
 SSH_TIMEOUT = 60
+HOME_NET = ipaddress.IPv4Network("10.0.100.0/24")
 USER_RE = re.compile(r"[A-Za-z0-9.@_-]{1,64}")
 _busy = threading.Lock()
 _state = {"get_cameras": lambda: {}, "on_change": lambda: None, "runner": None,
@@ -53,6 +54,8 @@ def _listing(is_admin: bool, every: bool = False) -> list:
         if away and not every:
             continue
         row = {"id": cid, "name": (live.get(cid) or base).get("name") or base["name"]}
+        if cctv_cameras.is_remote(cid):
+            row["remote"] = True  # the TV page leaves these out
         if is_admin:
             row.update(ip=base["ip"], type=base["type"], added=cctv_cameras.is_added(cid), away=away)
         rows.append(row)
@@ -81,13 +84,16 @@ def _clean(body: dict):
         raise ValueError("That IP address is not valid.")
     if not ip.is_private or ip.is_loopback or ip.is_link_local:
         raise ValueError("Use the camera's home network IP address.")
+    remote = body.get("remote") is True
+    if ip not in HOME_NET and not remote:
+        raise ValueError("That address is outside the home network. Tick \"At another place\".")
     if text["type"] not in cctv_cameras.TYPES:
         raise ValueError("Choose the camera type.")
     if not USER_RE.fullmatch(text["user"]):
         raise ValueError("The username can only have letters, numbers and . @ _ -")
     if not password or len(password) > 64 or not password.isprintable():
         raise ValueError("Enter the camera's password (up to 64 characters).")
-    return name, str(ip), text["type"], text["user"], password
+    return name, str(ip), text["type"], text["user"], password, remote
 
 
 @bp.route("/api/cctv_cameras", methods=["GET", "POST"])
@@ -101,7 +107,7 @@ def api_cameras():
         return _error("Admin authorization required", 403)
     body = request.get_json(silent=True)
     try:
-        name, ip, cam_type, user, password = _clean(body if isinstance(body, dict) else {})
+        name, ip, cam_type, user, password, remote = _clean(body if isinstance(body, dict) else {})
     except ValueError as exc:
         return _error(str(exc))
     cam_id = f"cam_{ip.rsplit('.', 1)[1]}"
@@ -110,9 +116,10 @@ def api_cameras():
     if not _busy.acquire(blocking=False):
         return _error("Another camera is being added or removed. Try again in a minute.", 409)
     try:
-        _nas("add", cam_id, cctv_probe.sources(cam_id, cam_type, ip, user, password))
+        _nas("add-remote" if remote else "add", cam_id,
+             cctv_probe.sources(cam_id, cam_type, ip, user, password, remote))
         try:
-            cctv_cameras.add(cam_id, name, ip, cam_type, user, password)
+            cctv_cameras.add(cam_id, name, ip, cam_type, user, password, remote)
         except (OSError, ValueError):
             _nas("remove", cam_id)
             return _error("Could not save the camera on the Pi. Nothing was added.", 500)

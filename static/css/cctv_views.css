@@ -99,6 +99,8 @@
 }
 .cam-add :is(input, select):focus-visible, .cam-list .ca-btn:focus-visible { outline: 2px solid var(--line); outline-offset: 1px; }
 .cam-add p { grid-column: 1 / -1; margin: 0; color: var(--ink-3); font-size: 12px; }
+.cam-add .cam-add__check { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.cam-add__check input { min-height: 0; width: 20px; height: 20px; padding: 0; flex: none; }
 .cam-add [type="submit"] { grid-column: 1 / -1; justify-self: start; min-height: 44px; padding: 0 20px; font-size: .85rem; }
 
 /* Settings → CCTV → Cameras: where the Tapo is used */

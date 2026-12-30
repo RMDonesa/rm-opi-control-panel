@@ -39,8 +39,8 @@ DEFAULT_CONFIG = {
 
 
 def _base_config() -> dict:
-    """Defaults plus today's camera list, in display order."""
-    return {**copy.deepcopy(DEFAULT_CONFIG), "cameras": cctv_cameras.cameras()}
+    """Defaults plus today's cameras at home, in display order. Remote ones never reach the alarm."""
+    return {**copy.deepcopy(DEFAULT_CONFIG), "cameras": cctv_cameras.home_cameras()}
 
 
 def _parse_hhmm(value: str, fallback: str) -> datetime.time:
@@ -186,7 +186,7 @@ def build_cache_phrases(cfg: dict) -> list:
 def _normalize_schedules(raw: dict) -> list:
     if isinstance(raw.get("schedules"), list):
         rows = []
-        valid_cams = {ALL_CAMERAS, *cctv_cameras.ids()}
+        valid_cams = {ALL_CAMERAS, *cctv_cameras.home_cameras()}
         for item in raw["schedules"][:MAX_SCHEDULES]:
             if not isinstance(item, dict):
                 continue

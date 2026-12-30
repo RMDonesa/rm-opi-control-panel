@@ -55,7 +55,7 @@
         const name = document.createElement('strong');
         name.textContent = shownName(cam);
         const info = document.createElement('span');
-        info.textContent = `${TYPE_NAMES[cam.type] || cam.type} · ${cam.ip}${cam.away ? ' · at the 3D printer' : ''}`;
+        info.textContent = `${TYPE_NAMES[cam.type] || cam.type} · ${cam.ip}${cam.away ? ' · at the 3D printer' : ''}${cam.remote ? ' · at another place' : ''}`;
         text.append(name, info);
         const up = button('↑', `Move ${shownName(cam)} up`, () => move(i, -1));
         const down = button('↓', `Move ${shownName(cam)} down`, () => move(i, 1));
@@ -126,7 +126,7 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const body = Object.fromEntries(new FormData(form));
+      const body = { ...Object.fromEntries(new FormData(form)), remote: form.elements.remote.checked };
       if (await change('Checking the camera and adding it. This can take a minute…', () => send('', 'POST', body))) {
         form.reset();
         paintHint();
