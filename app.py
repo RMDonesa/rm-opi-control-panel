@@ -36,6 +36,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import safe_join
 from sems_client import DirectSEMS
 import solar_alarms
+import solar_available
 import solar_health
 import solar_load_advisor
 from librouteros import connect
@@ -2862,7 +2863,7 @@ def solar_polling_thread():
                 discharge_history.clear()
                 charge_history.clear()
 
-            solar_live_data = {
+            live = {
                 "pv": pv_w, "load": load_w, "grid": grid_w, "battery_w": batt_w, "soc": soc_perc,
                 "status": inv_data.get('warning', 'Normal'), "grid_v": inv_data.get('vac1', 0),
                 "daily_gen": inv_data.get('eDay', 0), "time_left": time_left_str, "target_time": target_time_str,
@@ -2885,6 +2886,12 @@ def solar_polling_thread():
                 "bms_charge_limit": charge_limit,
                 "bms_discharge_limit": discharge_limit
             }
+            try:
+                live["available"] = solar_available.for_live(live, solar_health.get_store(), datetime.now())
+            except Exception as e:
+                live["available"] = None
+                print(f"[SOLAR] Available estimate failed: {e}")
+            solar_live_data = live  # publish only once complete
 
             now_ts = datetime.now().strftime('%Y-%m-%d %H:%M')
             e_day = inv_data.get('eDay', 0)
@@ -2903,7 +2910,8 @@ def solar_polling_thread():
                 'Daily Import (kWh)': str(e_buyd),
                 'Daily Consumed (kWh)': str(e_use),
                 'Inv Temp (C)': str(inv_temp),
-                'BMS Temp (C)': str(bms_temp)
+                'BMS Temp (C)': str(bms_temp),
+                'Available (W)': (live["available"] or {}).get("w")
             })
 
             # 2. Buffer in RAM and flush to SD card every hour (12 rows)
@@ -2994,7 +3002,8 @@ def get_solar_graph_data():
                 "Daily Import (kWh)": safe_f("Daily Import (kWh)"),
                 "Daily Consumed (kWh)": safe_f("Daily Consumed (kWh)"),
                 "Inv Temp (C)": safe_opt("Inv Temp (C)"),
-                "BMS Temp (C)": safe_opt("BMS Temp (C)")
+                "BMS Temp (C)": safe_opt("BMS Temp (C)"),
+                "Available (W)": safe_opt("Available (W)")
             })
         except Exception as parse_e:
             logger.error(f"[SOLAR GRAPH DATA] Row parse error: {parse_e}")

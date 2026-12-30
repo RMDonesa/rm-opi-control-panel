@@ -97,7 +97,7 @@ def day_graph(day):
             if r["t"].strftime("%Y-%m-%d") == day and r["t"] not in by_t:
                 by_t[r["t"]] = r
         rows = [by_t[t] for t in sorted(by_t)]
-    return day_graph_rows(rows), store.sample_date_bounds()[0]
+    return day_graph_rows(rows, store.weather(day)), store.sample_date_bounds()[0]
 
 
 def _poll_loop(source, active):

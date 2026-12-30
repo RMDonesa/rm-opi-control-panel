@@ -64,6 +64,18 @@ class TestSolarLoadAdvisor(unittest.TestCase):
         self.assertEqual(by_id["ac_living"]["status"], "good")
         self.assertEqual(by_id["both_acs"]["status"], "good")
 
+    def test_available_estimate_sets_safe_spare(self):
+        _seed_history(self.store, self.today)
+        now = datetime(2026, 12, 21, 11, 30)
+        live = {"pv": 1500, "load": 800, "battery_w": 0, "soc": 100, "grid_v": 230}
+        self.assertGreater(sla.build_load_advice(live, self.store, now=now)["safe_spare_w"], 300)
+        live["available"] = {"low": 1150}
+        self.assertEqual(sla.build_load_advice(live, self.store, now=now)["safe_spare_w"], 300)
+        live["available"] = {"low": 5000}
+        self.assertGreater(sla.build_load_advice(live, self.store, now=now)["safe_spare_w"], 3000)
+        late = now.replace(hour=15)                  # same estimate, but the sun is dropping fast
+        self.assertLess(sla.build_load_advice(live, self.store, now=late)["safe_spare_w"], 3900)
+
     def test_afternoon_decline_and_low_battery_prioritises_charging(self):
         """At 2:30 PM with 55% SOC, even strong current PV must NOT treat battery charge as free."""
         _seed_history(self.store, self.today)
