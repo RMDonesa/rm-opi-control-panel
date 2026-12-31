@@ -44,6 +44,7 @@ window.fetch = async (...args) => {
         { id: 'fan-settings', name: 'Settings: fan' },
         { id: 'wifi-codes-tab', name: 'Wi-Fi' },
         { id: 'mikrotik-tab', name: 'MikroTik' },
+        { id: 'access-points-tab', name: 'Access points' },
         { id: 'enroll-devices-tab', name: 'Devices' },
         { id: 'cctv-tab', name: 'CCTV' },
         { id: 'printers-tab', name: 'Printers' },
@@ -57,7 +58,7 @@ window.fetch = async (...args) => {
     let currentAppSettings = {};
             const ADMIN_ONLY_TABS = [
     'tiny-tuya', 'fan-settings', 'relay-control-tab', 'nas-tab', 
-    'mikrotik-tab', 'backup-tab', 'unraid-tab', 'file-manager-tab', 
+    'mikrotik-tab', 'access-points-tab', 'backup-tab', 'unraid-tab', 'file-manager-tab', 
     'enroll-devices-tab', 'settings-tab', 'systemResourcesTab'
 ];
 
@@ -1941,6 +1942,7 @@ document.addEventListener("DOMContentLoaded", function() {
         'unraid-tab': loadUnraidScripts,
         'backup-tab': updateBackupStatus,
         'mikrotik-tab': () => { if (window.loadMikrotikTab) loadMikrotikTab(); },
+        'access-points-tab': () => { if (window.loadAccessPointsTab) loadAccessPointsTab(); },
         'solar-tab': () => { updateSolarDashboard(); setTimeout(loadSolarGraph, 60); },
         'member-panel-tab': () => { updateDashboardGlance(); loadHotspotProfileStatus(); if (window.refreshQuickControls) refreshQuickControls(); },
         'wifi-codes-tab': loadDashWifiCodes, 
@@ -4331,6 +4333,7 @@ const tabTriggers = {
     'unraid-tab': loadUnraidScripts,
     'backup-tab': updateBackupStatus,
     'mikrotik-tab': () => { if (window.loadMikrotikTab) loadMikrotikTab(); },
+    'access-points-tab': () => { if (window.loadAccessPointsTab) loadAccessPointsTab(); },
     'solar-tab': () => { loadSolarGraph(); updateSolarDashboard(); },
     'member-panel-tab': updateSolarDashboard,
     'wifi-codes-tab': loadDashWifiCodes, 

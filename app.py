@@ -54,6 +54,7 @@ import tts_phrases
 import nas_backup_status
 import nas_overview
 import mikrotik_overview
+import ruijie_wifi
 import cctv_alarm
 import cctv_clip
 import cctv_emergency
@@ -1779,6 +1780,19 @@ def mikrotik_info():
         if api:
             try: api.close()
             except Exception: pass
+
+@app.route("/ruijie/overview", methods=["GET"])
+def ruijie_overview():
+    """Ruijie access points and connected users (admin, view only)."""
+    cached = _cache_get("ruijie_overview")
+    if cached is not None:
+        return jsonify(cached)
+    try:
+        payload = {"status": "success", **ruijie_wifi.client.overview()}
+        return jsonify(_cache_set("ruijie_overview", payload, 20))
+    except ruijie_wifi.RuijieError as e:
+        logger.warning(f"[RUIJIE] {e}")
+        return jsonify({"status": "error", "code": e.code, "message": str(e)})
 
 @app.route("/mikrotik_command", methods=["POST"])
 def mikrotik_command():
