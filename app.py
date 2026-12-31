@@ -47,6 +47,7 @@ import jw_charge
 import access_control
 import asset_bundle
 import safe_fields
+import voucher_store
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import monster_voice
 import tts_engine
@@ -1540,7 +1541,8 @@ def mikrotik_run_script():
         data = request.get_json(silent=True) or {}
         script_name = data.get("name")
         target = data.get("target", "home")
-        target_ip = MT_ROUTERS.get(target, MT_ROUTERS["home"])
+        target_ip = MT_ROUTERS.get(target)
+        if not target_ip: return jsonify({"status": "error", "message": "Unknown router"}), 400
 
         if not script_name: return jsonify({"status": "error", "message": "No script name provided"}), 400
         
@@ -1870,19 +1872,25 @@ def download_backup(filename):
 
 @app.route('/upload_backup_to_mt', methods=['POST'])
 def upload_backup_to_mt():
+    """Copies a backup file onto the chosen router. It does not restore it."""
+    data = request.get_json(silent=True) or {}
+    filename, target = data.get('filename'), data.get('target')
+    target_ip = MT_ROUTERS.get(target) if isinstance(target, str) else None
+    if not target_ip: return jsonify({"status": "error", "message": "Unknown router"}), 400
+    local_path = safe_fields.file_inside(BACKUP_DIR, filename)
+    if not local_path: return jsonify({"status": "error", "message": "File local mismatch"})
+    ssh = paramiko.SSHClient()
+    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
-        filename = (request.get_json(silent=True) or {}).get('filename')
-        local_path = safe_fields.file_inside(BACKUP_DIR, filename)
-        if not local_path: return jsonify({"status": "error", "message": "File local mismatch"})
-        ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        ssh.connect(MT_HOST, username=MT_USER, password=MT_PASS, timeout=10)
+        ssh.connect(target_ip, username=MT_USER, password=MT_PASS, timeout=10, key_filename=(MT_SSH_KEY if os.path.exists(MT_SSH_KEY) else None))
         sftp = ssh.open_sftp()
         sftp.put(local_path, f"/{filename}")
-        sftp.close()
+        return jsonify({"status": "success", "message": f"Uploaded {filename} to the {target.title()} router."})
+    except Exception as e:
+        logger.error(f"[MIKROTIK] Upload to {target} failed: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+    finally:
         ssh.close()
-        return jsonify({"status": "success", "message": f"Uploaded {filename} successfully."})
-    except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
 
 # --- RCLONE SYNC SYSTEM WORKERS (legacy) ---
 # The two-way rclone bisync (OneDrive/Google Drive/Dropbox <-> /mnt/risk_backup) was retired
@@ -5395,23 +5403,7 @@ def get_daily_wifi_codes():
 # ==============================================================================
 VOUCHERS_JSON_FILE = os.path.join(BASE_DIR, "mikrotik/Vouchers.json")
 
-def load_boarder_vouchers():
-    if not os.path.exists(VOUCHERS_JSON_FILE):
-        return {}
-    try:
-        with open(VOUCHERS_JSON_FILE, 'r') as f:
-            return json.load(f)
-    except Exception as e:
-        logger.error(f"[VOUCHER] Error loading JSON: {e}")
-        return {}
-
-def save_boarder_vouchers(data):
-    try:
-        os.makedirs(os.path.dirname(VOUCHERS_JSON_FILE), exist_ok=True)
-        with open(VOUCHERS_JSON_FILE, 'w') as f:
-            json.dump(data, f, indent=4)
-    except Exception as e:
-        logger.error(f"[VOUCHER] Error saving JSON: {e}")
+boarder_vouchers = voucher_store.VoucherStore(VOUCHERS_JSON_FILE)
 
 @app.route('/api/vouchers/generate', methods=['POST'])
 def api_generate_vouchers():
@@ -5428,11 +5420,6 @@ def api_generate_vouchers():
     except (ValueError, TypeError) as bad:
         return jsonify({"status": "error", "message": str(bad)}), 400
 
-    # 1. Update Vouchers.json
-    vouchers = load_boarder_vouchers()
-    if price not in vouchers:
-        vouchers[price] = []
-
     ssh_commands = []
     for u in users:
         uname = u.get("username", "")
@@ -5443,15 +5430,18 @@ def api_generate_vouchers():
         uptime = u.get("limit_uptime", "")
         bytes_tot = u.get("limit_bytes_total", "")
 
-        if uname and uname not in vouchers[price]:
-            vouchers[price].append(uname)
-
         pwd_arg = f' password="{pwd}"' if pwd else ''
         uptime_arg = f' limit-uptime="{uptime}"' if uptime else ''
         bytes_arg = f' limit-bytes-total="{bytes_tot}"' if bytes_tot and bytes_tot != "0" else ''
 
         ssh_commands.append(f'/ip hotspot user add name="{uname}"{pwd_arg} server="{server}" profile="{profile}" comment="{comment}"{uptime_arg}{bytes_arg}')
-    save_boarder_vouchers(vouchers)
+
+    # 1. Update Vouchers.json. If that fails, nothing goes to the router either.
+    try:
+        boarder_vouchers.add(price, [u.get("username", "") for u in users])
+    except (voucher_store.VouchersUnreadable, OSError) as e:
+        logger.error(f"[VOUCHER] Vouchers.json not changed: {e}")
+        return jsonify({"status": "error", "message": "The voucher list could not be read or saved. Nothing was changed or sent to the router."}), 500
 
     # 2. Push batch directly to Redtop MikroTik (10.0.0.1) over Tailscale via SSH
     client = paramiko.SSHClient()
@@ -5487,19 +5477,14 @@ def api_consume_voucher():
         return jsonify({"status": "error", "message": "Missing code"}), 400
 
     code = code.strip()
-    vouchers = load_boarder_vouchers()
-    removed = False
-    matched_tier = None
+    try:
+        matched_tier = boarder_vouchers.take(code)
+    except (voucher_store.VouchersUnreadable, OSError) as e:
+        # Still 200: the router's login script calls this, and an error could stop the rest of that script
+        logger.error(f"[VOUCHER] Used code {code} not removed, Vouchers.json: {e}")
+        return jsonify({"status": "error", "message": "The voucher list could not be read or saved."}), 200
 
-    for tier, code_list in vouchers.items():
-        if code in code_list:
-            code_list.remove(code)
-            removed = True
-            matched_tier = tier
-            break
-
-    if removed:
-        save_boarder_vouchers(vouchers)
+    if matched_tier is not None:
         logger.info(f"[VOUCHER] Consumed code {code} from tier {matched_tier}.")
         return jsonify({"status": "success", "message": f"Code {code} removed from tier {matched_tier}."}), 200
 

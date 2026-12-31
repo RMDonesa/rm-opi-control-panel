@@ -725,10 +725,13 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
     // ==========================================
     // Numbers, scripts and the backup list: static/js/mikrotik_tab.js. Only the upload dialog is here.
     let selectedFile = "";
+    let selectedRouter = "";
     let countdownInterval;
 
-    function openUploadModal(filename) {
+    function openUploadModal(filename, router, routerName) {
         selectedFile = filename;
+        selectedRouter = router;
+        document.getElementById('modal-router').innerText = routerName;
         document.getElementById('modal-filename').innerText = filename;
         document.getElementById('safety-modal').classList.remove('hidden');
         
@@ -762,7 +765,7 @@ document.getElementById('inv-fan-control-form')?.addEventListener('submit', func
         btn.innerHTML = "Uploading...";
         btn.className = "bg-orange-500 text-white font-bold py-3 px-4 rounded w-full animate-pulse";
         fetch('/upload_backup_to_mt', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: selectedFile })
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: selectedFile, target: selectedRouter })
         }).then(r => r.json()).then(data => {
             closeModal();
             alert(data.status === 'success' ? "✅ " + data.message : "❌ Error: " + data.message);

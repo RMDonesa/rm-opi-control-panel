@@ -172,6 +172,7 @@
   }
 
   function runScript(name, router, btn) {
+    if (!window.confirm(`Run "${name}" on the ${NAMES[router]} router now?`)) return;
     btn.textContent = 'Running…';
     btn.disabled = true;
     getJson('/mikrotik_run_script', {
@@ -185,6 +186,13 @@
   }
 
   // ---------- Backups ----------
+  // The file goes to the router chosen at the top; the label follows it.
+  function uploadButton(file) {
+    const b = button(`To ${NAMES[target]} router`, () => window.openUploadModal(file, target, NAMES[target]));
+    b.dataset.upload = '';
+    return b;
+  }
+
   function loadBackups() {
     const list = $('backup-list');
     const peek = $('mt-backup-peek');
@@ -200,7 +208,7 @@
           name.append(el('small', '', `${f.date} · ${f.size}`));
           const get = el('a', 'btn', 'Download');
           get.href = `/download_backup/${encodeURIComponent(f.name)}`;
-          li.append(name, get, button('To Home router', () => window.openUploadModal(f.name)));
+          li.append(name, get, uploadButton(f.name));
           return li;
         }));
       })
@@ -219,6 +227,7 @@
       const on = String(b.dataset.router === router);
       if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); // motion.js flashes on every write
     });
+    document.querySelectorAll('#backup-list [data-upload]').forEach((b) => { b.textContent = `To ${NAMES[router]} router`; });
     $('mt-note').textContent = '';
     renderNumbers(last[router] && last[router].data);
     setState('loading');
