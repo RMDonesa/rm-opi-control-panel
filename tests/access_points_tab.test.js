@@ -21,7 +21,7 @@ test('each failure says what to do', () => {
 });
 
 test('the other access point is called better only from 10 dB', () => {
-  const user = (signal, other) => ({ signal, elsewhere: { name: 'Outside', signal: other, age: 7200 } });
+  const user = (signal, other) => ({ signal, elsewhere: { name: 'Outside', signal: other, age: 7200, readings: 3 } });
   assert.deepEqual(m.compare(user(-78, -58)), { better: true, text: 'Outside: -58 dBm, 2 h ago' });
   assert.equal(m.compare(user(-60, -55)).better, false);
   assert.equal(m.compare({ signal: -60 }), null);
@@ -32,4 +32,16 @@ test('restarting the main access point has its own warning', () => {
   assert.match(m.confirmText('restart', ap), /1 connected device will/);
   assert.doesNotMatch(m.confirmText('restart', ap), /MAIN/);
   assert.match(m.confirmText('restart', { ...ap, main: true }), /MAIN/);
+});
+
+test('one lucky reading is not called better, and the average here counts', () => {
+  const e = { name: 'Outside', signal: -55, age: 60, readings: 2 };
+  assert.equal(m.compare({ signal: -80, elsewhere: e }).better, false);
+  assert.equal(m.compare({ signal: -80, average: -60, elsewhere: { ...e, readings: 6 } }).better, false);
+});
+
+test('the summary lists only devices that are better elsewhere, biggest gain first', () => {
+  const u = (name, signal, other) => ({ name, signal, average: signal, elsewhere: other && { name: 'O', signal: other, age: 60, readings: 6 } });
+  const aps = [{ users: [u('a', -70, -58), u('b', -60, -58), u('c', -50)] }, { users: [u('d', -85, -55)] }];
+  assert.deepEqual(m.betterElsewhere(aps).map((x) => x.name), ['d', 'a']);
 });

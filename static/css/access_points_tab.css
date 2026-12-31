@@ -10,7 +10,10 @@
 #access-points-tab .net-details__sub { font-weight: 500; overflow-wrap: anywhere; }
 #access-points-tab .nas-containers { display: block; margin: 0; padding: 0; list-style: none; }
 /* On the boxes, not the list: the tab's slide-in animation holds the list's own opacity at 1. */
-#ap-list[data-state="stale"] > .net-details { opacity: .55; }
+#ap-list[data-state="stale"] > * { opacity: .55; }
+.ap-suggest { margin-bottom: 14px; padding: 12px; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.ap-suggest h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.ap-suggest .ap-user:last-child { border-bottom: 0; padding-bottom: 0; }
 .ap-title { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .ap-user .nas-ct__name small, .ap-user .nas-ct__detail small { display: block; font-size: 12px; font-weight: 500; }
 .ap-user .nas-ct__name small { font-variant-numeric: tabular-nums; }
