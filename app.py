@@ -48,6 +48,7 @@ import access_control
 import asset_bundle
 import safe_fields
 import voucher_store
+import redtop_watch
 from auth_sessions import AuthSessions, RequestAwareSessionInterface
 import monster_voice
 import tts_engine
@@ -2571,6 +2572,21 @@ route = alert_routes.setup(
     ntfy=ntfy,
     old_voice=lambda key: alert_config.get(key, True),
 )
+
+def _redtop_numbers():
+    api = get_api("redtop")
+    try:
+        return mikrotik_overview.brief(api)
+    finally:
+        api.close()
+
+# Is Redtop online? Card on Home (admin) and one alert per outage. See redtop_watch.py.
+redtop = redtop_watch.setup(
+    app, os.path.join(BASE_DIR, 'data/redtop_outage.json'), read_router=_redtop_numbers,
+    notify=lambda title, text, back: route.send("redtop_offline", title, text, spoken=text, priority=3 if back else 4,
+                                                link="https://opi.rmdonesa.com/#member-panel-tab"))
+Thread(target=redtop.run, name='RedtopWatch', daemon=True).start()
+
 SOLAR_TAB_URL = "https://opi.rmdonesa.com/#solar-tab"
 
 def solar_notice(alert, spoken, title, phone=True, priority=3, key=None, every=0):

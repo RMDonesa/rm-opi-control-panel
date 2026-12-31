@@ -1,6 +1,6 @@
 # Redtop card on the Home tab
 
-**Status: waiting for the owner's approval.** Date: 2026-12-31.
+**Status: approved by the owner on 2026-12-31.** Date: 2026-12-31.
 
 **Why:** the owner wants to see at home whether Redtop is fine, without opening its panel. Today nothing at home reports that Redtop is offline; the NAS warns only after 3 days without a backup.
 

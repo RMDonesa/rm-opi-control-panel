@@ -68,6 +68,13 @@ def _ports(api):
     return ports
 
 
+def brief(api) -> dict:
+    """The two numbers of the Redtop card on Home."""
+    res = _read(api, "/system/resource/print")[0]
+    return {"uptime": str(res.get("uptime") or ""),
+            "users": _optional(_count, api, "/ip/hotspot/active/print", ".id")}
+
+
 def overview(api) -> dict:
     res = _read(api, "/system/resource/print")[0]
     return {
