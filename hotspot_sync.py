@@ -93,6 +93,16 @@ def run_ssh_commands(commands):
         return False
 
 
+def save_json(path, data):
+    """All or nothing, so a power cut never leaves half a file."""
+    new = path + ".new"
+    with open(new, 'w') as f:
+        json.dump(data, f, indent=4)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, path)
+
+
 def normalize_mac(val):
     return str(val).strip().upper() if val else ""
 
@@ -231,13 +241,25 @@ def stage_consolidate():
 
     consolidated_list = list(merged.values())
 
-    with open(CONSOLIDATED_FILE, 'w') as f:
-        json.dump(consolidated_list, f, indent=4)
+    save_json(CONSOLIDATED_FILE, consolidated_list)
 
     with open(DIRTY_FLAG_FILE, 'w') as f:
         f.write("dirty\n")
 
     logger.info(f"[STAGE 2: CONSOLIDATE] Consolidated database updated ({len(consolidated_list)} entries).")
+
+
+def deletes_not_done(pending):
+    """Reads the router again. All marks stay when it cannot be read."""
+    if not pending:
+        return []
+    try:
+        live = {(get_user_identity(u), PROFILE_MAP.get(u.get("profile")))
+                for u in get_api()('/ip/hotspot/user/print')}
+    except Exception as e:
+        logger.error(f"Cannot check the deleted users: {e}")
+        return list(pending.values())
+    return [mark for key, mark in pending.items() if key in live]
 
 
 # ---------------------------------------------------------
@@ -271,6 +293,7 @@ def stage_provision():
 
     ssh_commands = []
     remaining_consolidated = []
+    pending_deletes = {}  # delete marks whose user is still on the router
 
     # 1. Process DELETE Tombstones
     for c in consolidated_users:
@@ -283,12 +306,10 @@ def stage_provision():
             if k in live_map:
                 name_val = str(live_map[k].get('name', '')).strip()
                 ssh_commands.append(f'/ip hotspot user remove [find name="{name_val}"]')
+                pending_deletes[k] = c
                 logger.info(f"[TOMBSTONE QUEUED] Delete '{name_val}' ({ident})")
             continue
         remaining_consolidated.append(c)
-
-    with open(CONSOLIDATED_FILE, 'w') as f:
-        json.dump(remaining_consolidated, f, indent=4)
 
     # 2. Build ADD and SET Commands
     added_count = 0
@@ -332,7 +353,13 @@ def stage_provision():
     else:
         logger.info("[STAGE 3: PROVISION] Router is already in sync. Zero commands needed.")
 
-    if os.path.exists(DIRTY_FLAG_FILE):
+    # 4. Drop a delete mark only once the user is really gone from the router
+    kept = deletes_not_done(pending_deletes)
+    save_json(CONSOLIDATED_FILE, remaining_consolidated + kept)
+    if kept:
+        logger.warning(f"[TOMBSTONE KEPT] {len(kept)} user(s) still on the router. The next sync tries again.")
+
+    if not kept and os.path.exists(DIRTY_FLAG_FILE):
         os.remove(DIRTY_FLAG_FILE)
 
     stage_fetch()

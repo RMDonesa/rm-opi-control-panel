@@ -140,11 +140,11 @@ class TestSecrets(unittest.TestCase):
     def test_backup_upload_stays_in_its_folder(self):
         with mock.patch.object(opi.paramiko, "SSHClient") as ssh:
             for name in ("../app.py", "/etc/passwd", "..", "", None, "missing.backup"):
-                self.assertEqual(self.post("/upload_backup_to_mt", {"filename": name}).get_json()["status"], "error")
+                self.assertEqual(self.post("/upload_backup_to_mt", {"filename": name, "target": "home"}).get_json()["status"], "error")
             ssh.assert_not_called()
 
     def test_voucher_text_cannot_reach_the_router_command(self):
-        with mock.patch.object(opi.paramiko, "SSHClient") as ssh, mock.patch.object(opi, "save_boarder_vouchers") as save:
+        with mock.patch.object(opi.paramiko, "SSHClient") as ssh, mock.patch.object(opi.boarder_vouchers, "add") as save:
             for bad in ('a" ; /system reset', "a$b", "a\\", "a\nb", "a" * 65):
                 for user in (bad, {"username": "ok", "profile": bad}):
                     self.assertEqual(self.post("/api/vouchers/generate", {"users": [user]}).status_code, 400)
