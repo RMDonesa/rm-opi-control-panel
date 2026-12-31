@@ -54,6 +54,8 @@ import tts_phrases
 import nas_backup_status
 import nas_overview
 import mikrotik_overview
+import ruijie_actions
+import ruijie_seen
 import ruijie_wifi
 import cctv_alarm
 import cctv_clip
@@ -1781,18 +1783,45 @@ def mikrotik_info():
             try: api.close()
             except Exception: pass
 
+ruijie_seen_store = ruijie_seen.Seen(os.path.join(BASE_DIR, "data/ruijie_seen.json"))
+ruijie_control = ruijie_actions.Actions(ruijie_wifi.client, os.path.join(BASE_DIR, "data/ruijie_release.json"))
+
+
+def _ruijie_view():
+    """Access points and users, at most one router read every 20 seconds."""
+    cached = _cache_get("ruijie_overview")
+    if cached is None:
+        cached = _cache_set("ruijie_overview", ruijie_seen_store.update(ruijie_wifi.client.overview()), 20)
+    return cached
+
 @app.route("/ruijie/overview", methods=["GET"])
 def ruijie_overview():
-    """Ruijie access points and connected users (admin, view only)."""
-    cached = _cache_get("ruijie_overview")
-    if cached is not None:
-        return jsonify(cached)
+    """Ruijie access points and connected users (admin)."""
     try:
-        payload = {"status": "success", **ruijie_wifi.client.overview()}
-        return jsonify(_cache_set("ruijie_overview", payload, 20))
+        view = {"status": "success", **_ruijie_view()}
+    except ruijie_wifi.RuijieError as e:
+        logger.warning(f"[RUIJIE] {e}")
+        view = {"status": "error", "code": e.code, "message": str(e)}
+    return jsonify({**view, **ruijie_control.status()})
+
+@app.route("/ruijie/action", methods=["POST"])
+def ruijie_action():
+    """Reconnect one Wi-Fi device or restart one access point (admin)."""
+    data = request.get_json(silent=True) or {}
+    try:
+        if data.get("action") == "reconnect":
+            result = ruijie_control.reconnect(data.get("mac"))
+        elif data.get("action") == "restart":
+            result = ruijie_control.restart(data.get("sn"))
+        else:
+            return jsonify({"status": "error", "message": "Unknown action"}), 400
+        return jsonify({"status": "success", **result})
     except ruijie_wifi.RuijieError as e:
         logger.warning(f"[RUIJIE] {e}")
         return jsonify({"status": "error", "code": e.code, "message": str(e)})
+    finally:
+        with _TTL_CACHE_LOCK:
+            _TTL_CACHE.pop("ruijie_overview", None)
 
 @app.route("/mikrotik_command", methods=["POST"])
 def mikrotik_command():
@@ -6188,6 +6217,7 @@ def _printer_monitor_worker():
 # Start background monitoring daemons
 threading.Thread(target=_printer_monitor_worker, daemon=True).start()
 threading.Thread(target=_elegoo_mqtt_worker, daemon=True).start()
+threading.Thread(target=ruijie_control.run, args=(_ruijie_view,), name='Ruijie', daemon=True).start()
 
 # Obico (failure detection on the NAS) runs only while a printer is on; see obico_power.py
 def _obico_alert(title, message):

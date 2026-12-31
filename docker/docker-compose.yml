@@ -63,6 +63,8 @@ services:
       - /home/orangepi/flask/nas_overview.py:/home/orangepi/flask/nas_overview.py:ro
       - /home/orangepi/flask/mikrotik_overview.py:/home/orangepi/flask/mikrotik_overview.py:ro
       - /home/orangepi/flask/ruijie_wifi.py:/home/orangepi/flask/ruijie_wifi.py:ro
+      - /home/orangepi/flask/ruijie_actions.py:/home/orangepi/flask/ruijie_actions.py:ro
+      - /home/orangepi/flask/ruijie_seen.py:/home/orangepi/flask/ruijie_seen.py:ro
       - /home/orangepi/flask/cctv_clients.py:/home/orangepi/flask/cctv_clients.py:ro
       - /home/orangepi/flask/cctv_alarm.py:/home/orangepi/flask/cctv_alarm.py:ro
       - /home/orangepi/flask/cctv_clip.py:/home/orangepi/flask/cctv_clip.py:ro
