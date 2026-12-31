@@ -171,6 +171,15 @@
 .profile__state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .profile__state [id$="-led"] { box-shadow: none !important; }
 
+/* ---------- Redtop card (redtop_card.js) ---------- */
+.rt[hidden], .rt__open[hidden] { display: none; }
+.rt__open { margin-left: auto; flex: none; }
+.rt__state { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+@media (min-width: 640px) { .rt__kv { grid-template-columns: repeat(2, 1fr); } }
+.rt[data-state="stale"] .kv dd, .rt[data-state="loading"] .kv dd, .rt[data-state="error"] .kv dd { color: var(--ink-3); }
+.rt__note { margin: 0; font-size: 13px; color: var(--ink-3); }
+.rt__note:empty { display: none; }
+
 /* ---------- Quick controls (rows drawn by quick_controls.js) ---------- */
 .qsw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .qsw__label { min-width: 0; display: grid; color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }

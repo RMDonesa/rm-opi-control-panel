@@ -38,12 +38,16 @@ GROUPS = (
         ("earthquake", "Earthquake", "The siren always sounds", "earthquake", "ntfy"),
         ("fire", "Fire and smoke", "The siren always sounds", "fire", "ntfy"),
     )),
+    ("Redtop", (
+        ("redtop_offline", "Redtop offline", "Not reachable for 5 minutes, and when it is back", "other", "ntfy"),
+    )),
     ("System", (
         ("pi_thermal", "Orange Pi hot", "CPU above 75 °C", "other", "tts ntfy"),
         ("printer", "3D printer failure", "Obico failure detection", "other", "telegram ntfy"),
     )),
 )
 ALERTS = {a[0]: {"name": a[1], "hint": a[2], "topic": a[3], "was": a[4].split()} for _, items in GROUPS for a in items}
+ADMIN_FIRST = {"redtop_offline"}  # starts as "Admin only"; the family has no use for it
 NO_TTS = {"earthquake", "fire"}
 OLD_VOICE = {"inverter_temp": None, "battery_temp": None, "earthquake": None, "fire": None, "printer": None}
 _state = {"router": None}
@@ -70,7 +74,7 @@ class Router:
                 route["ntfy"] = False
         except Exception:
             pass
-        route["admin"] = False
+        route["admin"] = alert in ADMIN_FIRST
         if alert in NO_TTS:
             route["tts"] = False
         return route

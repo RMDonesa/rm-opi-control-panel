@@ -47,6 +47,7 @@ services:
       - /home/orangepi/flask/asset_bundle.py:/home/orangepi/flask/asset_bundle.py:ro
       - /home/orangepi/flask/safe_fields.py:/home/orangepi/flask/safe_fields.py:ro
       - /home/orangepi/flask/voucher_store.py:/home/orangepi/flask/voucher_store.py:ro
+      - /home/orangepi/flask/redtop_watch.py:/home/orangepi/flask/redtop_watch.py:ro
       - /home/orangepi/flask/spotify_hub.py:/home/orangepi/flask/spotify_hub.py:ro
       - /home/orangepi/flask/hub_wake.py:/home/orangepi/flask/hub_wake.py:ro
       - /home/orangepi/flask/spotify_desktop.py:/home/orangepi/flask/spotify_desktop.py:ro

@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/custom.css?v=2.0" />
   <link rel="stylesheet" href="/static/css/theme.css?v=3" />
-  <link rel="stylesheet" href="/static/css/home.css?v=22" />
+  <link rel="stylesheet" href="/static/css/home.css?v=23" />
   <link rel="stylesheet" href="/static/css/power_advice.css?v=2" />
   <link rel="stylesheet" href="/static/css/app_setup.css?v=1" />
   <link rel="stylesheet" href="/static/css/nav.css?v=5" />
@@ -63,6 +63,7 @@
   <script src="/static/js/reveal.js?v=1" defer></script>
   <script src="/static/js/settings_subtabs.js?v=2" defer></script>
   <script src="/static/js/quick_controls.js?v=1" defer></script>
+  <script src="/static/js/redtop_card.js?v=1" defer></script>
   <script src="/static/js/scripts.js?v=3.4_cam1_f1_fanled_r7_eqm_fix1_hls1_hls2_cctv1_auth2_tts4_odb2_hash1_perf1_camfocus1_footer1_hls6_polish1_obico1_printers1_solar2_restart1_setup1_swipe1_sec1_stop2_esc1_ip1_scan1_speak1_unraid1_tuya1_groups1_icsee0_subs1_pa1_cam93_views1_tl1_nas2_mt1_tapo1_qc1_bill1_monster3_perf2_avail1_ap1" defer></script>
   <script src="/static/js/tuya_tab.js?v=2" defer></script>
   <script src="/static/js/cctv-preview.js?v=1" defer></script>
@@ -335,6 +336,23 @@
         <span class="profile__state"><span id="hotspot-profile-led" class="h-3 w-3 rounded-full bg-gray-600" aria-hidden="true"></span><span id="hotspot-profile-label">Checking internet profile…</span></span>
         <button id="hotspot-profile-toggle" onclick="toggleHotspotProfile()" class="btn" type="button">Change internet profile</button>
       </div>
+    </section>
+
+    <!-- Admin only, shown by static/js/redtop_card.js -->
+    <section id="rt-card" class="home__sec rt" aria-labelledby="h-redtop" data-state="loading" hidden>
+      <div class="home__head">
+        <h3 id="h-redtop"><span class="chip" data-line="network">Redtop</span> Boarding house</h3>
+      </div>
+      <div class="rt__state">
+        <span id="rt-dot" class="nas-dot" data-state="busy"></span>
+        <span id="rt-state" role="status">Checking…</span>
+        <a id="rt-open" class="btn rt__open" target="_blank" rel="noopener" hidden>Open panel</a>
+      </div>
+      <dl class="kv rt__kv">
+        <div><dt>Users online</dt><dd id="rt-users">--</dd></div>
+        <div><dt>Router up</dt><dd id="rt-uptime">--</dd></div>
+      </dl>
+      <p id="rt-note" class="rt__note" role="status"></p>
     </section>
 
     <section class="home__sec" aria-labelledby="h-quick">
