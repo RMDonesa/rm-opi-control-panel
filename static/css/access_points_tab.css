@@ -14,5 +14,18 @@
 .ap-title { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .ap-user .nas-ct__name small, .ap-user .nas-ct__detail small { display: block; font-size: 12px; font-weight: 500; }
 .ap-user .nas-ct__name small { font-variant-numeric: tabular-nums; }
+#ap-action:not([data-level="bad"]) { color: var(--ink-2); }
+.ap-user .ap-better { color: var(--warn); }
+.ap-user .btn { flex: none; min-height: 44px; padding: 6px 10px; font-size: 12px; }
+.ap-restart { width: 100%; min-height: 44px; margin-top: 12px; }
+#access-points-tab .btn:disabled { opacity: .45; }
 
-@media (min-width: 640px) { #access-points-tab { padding: 20px; } }
+@media (min-width: 640px) { #access-points-tab { padding: 20px; } .ap-restart { width: auto; } }
+
+/* Phone: signal and button share the right column, so the name keeps the width. */
+@media (max-width: 639px) {
+  .ap-user { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .ap-user .nas-ct__name { grid-row: span 2; }
+  .ap-user .nas-ct__detail { max-width: none; }
+  .ap-user .btn { justify-self: end; }
+}

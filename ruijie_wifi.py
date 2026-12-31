@@ -1,4 +1,5 @@
-"""Ruijie access points and their users for the Access points tab. Read-only.
+"""Ruijie access points and their users for the Access points tab.
+The only writes are the ones ruijie_actions.py sends through `call`.
 
 Talks only to the master router (RUIJIE_HOST), which also knows the other access points.
 The router locks its login for a minute after five wrong passwords, so a refused password is
@@ -85,15 +86,16 @@ def summarize(ap_rows, user_rows):
 class RuijieClient:
     def __init__(self, host, password, http=None):
         self.base = f"http://{host}/cgi-bin/luci"
+        self.host = host
         self.password = password
         self.http = http or requests.Session()
         self.sid = None
         self.hold_until = 0
         self.lock = threading.Lock()
 
-    def _call(self, send, *args, **kwargs):
+    def _call(self, send, *args, timeout=TIMEOUT, **kwargs):
         try:
-            return send(*args, timeout=TIMEOUT, **kwargs)
+            return send(*args, timeout=timeout, **kwargs)
         except requests.RequestException as e:
             raise RuijieError("offline", f"The router did not answer ({type(e).__name__})") from None
 
@@ -126,12 +128,12 @@ class RuijieClient:
         self.hold_until = time.monotonic() + HOLD_SECONDS
         raise RuijieError("password", "The router refused the saved password")
 
-    def _get(self, module, data=None):
+    def _send(self, method, module, data, timeout):
         params = {"module": module, "device": "pc"}
         if data:
             params["data"] = data
-        reply = self._call(self.http.post, f"{self.base}/api/cmd", params={"auth": self.sid},
-                           json={"method": "devSta.get", "params": params})
+        reply = self._call(self.http.post, f"{self.base}/api/cmd", params={"auth": self.sid}, timeout=timeout,
+                           json={"method": method, "params": params})
         if reply.status_code in (401, 403):
             raise _Expired
         body = self._json(reply)
@@ -139,31 +141,39 @@ class RuijieClient:
             raise _Expired
         out = body.get("data")
         try:
-            rows = (json.loads(out) if isinstance(out, str) else out)["list"]
-        except (ValueError, TypeError, KeyError):
-            rows = None
+            return json.loads(out) if isinstance(out, str) and out else out
+        except ValueError:
+            return None
+
+    def call(self, method, module, data=None, timeout=TIMEOUT):
+        """One command. An ended session is renewed once; the router had not run the command then."""
+        if not self.password:
+            raise RuijieError("setup", "RUIJIE_PASSWORD is not set")
+        with self.lock:
+            if self.sid:
+                try:
+                    return self._send(method, module, data, timeout)
+                except _Expired:
+                    self.sid = None
+            self._login()
+            try:
+                return self._send(method, module, data, timeout)
+            except _Expired:
+                self.sid = None
+                raise RuijieError("offline", "The router ended the session") from None
+
+    def rows(self, module, data=None):
+        out = self.call("devSta.get", module, data)
+        rows = out.get("list") if isinstance(out, dict) else None
         if not isinstance(rows, list):
             raise RuijieError("offline", f"The router did not send its {module}")
         return rows
 
-    def _read(self):
-        return summarize(self._get("ap_list"), self._get("user_list", {"devType": "all", "dataType": "timely"}))
-
     def overview(self):
-        if not self.password:
-            raise RuijieError("setup", "RUIJIE_PASSWORD is not set")
-        with self.lock:
-            try:
-                if self.sid:
-                    return self._read()
-            except _Expired:
-                self.sid = None
-            self._login()
-            try:
-                return self._read()
-            except _Expired:
-                self.sid = None
-                raise RuijieError("offline", "The router ended the session") from None
+        view = summarize(self.rows("ap_list"), self.rows("user_list", {"devType": "all", "dataType": "timely"}))
+        for ap in view["access_points"]:
+            ap["main"] = ap["ip"] == self.host  # restarting this one cuts off this list too
+        return view
 
 
 client = RuijieClient(os.getenv("RUIJIE_HOST") or "10.0.100.10", os.getenv("RUIJIE_PASSWORD") or "")

@@ -19,3 +19,17 @@ test('each failure says what to do', () => {
   assert.match(m.failText('password'), /refused/);
   assert.match(m.failText(undefined), /dashboard/);
 });
+
+test('the other access point is called better only from 10 dB', () => {
+  const user = (signal, other) => ({ signal, elsewhere: { name: 'Outside', signal: other, age: 7200 } });
+  assert.deepEqual(m.compare(user(-78, -58)), { better: true, text: 'Outside: -58 dBm, 2 h ago' });
+  assert.equal(m.compare(user(-60, -55)).better, false);
+  assert.equal(m.compare({ signal: -60 }), null);
+});
+
+test('restarting the main access point has its own warning', () => {
+  const ap = { name: 'A', users: [{}], main: false };
+  assert.match(m.confirmText('restart', ap), /1 connected device will/);
+  assert.doesNotMatch(m.confirmText('restart', ap), /MAIN/);
+  assert.match(m.confirmText('restart', { ...ap, main: true }), /MAIN/);
+});

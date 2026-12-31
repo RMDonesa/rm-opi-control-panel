@@ -1,4 +1,5 @@
-// Access points tab: Ruijie access points and who is connected. View only. Backend: ruijie_wifi.py.
+// Access points tab: Ruijie access points and who is connected, reconnect and restart.
+// Backend: ruijie_wifi.py (reads), ruijie_actions.py (reconnect, restart), ruijie_seen.py (last signals).
 // States: loading, live, stale (last list kept, dimmed, with its time) and error.
 (function () {
   'use strict';
@@ -19,6 +20,26 @@
 
   function plural(n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
 
+  function ago(seconds) {
+    if (seconds < 90) return 'just now';
+    if (seconds < 5400) return `${Math.round(seconds / 60)} min ago`;
+    return seconds < 129600 ? `${Math.round(seconds / 3600)} h ago` : `${Math.round(seconds / 86400)} days ago`;
+  }
+
+  // The last signal on the other access point. 10 dB is the gap the router itself uses for moving a device.
+  function compare(user) {
+    const e = user.elsewhere;
+    if (!e || user.signal === null) return null;
+    return { better: e.signal - user.signal >= 10, text: `${e.name}: ${e.signal} dBm, ${ago(e.age)}` };
+  }
+
+  function confirmText(kind, item) {
+    if (kind === 'reconnect') return `Reconnect "${item.name || item.ip || item.mac}"?\n\nIt loses Wi-Fi for about 15 to 30 seconds, then joins again by itself. The device chooses the access point.`;
+    const count = plural(item.users.length, 'connected device');
+    return `Restart ${item.name}?\n\n${count} will lose the connection for a few minutes.`
+      + (item.main ? '\n\nThis is the MAIN access point. This list stops working until it is back, and the other access point may be affected too.' : '');
+  }
+
   function failText(code) {
     return {
       setup: 'The router password is not set. Add RUIJIE_PASSWORD to .env on the Orange Pi.',
@@ -27,19 +48,58 @@
     }[code] || 'Couldn\'t reach the dashboard.';
   }
 
-  const model = { signal, sortUsers, plural, failText };
+  const model = { signal, sortUsers, plural, ago, compare, confirmText, failText };
   if (typeof module !== 'undefined' && module.exports) { module.exports = model; return; }
 
   const $ = (id) => document.getElementById(id);
   const open = new Set(); // access points opened by the user, kept open on refresh
   let last = null;        // { data, at }: last good list
   let busy = false;
+  let acting = false;
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text !== undefined) n.textContent = text;
     return n;
+  }
+
+  function actionButton(text, onclick) {
+    const b = el('button', 'btn', text);
+    b.type = 'button';
+    b.addEventListener('click', onclick);
+    return b;
+  }
+
+  function act(kind, item, body) {
+    if (acting || !window.confirm(confirmText(kind, item))) return;
+    acting = true;
+    const name = item.name || item.ip || item.mac;
+    say(kind === 'reconnect' ? `Disconnecting ${name}…` : `Restarting ${name}…`);
+    fetch('/ruijie/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: kind, ...body }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status !== 'success') { say(d.code === 'offline' ? `No clear answer from the router. ${name} may or may not have been ${kind === 'reconnect' ? 'disconnected; it is let back in by itself' : 'restarted'}.` : d.message || 'It did not work.', true); return; }
+        say(kind === 'reconnect' ? `${name} was disconnected. It can join again in about ${d.seconds} seconds.` : `${name} is restarting. This takes a few minutes.`);
+        [3000, 25000, 45000].forEach((ms) => setTimeout(load, ms));
+      })
+      .catch(() => say(`Couldn't reach the dashboard. ${name} may or may not have been changed.`, true))
+      .finally(() => { acting = false; });
+  }
+
+  function say(text, bad) {
+    $('ap-action').textContent = text;
+    $('ap-action').dataset.level = bad ? 'bad' : '';
+  }
+
+  // A device the router has not let back in yet must not go unnoticed, also when the list fails.
+  function renderLate(d) {
+    const late = (d.reconnecting || []).filter((r) => r.late).map((r) => r.name);
+    $('ap-late').textContent = late.length ? `Still blocked: ${late.join(', ')}. The dashboard keeps trying to let it back in. If this stays, remove it from the blocklist on the router's own page.` : '';
   }
 
   function userRow(u) {
@@ -53,11 +113,19 @@
       strength.dataset.level = s.level;
       detail.append(strength);
     }
+    const other = compare(u);
+    if (other) name.append(el('small', other.better ? 'ap-better' : '', `${other.better ? 'Was better on ' : 'Last on '}${other.text}`));
     li.append(name, detail);
+    if (!u.wired && u.mac) {
+      const b = actionButton('Reconnect', () => act('reconnect', u, { mac: u.mac }));
+      b.setAttribute('aria-label', `Reconnect ${u.name || u.ip || u.mac}`);
+      b.disabled = (last.data.reconnecting || []).some((r) => r.mac === u.mac.toLowerCase());
+      li.append(b);
+    }
     return li;
   }
 
-  function group(key, title, state, peek, about, users) {
+  function group(key, title, state, peek, about, users, ap) {
     const box = el('details', 'net-details');
     box.open = open.has(key);
     box.addEventListener('toggle', () => { if (box.open) open.add(key); else open.delete(key); });
@@ -70,6 +138,13 @@
     const list = el('ul', 'nas-containers');
     list.append(...(users.length ? sortUsers(users).map(userRow) : [el('li', 'nas-help', 'No one is connected.')]));
     body.append(list);
+    if (ap && ap.online) {
+      const b = actionButton('Restart access point', () => act('restart', ap, { sn: ap.sn }));
+      b.classList.add('ap-restart');
+      b.disabled = (last.data.restarting || []).includes(ap.sn);
+      if (b.disabled) b.textContent = 'Restarted a moment ago';
+      body.append(b);
+    }
     box.append(summary, body);
     return box;
   }
@@ -78,7 +153,7 @@
     const boxes = d.access_points.map((ap) => group(
       ap.sn, ap.name, ap.online ? 'on' : 'bad',
       ap.online ? plural(ap.users.length, 'user') : 'Offline',
-      [ap.model, ap.ip, ...ap.channels].filter(Boolean).join(' · '), ap.users));
+      [ap.model, ap.ip, ...ap.channels].filter(Boolean).join(' · '), ap.users, ap));
     if (d.other_users.length) boxes.push(group('other', 'Other devices', 'busy', plural(d.other_users.length, 'user'), '', d.other_users));
     $('ap-list').replaceChildren(...boxes);
   }
@@ -102,6 +177,7 @@
     fetch('/ruijie/overview')
       .then((r) => r.json())
       .then((d) => {
+        renderLate(d);
         if (d.status !== 'success') { fail(d.code); return; }
         last = { data: d, at: new Date() };
         render(d);

@@ -105,6 +105,7 @@ POLICY.update(dict.fromkeys((
     "/nas/onedrive_backup/status", "/nas/onedrive_backup/log", "/nas/onedrive_backup/run",
     "/rclone_status", "/unraid/scripts", "/unraid/run_script",
     "/mikrotik_scripts", "/mikrotik_run_script", "/mikrotik_info", "/mikrotik_command", "/ruijie/overview",
+    "/ruijie/action",
     "/mikrotik_backups", "/download_backup/<path:filename>", "/upload_backup_to_mt",
     "/api/stamp_lan_ip", "/api/hotspot/status", "/api/hotspot/enroll/start",
     "/api/hotspot/enroll/stop", "/api/hotspot/enroll/candidates", "/api/hotspot/enroll/confirm",
