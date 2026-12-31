@@ -15,7 +15,7 @@ All calls: `POST /cgi-bin/luci/api/cmd?auth=<sid>`, body `{"method": ..., "param
 - There is no plain kick for normal users. Reconnect = block, wait 15 seconds, unblock (`ruijie_actions.py`).
 - Moving a device: `devSta.get` `forceRoam` exists in the master's command table, but no page uses it and its data is unknown. **Do not guess it**: it may move every device.
 - Automatic roaming is on (`acConfig.get` `roam`): a device is steered below about -70 dBm when the other access point is 10 dB better.
-- The router does not tell a device's signal at the other access point; `ruijie_seen.py` remembers the last one.
+- The router does not tell a device's signal at the other access point; `ruijie_seen.py` remembers an average of recent readings.
 - `kicksta_rssilow` is a weak-signal limit, not a kick. `apPortalKickSta` is on the login-portal page only. `kickOnlineUser` is not used by any page searched.
 - Tested 2026-12-31: a block disconnects one device without touching the others, and it is back within about 30 seconds.
 - After the RAP52-OD restarted, its 6 users stayed on the master, some with a weak signal. Reconnect moved the solar module back (-77 to -55 dBm).

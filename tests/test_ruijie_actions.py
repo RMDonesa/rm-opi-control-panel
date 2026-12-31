@@ -187,11 +187,35 @@ class Seen(Base):
         self.now += rs.SAVE_SECONDS
         d = seen.update(self.view("S2", -55))
         self.assertEqual(d["access_points"][1]["users"][0]["elsewhere"],
-                         {"name": "Main", "signal": -78, "age": rs.SAVE_SECONDS})
+                         {"name": "Main", "signal": -78, "age": rs.SAVE_SECONDS, "readings": 1})
         again = rs.Seen(path, clock=lambda: self.now).update(self.view("S1", -80))
         self.assertEqual(again["access_points"][0]["users"][0]["elsewhere"]["signal"], -55)
         self.now += rs.KEEP_SECONDS
         self.assertNotIn("elsewhere", seen.update(self.view("S1", -80))["access_points"][0]["users"][0])
+
+    def test_average_of_a_stay(self):
+        path = os.path.join(os.path.dirname(self.path), "seen.json")
+        seen = rs.Seen(path, clock=lambda: self.now)
+
+        def read(signal, wait=300):
+            self.now += wait
+            return seen.update(self.view("S1", signal))["access_points"][0]["users"][0]["average"]
+        self.assertEqual([read(-80), read(-80), read(-80), read(-80)], [-80] * 4)
+        self.assertEqual(read(-50), -74)  # one lucky reading out of five
+        for _ in range(20):
+            last = read(-60)
+        self.assertEqual(last, -60)       # it follows a lasting change
+        self.assertEqual(read(-85, wait=rs.NEW_STAY + 1), -85)  # back after a while: a new stay
+        self.assertEqual(seen.data[PHONE]["S1"][2], 1)
+
+    def test_reads_the_older_file(self):
+        path = os.path.join(os.path.dirname(self.path), "seen.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            json.dump({PHONE: {"S2": [-55, self.now]}}, f)
+        d = rs.Seen(path, clock=lambda: self.now).update(self.view("S1", -80))
+        self.assertEqual(d["access_points"][0]["users"][0]["elsewhere"],
+                         {"name": "Outside", "signal": -55, "age": 0, "readings": 1})
 
 
 try:

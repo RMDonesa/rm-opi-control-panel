@@ -868,7 +868,7 @@ Feature-level map: `docs/CODEMAP.md`.
 - 37 `_check()`
 
 
-## ruijie_seen.py (58 lines)
+## ruijie_seen.py (66 lines)
 
 
 ## ruijie_wifi.py (180 lines)
@@ -1660,7 +1660,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## tests/test_quick_controls.py (82 lines)
 
 
-## tests/test_ruijie_actions.py (230 lines)
+## tests/test_ruijie_actions.py (254 lines)
 
 **Other top-level functions**
 
@@ -1920,7 +1920,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `probe_endpoints.py` | 55 |  |
 | `quick_controls.py` | 93 |  |
 | `ruijie_actions.py` | 173 |  |
-| `ruijie_seen.py` | 58 |  |
+| `ruijie_seen.py` | 66 |  |
 | `ruijie_wifi.py` | 180 |  |
 | `run_with_env.sh` | 7 |  |
 | `safe_fields.py` | 68 |  |
@@ -1987,7 +1987,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `restore/restore_system.sh` | 164 |  |
 | `static/input.css` | 2 |  |
 | `static/sw.js` | 52 |  |
-| `static/css/access_points_tab.css` | 32 |  |
+| `static/css/access_points_tab.css` | 35 |  |
 | `static/css/alert_routes.css` | 35 |  |
 | `static/css/app_setup.css` | 74 |  |
 | `static/css/bg_pattern.css` | 40 |  |
@@ -2019,7 +2019,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `static/css/tv.css` | 120 |  |
 | `static/css/unraid.css` | 79 |  |
 | `static/css/view_as.css` | 9 |  |
-| `static/js/access_points_tab.js` | 197 |  |
+| `static/js/access_points_tab.js` | 215 |  |
 | `static/js/alert_routes.js` | 163 |  |
 | `static/js/app_setup.js` | 88 |  |
 | `static/js/cctv-mse.js` | 284 |  |
@@ -2076,7 +2076,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `templates/index.html` | 2702 | RM OPi Control Panel |
 | `templates/movies_denied.html` | 72 | Not allowed · RM Movies |
 | `templates/tv.html` | 93 | RM OPi · TV |
-| `tests/access_points_tab.test.js` | 36 |  |
+| `tests/access_points_tab.test.js` | 48 |  |
 | `tests/app_harness.py` | 63 |  |
 | `tests/app_setup.test.js` | 31 |  |
 | `tests/cctv_clips_model.test.js` | 88 |  |
@@ -2140,7 +2140,7 @@ Feature-level map: `docs/CODEMAP.md`.
 | `tests/test_printer_video_script.py` | 70 |  |
 | `tests/test_printer_videos.py` | 142 |  |
 | `tests/test_quick_controls.py` | 82 |  |
-| `tests/test_ruijie_actions.py` | 230 |  |
+| `tests/test_ruijie_actions.py` | 254 |  |
 | `tests/test_ruijie_wifi.py` | 161 |  |
 | `tests/test_secret_fields.py` | 183 |  |
 | `tests/test_sems_history.py` | 121 |  |
@@ -2299,7 +2299,7 @@ Feature-level map: `docs/CODEMAP.md`.
 ## templates/tv.html (93 lines)
 
 
-## static/js/access_points_tab.js (197 lines)
+## static/js/access_points_tab.js (215 lines)
 
 **Functions**
 
@@ -2307,20 +2307,22 @@ Feature-level map: `docs/CODEMAP.md`.
 - 16 `sortUsers()`
 - 21 `plural()`
 - 23 `ago()`
-- 30 `compare()`
-- 36 `confirmText()`
-- 43 `failText()`
-- 60 `el()`
-- 67 `actionButton()`
-- 74 `act()`
-- 94 `say()`
-- 100 `renderLate()`
-- 105 `userRow()`
-- 128 `group()`
-- 152 `render()`
-- 161 `setState()`
-- 169 `fail()`
-- 174 `load()`
+- 31 `compare()`
+- 39 `betterElsewhere()`
+- 40 `gain()`
+- 44 `confirmText()`
+- 51 `failText()`
+- 68 `el()`
+- 75 `actionButton()`
+- 82 `act()`
+- 102 `say()`
+- 108 `renderLate()`
+- 113 `userRow()`
+- 136 `group()`
+- 160 `render()`
+- 179 `setState()`
+- 187 `fail()`
+- 192 `load()`
 
 
 ## static/js/alert_routes.js (163 lines)
@@ -3369,11 +3371,12 @@ Feature-level map: `docs/CODEMAP.md`.
 - 24 `init()`
 
 
-## tests/access_points_tab.test.js (36 lines)
+## tests/access_points_tab.test.js (48 lines)
 
 **Functions**
 
 - 24 `user()`
+- 44 `u()`
 
 
 ## tests/app_setup.test.js (31 lines)

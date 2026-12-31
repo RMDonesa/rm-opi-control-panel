@@ -26,11 +26,19 @@
     return seconds < 129600 ? `${Math.round(seconds / 3600)} h ago` : `${Math.round(seconds / 86400)} days ago`;
   }
 
-  // The last signal on the other access point. 10 dB is the gap the router itself uses for moving a device.
+  // The usual signal on the other access point. 10 dB is the gap the router itself uses for moving a
+  // device; fewer than 3 readings there could be luck, so they are shown but not called better.
   function compare(user) {
     const e = user.elsewhere;
     if (!e || user.signal === null) return null;
-    return { better: e.signal - user.signal >= 10, text: `${e.name}: ${e.signal} dBm, ${ago(e.age)}` };
+    const here = user.average === undefined ? user.signal : user.average;
+    return { better: e.readings >= 3 && e.signal - here >= 10, text: `${e.name}: ${e.signal} dBm, ${ago(e.age)}` };
+  }
+
+  // Everyone who should try the other access point, biggest gain first.
+  function betterElsewhere(accessPoints) {
+    const gain = (u) => u.elsewhere.signal - u.signal;
+    return accessPoints.flatMap((ap) => ap.users).filter((u) => (compare(u) || {}).better).sort((a, b) => gain(b) - gain(a));
   }
 
   function confirmText(kind, item) {
@@ -48,7 +56,7 @@
     }[code] || 'Couldn\'t reach the dashboard.';
   }
 
-  const model = { signal, sortUsers, plural, ago, compare, confirmText, failText };
+  const model = { signal, sortUsers, plural, ago, compare, betterElsewhere, confirmText, failText };
   if (typeof module !== 'undefined' && module.exports) { module.exports = model; return; }
 
   const $ = (id) => document.getElementById(id);
@@ -155,6 +163,16 @@
       ap.online ? plural(ap.users.length, 'user') : 'Offline',
       [ap.model, ap.ip, ...ap.channels].filter(Boolean).join(' · '), ap.users, ap));
     if (d.other_users.length) boxes.push(group('other', 'Other devices', 'busy', plural(d.other_users.length, 'user'), '', d.other_users));
+    const better = betterElsewhere(d.access_points);
+    if (better.length) {
+      const box = el('section', 'ap-suggest');
+      box.append(el('h3', '', `${plural(better.length, 'device')} had a better signal on another access point`),
+        el('p', 'net-details__sub', 'Reconnect lets the device choose again. If it stays, it may have moved.'));
+      const list = el('ul', 'nas-containers');
+      list.append(...better.map(userRow));
+      box.append(list);
+      boxes.unshift(box);
+    }
     $('ap-list').replaceChildren(...boxes);
   }
 

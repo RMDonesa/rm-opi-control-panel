@@ -1,4 +1,4 @@
-"""Remembers each Wi-Fi device's last signal on every access point.
+"""Remembers each Wi-Fi device's usual signal on every access point: an average of recent readings.
 
 The router only knows the signal where a device is connected now, so "is the other one better?"
 can only be answered from the last time the device was there.
@@ -9,6 +9,8 @@ import threading
 import time
 
 KEEP_SECONDS = 7 * 86400
+AVERAGE_OF = 6      # about this many readings count, so one lucky reading changes little
+NEW_STAY = 1800     # away this long: it may stand somewhere else now, so start the average again
 SAVE_SECONDS = 1800  # the SD card is written at most this often
 
 
@@ -19,13 +21,15 @@ class Seen:
         self.saved_at = 0
         try:
             with open(path) as f:
-                self.data = {m: {sn: [int(s[0]), float(s[1])] for sn, s in aps.items()}
+                # [average dBm, time of the last reading, number of readings]; older files have no number
+                self.data = {m: {sn: [float(s[0]), float(s[1]), int(s[2]) if len(s) > 2 else 1]
+                                 for sn, s in aps.items()}
                              for m, aps in json.load(f).items()}
         except (OSError, ValueError, TypeError, IndexError, AttributeError):
             self.data = {}  # only a comfort: start again
 
     def update(self, view):
-        """Notes the signals in an overview and adds `elsewhere` to its users."""
+        """Notes the signals in an overview and adds `average` and `elsewhere` to its users."""
         now = self.clock()
         names = {ap["sn"]: ap["name"] for ap in view["access_points"]}
         with self.lock:
@@ -34,12 +38,16 @@ class Seen:
                     if u["signal"] is None or not u["mac"]:
                         continue
                     aps = self.data.setdefault(u["mac"].lower(), {})
-                    aps[ap["sn"]] = [u["signal"], now]
-                    others = [(s[0], sn, s[1]) for sn, s in aps.items()
+                    average, at, count = aps.get(ap["sn"], (0, 0, 0))
+                    count = 1 if now - at > NEW_STAY else min(count + 1, AVERAGE_OF)
+                    average += (u["signal"] - average) / count
+                    aps[ap["sn"]] = [round(average, 1), now, count]
+                    u["average"] = round(average)
+                    others = [(s[0], sn, s[1], s[2]) for sn, s in aps.items()
                               if sn != ap["sn"] and sn in names and now - s[1] < KEEP_SECONDS]
                     if others:
-                        dbm, sn, at = max(others)
-                        u["elsewhere"] = {"name": names[sn], "signal": dbm, "age": int(now - at)}
+                        dbm, sn, at, count = max(others)
+                        u["elsewhere"] = {"name": names[sn], "signal": round(dbm), "age": int(now - at), "readings": count}
             if now - self.saved_at >= SAVE_SECONDS:
                 self.saved_at = now
                 self._save(now)
