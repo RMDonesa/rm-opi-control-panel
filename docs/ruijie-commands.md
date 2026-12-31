@@ -7,9 +7,9 @@ All calls: `POST /cgi-bin/luci/api/cmd?auth=<sid>`, body `{"method": ..., "param
 |---|---|---|---|---|
 | Access points | `devSta.get` | `ap_list` | none | used |
 | Users | `devSta.get` | `user_list` | `{"devType":"all","dataType":"timely"}` | used |
-| Reboot one device | `devSta.set` | `devReboot` | `{"sn":["<serial>"]}` (some pages add `"reboot":"true"`) | built, **not tested on the router** |
-| Block a Wi-Fi user | `acConfig.add` | `wirelessMacFilter` | `{"mac","name","type":"deny"}` | built, **not tested on the router** |
-| Unblock | `acConfig.del` | `wirelessMacFilter` | `{"macList":["<mac>"],"type":"deny"}` | built, **not tested on the router** |
+| Reboot one device | `devSta.set` | `devReboot` | `{"sn":["<serial>"]}` (some pages add `"reboot":"true"`) | works on the RAP52-OD (2026-12-31); **not tested on the master** |
+| Block a Wi-Fi user | `acConfig.add` | `wirelessMacFilter` | `{"mac","name","type":"deny"}` | works (2026-12-31) |
+| Unblock | `acConfig.del` | `wirelessMacFilter` | `{"macList":["<mac>"],"type":"deny"}` | works (2026-12-31) |
 
 - The page's command table writes these as `dev_sta set` and `ac_config add/del`; its own map turns them into the method names above.
 - There is no plain kick for normal users. Reconnect = block, wait 15 seconds, unblock (`ruijie_actions.py`).
@@ -17,5 +17,7 @@ All calls: `POST /cgi-bin/luci/api/cmd?auth=<sid>`, body `{"method": ..., "param
 - Automatic roaming is on (`acConfig.get` `roam`): a device is steered below about -70 dBm when the other access point is 10 dB better.
 - The router does not tell a device's signal at the other access point; `ruijie_seen.py` remembers the last one.
 - `kicksta_rssilow` is a weak-signal limit, not a kick. `apPortalKickSta` is on the login-portal page only. `kickOnlineUser` is not used by any page searched.
-- Unknown: whether a block disconnects at once, whether it also applies on the slave access point, and how long a reboot takes.
+- Tested 2026-12-31: a block disconnects one device without touching the others, and it is back within about 30 seconds.
+- After the RAP52-OD restarted, its 6 users stayed on the master, some with a weak signal. Reconnect moved the solar module back (-77 to -55 dBm).
+- Unknown: what a restart of the master does to the other access point and its users.
 - Wired users cannot be blocked this way. Keep a protected list: many users are smart-home devices.
